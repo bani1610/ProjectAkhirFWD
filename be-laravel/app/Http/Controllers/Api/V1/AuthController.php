@@ -129,7 +129,9 @@ class AuthController extends Controller
      */
     public function changePassword(Request $request)
     {
-        $validated = $request->validate([
+        $user = $request->user();
+
+        $rules = [
             'current_password' => ['required', 'string'],
             'new_password' => [
                 'required',
@@ -137,9 +139,14 @@ class AuthController extends Controller
                 'confirmed',
                 Password::min(8),
             ],
-        ]);
+        ];
 
-        $user = $request->user();
+        // Persetujuan wajib hanya jika pengguna belum pernah menyetujuinya.
+        if ($user->consented_at === null) {
+            $rules['consent'] = ['accepted'];
+        }
+
+        $validated = $request->validate($rules);
 
         // Periksa password lama.
         if (!Hash::check($validated['current_password'], $user->password)) {
@@ -150,9 +157,10 @@ class AuthController extends Controller
             );
         }
 
-        // Simpan password baru.
+        // Simpan password baru dan catat persetujuan pertama kali.
         $user->password = Hash::make($validated['new_password']);
         $user->must_change_password = false;
+        $user->consented_at ??= now();
         $user->save();
 
         return ApiResponse::success(
