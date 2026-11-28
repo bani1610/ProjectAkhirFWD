@@ -112,4 +112,36 @@ class RoomOccupancyStatusTest extends TestCase
             'status' => Occupancy::STATUS_ACTIVE,
         ]);
     }
+
+    public function test_pindah_kamar_mempertahankan_data_deposit_tenant(): void
+    {
+        $this->occupancy->update([
+            'deposit_amount' => 150000,
+            'deposit_status' => 'received',
+            'deposit_note' => 'Deposit sudah dibayar',
+        ]);
+
+        $newRoom = Room::create([
+            'number' => '102',
+            'floor' => 1,
+            'room_type_id' => $this->room->room_type_id,
+            'status' => Room::STATUS_VACANT,
+        ]);
+
+        $this->postJson('/api/v1/owner/occupancies/'.$this->occupancy->id.'/move', [
+            'room_id' => $newRoom->id,
+            'start_date' => '2026-11-28',
+        ])
+            ->assertCreated()
+            ->assertJsonPath('success', true);
+
+        $this->assertDatabaseHas('occupancies', [
+            'user_id' => $this->tenant->id,
+            'room_id' => $newRoom->id,
+            'deposit_amount' => 150000,
+            'deposit_status' => 'received',
+            'deposit_note' => 'Deposit sudah dibayar',
+            'status' => Occupancy::STATUS_ACTIVE,
+        ]);
+    }
 }

@@ -98,9 +98,9 @@ class OccupancyManagementController extends Controller
                 'start_date' => $moveDate,
                 'next_period_months' => $validated['next_period_months']
                     ?? $current->next_period_months,
-                'deposit_amount' => 0,
-                'deposit_status' => 'pending',
-                'deposit_note' => null,
+                'deposit_amount' => $current->deposit_amount,
+                'deposit_status' => $current->deposit_status,
+                'deposit_note' => $current->deposit_note,
                 'note' => $validated['note'] ?? null,
                 'status' => Occupancy::STATUS_ACTIVE,
             ]);
