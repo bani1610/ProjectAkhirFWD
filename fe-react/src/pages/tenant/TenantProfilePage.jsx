@@ -24,7 +24,7 @@ export default function TenantProfilePage() {
       .then((res) => {
         if (res.data) setProfile((prev) => ({ ...prev, ...res.data }));
       })
-      .catch(() => { });
+      .catch(() => {});
   }, []);
 
   const handleSaveProfile = async (e) => {

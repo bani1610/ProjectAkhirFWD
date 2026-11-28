@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
-import {api} from '../lib/api';
+import { logout } from '../services/auth';
 
 export default function TenantNavbar({ user, occupancy, notifications = [], onMarkAllRead }) {
   const navigate = useNavigate();
@@ -9,12 +9,11 @@ export default function TenantNavbar({ user, occupancy, notifications = [], onMa
 
   const handleLogout = async () => {
     try {
-      await api.post('/logout');
-    } catch (_) {
-      // ignore
+      await logout();
+    } catch {
+      // token tetap dihapus lokal oleh logout(), lanjut ke login
     } finally {
-      localStorage.removeItem('token');
-      navigate('/login');
+      navigate('/login', { replace: true });
     }
   };
 
