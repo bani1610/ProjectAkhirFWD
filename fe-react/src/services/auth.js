@@ -31,11 +31,12 @@ export async function logout() {
 /**
  * Ganti password.
  */
-export async function changePassword({ currentPassword, newPassword, newPasswordConfirmation }) {
+export async function changePassword({ current_password, new_password, new_password_confirmation, consent }) {
     const { data } = await api.post('/auth/change-password', {
-        current_password: currentPassword,
-        new_password: newPassword,
-        new_password_confirmation: newPasswordConfirmation,
+        current_password,
+        new_password,
+        new_password_confirmation,
+        consent,
     });
 
     const stored = localStorage.getItem(USER_KEY);
