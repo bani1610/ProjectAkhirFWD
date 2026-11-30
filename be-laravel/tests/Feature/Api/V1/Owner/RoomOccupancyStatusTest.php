@@ -144,4 +144,74 @@ class RoomOccupancyStatusTest extends TestCase
             'status' => Occupancy::STATUS_ACTIVE,
         ]);
     }
+
+    public function test_move_menolak_tanggal_sebelum_mulai_hunian_lama(): void
+    {
+        $roomType = RoomType::firstOrCreate(['name' => 'Non-AC']);
+
+        $newRoom = Room::create([
+            'number' => '102',
+            'floor' => 1,
+            'room_type_id' => $roomType->id,
+            'status' => Room::STATUS_VACANT,
+        ]);
+
+        $this->postJson('/api/v1/owner/occupancies/'.$this->occupancy->id.'/move', [
+            'room_id' => $newRoom->id,
+            'start_date' => '2026-10-31',
+        ])
+            ->assertStatus(409)
+            ->assertJsonPath('success', false)
+            ->assertJsonPath('code', 'OCCUPANCY_MOVE_CONFLICT');
+
+        $this->assertDatabaseHas('occupancies', [
+            'id' => $this->occupancy->id,
+            'status' => Occupancy::STATUS_ACTIVE,
+            'end_date' => null,
+        ]);
+    }
+
+    public function test_move_menolak_format_tanggal_yang_tidak_sesuai(): void
+    {
+        $roomType = RoomType::firstOrCreate(['name' => 'Non-AC']);
+
+        $newRoom = Room::create([
+            'number' => '102',
+            'floor' => 1,
+            'room_type_id' => $roomType->id,
+            'status' => Room::STATUS_VACANT,
+        ]);
+
+        $this->postJson('/api/v1/owner/occupancies/'.$this->occupancy->id.'/move', [
+            'room_id' => $newRoom->id,
+            'start_date' => '1 Nov 2026',
+        ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('start_date');
+    }
+
+    public function test_checkout_menolak_tanggal_sebelum_mulai_hunian(): void
+    {
+        $this->postJson('/api/v1/owner/occupancies/'.$this->occupancy->id.'/checkout', [
+            'end_date' => '2026-10-31',
+        ])
+            ->assertStatus(409)
+            ->assertJsonPath('success', false)
+            ->assertJsonPath('code', 'OCCUPANCY_CHECKOUT_CONFLICT');
+
+        $this->assertDatabaseHas('occupancies', [
+            'id' => $this->occupancy->id,
+            'status' => Occupancy::STATUS_ACTIVE,
+            'end_date' => null,
+        ]);
+    }
+
+    public function test_checkout_menolak_format_tanggal_yang_tidak_sesuai(): void
+    {
+        $this->postJson('/api/v1/owner/occupancies/'.$this->occupancy->id.'/checkout', [
+            'end_date' => '1 Nov 2026',
+        ])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('end_date');
+    }
 }
