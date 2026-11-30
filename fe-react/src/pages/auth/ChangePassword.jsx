@@ -47,10 +47,10 @@ export default function ChangePasswordPage() {
         try {
             // Panggil service. Backend saat ini hanya butuh 3 field password.
             await changePassword({
-                currentPassword: formData.currentPassword,
-                newPassword: formData.newPassword,
-                newPasswordConfirmation: formData.newPasswordConfirmation,
-                // consentedAt: new Date().toISOString(), // Opsional, tergantung kesiapan backend
+                current_password: formData.currentPassword,
+                new_password: formData.newPassword,
+                new_password_confirmation: formData.newPasswordConfirmation,
+                consent: formData.consentData,
             });
 
             // Update status di localStorage agar tidak terjebak di loop
