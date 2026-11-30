@@ -5,13 +5,13 @@ import { login } from '../../services/auth'; // ← pakai service, bukan api lan
 export default function LoginPage() {
   const navigate = useNavigate();
 
-  // Hapus state role, email, rememberMe.
   // Backend pakai phone + password, dan role ditentukan dari data user.
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [showForgotModal, setShowForgotModal] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -22,7 +22,7 @@ export default function LoginPage() {
       // Panggil service login (sudah simpan token & user ke localStorage).
       const { user } = await login({ phone, password });
 
-      // PRD F-AUTH-02: Penyewa WAJIB ganti password di login pertama.
+      // PRD F-AUTH-02: Penyewa WAJIB ganti password di login pertama / setelah reset owner.
       if (user.must_change_password) {
         navigate('/change-password');
         return;
@@ -32,7 +32,7 @@ export default function LoginPage() {
       if (user.role === 'owner') {
         navigate('/owner/dashboard');
       } else {
-        navigate('/penghuni/dashboard'); // atau '/tenant/dashboard' sesuai routing kamu
+        navigate('/penghuni/dashboard');
       }
     } catch (err) {
       const payload = err?.response?.data;
@@ -50,10 +50,15 @@ export default function LoginPage() {
       } else if (code === 'ACCOUNT_INACTIVE') {
         setErrorMsg('Akun Anda sudah dinonaktifkan. Hubungi pemilik kost.');
       } else {
+        const remaining = meta.remaining_attempts;
         const baseMsg =
           payload?.message ||
           'Nomor HP atau kata sandi tidak sesuai. Silakan periksa kembali.';
-        setErrorMsg(baseMsg);
+        setErrorMsg(
+          remaining !== undefined
+            ? `${baseMsg} (Percobaan tersisa: ${remaining})`
+            : baseMsg
+        );
       }
     } finally {
       setLoading(false);
@@ -110,7 +115,7 @@ export default function LoginPage() {
           {/* Summary Card */}
           <div className="rounded-2xl bg-white/10 backdrop-blur-md border border-white/15 p-5 max-w-md space-y-3">
             <div className="flex items-center justify-between text-xs">
-              <span className="uppercase tracking-wider font-bold text-white/70">KostKuy Lenteng Agung</span>
+              <span className="uppercase tracking-wider font-bold text-white/70">Portal Manajemen Kost</span>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F5A623]/20 text-[#F5A623] px-2.5 py-0.5 font-bold">
                 <span className="h-1.5 w-1.5 rounded-full bg-[#F5A623]" />
                 Terverifikasi
@@ -118,8 +123,8 @@ export default function LoginPage() {
             </div>
             <div className="grid grid-cols-3 gap-3 pt-1 border-t border-white/10">
               <div>
-                <div className="font-['JetBrains_Mono',monospace] text-lg font-bold text-white">10</div>
-                <div className="text-[11px] text-white/70">Unit Kamar</div>
+                <div className="font-['JetBrains_Mono',monospace] text-lg font-bold text-white">Real-time</div>
+                <div className="text-[11px] text-white/70">Status Unit</div>
               </div>
               <div>
                 <div className="font-['JetBrains_Mono',monospace] text-lg font-bold text-white">&lt;24j</div>
@@ -135,7 +140,7 @@ export default function LoginPage() {
 
         {/* Footer */}
         <div className="relative z-10 flex items-center justify-between text-xs text-white/65 border-t border-white/10 pt-5">
-          <span>© 2026 KostKuy Management</span>
+          <span>© {new Date().getFullYear()} KostKuy Management</span>
           <span>Keamanan Sesi Terenkripsi</span>
         </div>
       </aside>
@@ -174,7 +179,7 @@ export default function LoginPage() {
                 required
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
-                placeholder="081234567890"
+                placeholder="08xxxxxxxxxx"
                 className="w-full rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] px-4 py-3 font-['JetBrains_Mono',monospace] text-sm text-[#112A1C] placeholder:text-[#7A867E] outline-none transition focus:border-[#1B6B3A] focus:bg-white focus:ring-2 focus:ring-[#1B6B3A]/15"
               />
             </div>
@@ -185,12 +190,13 @@ export default function LoginPage() {
                 <label htmlFor="loginPassword" className="block text-xs font-bold text-[#112A1C]">
                   Kata Sandi
                 </label>
-                <Link
-                  to="/lupa-password"
-                  className="text-xs font-semibold text-[#1B6B3A] hover:text-[#14532D] hover:underline"
+                <button
+                  type="button"
+                  onClick={() => setShowForgotModal(true)}
+                  className="text-xs font-semibold text-[#1B6B3A] hover:text-[#14532D] hover:underline cursor-pointer"
                 >
                   Lupa kata sandi?
-                </Link>
+                </button>
               </div>
               <div className="relative">
                 <input
@@ -220,9 +226,54 @@ export default function LoginPage() {
               {loading ? 'Memverifikasi Akun...' : 'Masuk →'}
             </button>
           </form>
-
         </div>
       </main>
+
+      {/* Modal Informasi Lupa Kata Sandi (Sesuai Alur PRD F-AUTH-03) */}
+      {showForgotModal && (
+        <div className="fixed inset-0 z-50 bg-[#0B331C]/45 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="w-full max-w-[420px] bg-white rounded-[24px] border border-[#E5E1D8] p-6 sm:p-7 shadow-xl space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <div className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.1em] text-[#1B6B3A] mb-1">
+                  <span className="h-0.5 w-3.5 rounded-full bg-[#F5A623]" />
+                  <span>BANTUAN AKSES AKUN</span>
+                </div>
+                <h3 className="font-['Fraunces',Georgia,serif] text-xl font-bold text-[#112A1C]">
+                  Lupa Kata Sandi?
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowForgotModal(false)}
+                className="w-8 h-8 rounded-full border border-[#E5E1D8] text-[#112A1C] hover:bg-[#F8F6F1] cursor-pointer"
+              >
+                &times;
+              </button>
+            </div>
+
+            <p className="text-sm text-[#4B5850] leading-relaxed">
+              Demi keamanan akun hunian, pengaturan ulang kata sandi dilakukan langsung oleh <strong className="text-[#112A1C]">Pemilik Kost</strong>.
+            </p>
+
+            <ol className="text-xs text-[#4B5850] space-y-2 bg-[#F8F6F1] border border-[#E5E1D8] rounded-2xl p-4 list-decimal list-inside">
+              <li>Hubungi Pemilik Kost secara langsung atau melalui WhatsApp/telepon dan sebutkan <strong className="text-[#112A1C]">Nomor HP & Nomor Kamar</strong> Anda.</li>
+              <li>Pemilik Kost akan menerbitkan <strong className="text-[#112A1C]">kata sandi sementara</strong> melalui menu Penyewa.</li>
+              <li>Masuk menggunakan kata sandi sementara tersebut; sistem akan otomatis meminta Anda membuat kata sandi baru.</li>
+            </ol>
+
+            <div className="pt-1 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setShowForgotModal(false)}
+                className="rounded-full bg-[#14532D] hover:bg-[#0B331C] text-white text-xs font-bold px-5 py-2.5 cursor-pointer"
+              >
+                Mengerti
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
-}
+} 
