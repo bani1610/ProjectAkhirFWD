@@ -163,16 +163,16 @@ export default function OwnerFacilitiesPage() {
 
   return (
     <>
-      <div className="flex items-end justify-between flex-wrap gap-5 pb-[26px] mb-7 border-b border-[#E5E1D8]">
+      <div className="flex items-end justify-between flex-wrap gap-5 pb-6.5 mb-7 border-b border-[#E5E1D8]">
         <div>
-          <div className="inline-flex items-center gap-2 text-[11px] font-bold tracking-[0.1em] uppercase text-[#1B6B3A] mb-2">
-            <span className="w-[18px] h-[2px] bg-[#F5A623] rounded-[2px]" />
+          <div className="inline-flex items-center gap-2 text-[11px] font-bold tracking-widest uppercase text-[#1B6B3A] mb-2">
+            <span className="w-4.5 h-0.5 bg-[#F5A623] rounded-xs" />
             FACILITIES & BASELINE PHOTOS
           </div>
-          <h1 className="font-['Fraunces',Georgia,serif] text-[32px] font-bold text-[#112A1C] leading-[1.15] tracking-[-0.025em]">
+          <h1 className="font-['Fraunces',Georgia,serif] text-[32px] font-bold text-[#112A1C] leading-[1.15] tracking-tight">
             Fasilitas & Dokumentasi Kondisi Awal
           </h1>
-          <p className="text-[14.5px] text-[#4B5850] mt-1.5 max-w-[620px]">
+          <p className="text-[14.5px] text-[#4B5850] mt-1.5 max-w-155">
             Catat kondisi dan foto awal setiap fasilitas kamar sebagai bukti pembanding objektif bila terjadi keluhan kerusakan.
           </p>
         </div>
@@ -183,14 +183,14 @@ export default function OwnerFacilitiesPage() {
               setMasterForm({ id: null, name: '', scope: 'room' });
               setDrawerOpen('master');
             }}
-            className="px-[18px] py-[10px] rounded-full text-[13px] font-bold bg-white text-[#112A1C] border border-[#D3CEC2] hover:border-[#14532D] hover:bg-[#F2F8F4] cursor-pointer"
+            className="px-4.5 py-2.5 rounded-full text-[13px] font-bold bg-white text-[#112A1C] border border-[#D3CEC2] hover:border-[#14532D] hover:bg-[#F2F8F4] cursor-pointer"
           >
             + Master Fasilitas
           </button>
           <button
             type="button"
             onClick={() => setDrawerOpen('baseline')}
-            className="px-[18px] py-[10px] rounded-full text-[13px] font-bold bg-[#14532D] text-white shadow-[0_4px_12px_rgba(20,83,45,0.18)] hover:bg-[#0B331C] cursor-pointer"
+            className="px-4.5 py-2.5 rounded-full text-[13px] font-bold bg-[#14532D] text-white shadow-[0_4px_12px_rgba(20,83,45,0.18)] hover:bg-[#0B331C] cursor-pointer"
           >
             + Rekam Kondisi Awal
           </button>
@@ -200,10 +200,10 @@ export default function OwnerFacilitiesPage() {
       {loading ? (
         <div className="py-12 text-center text-sm text-[#4B5850]">Memuat master fasilitas & kondisi kamar...</div>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-[22px]">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5.5">
           {/* Master Fasilitas */}
-          <div className="bg-white border border-[#E5E1D8] rounded-[24px] shadow-[0_1px_2px_rgba(17,42,28,0.04),0_6px_16px_rgba(17,42,28,0.03)] overflow-hidden">
-            <div className="px-[26px] py-5 border-b border-[#E5E1D8]">
+          <div className="bg-white border border-[#E5E1D8] rounded-3xl shadow-[0_1px_2px_rgba(17,42,28,0.04),0_6px_16px_rgba(17,42,28,0.03)] overflow-hidden">
+            <div className="px-6.5 py-5 border-b border-[#E5E1D8]">
               <h2 className="font-['Fraunces',Georgia,serif] text-[19px] font-bold text-[#112A1C]">
                 Master Fasilitas (Kamar & Bersama)
               </h2>
@@ -212,13 +212,13 @@ export default function OwnerFacilitiesPage() {
               <table className="w-full border-collapse">
                 <thead>
                   <tr>
-                    <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-[13px] px-[22px] border-b border-[#E5E1D8] text-left">
+                    <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-3.25 px-5.5 border-b border-[#E5E1D8] text-left">
                       Fasilitas
                     </th>
-                    <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-[13px] px-[22px] border-b border-[#E5E1D8] text-left">
+                    <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-3.25 px-5.5 border-b border-[#E5E1D8] text-left">
                       Cakupan
                     </th>
-                    <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-[13px] px-[22px] border-b border-[#E5E1D8] text-left">
+                    <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-3.25 px-5.5 border-b border-[#E5E1D8] text-left">
                       Aksi
                     </th>
                   </tr>
@@ -226,33 +226,33 @@ export default function OwnerFacilitiesPage() {
                 <tbody>
                   {facilities.length === 0 ? (
                     <tr>
-                      <td colSpan={3} className="py-8 px-[22px] text-center text-[13px] text-[#7A867E]">
+                      <td colSpan={3} className="py-8 px-5.5 text-center text-[13px] text-[#7A867E]">
                         Belum ada master fasilitas terdaftar.
                       </td>
                     </tr>
                   ) : (
                     facilities.map((f) => (
                       <tr key={f.id} className="hover:bg-[#FDFCF9] border-b border-[#E5E1D8] last:border-b-0">
-                        <td className="py-4 px-[22px] text-[13.5px] font-bold text-[#112A1C]">{f.name}</td>
-                        <td className="py-4 px-[22px] text-[13.5px]">
+                        <td className="py-4 px-5.5 text-[13.5px] font-bold text-[#112A1C]">{f.name}</td>
+                        <td className="py-4 px-5.5 text-[13.5px]">
                           {f.scope === 'room' ? (
-                            <span className="px-[11px] py-1 rounded-full text-[11.5px] font-bold bg-[#E5F1EA] text-[#14532D]">
+                            <span className="px-2.75 py-1 rounded-full text-[11.5px] font-bold bg-[#E5F1EA] text-[#14532D]">
                               Kamar
                             </span>
                           ) : (
-                            <span className="px-[11px] py-1 rounded-full text-[11.5px] font-bold bg-[#FDF0D5] text-[#9A5B00]">
+                            <span className="px-2.75 py-1 rounded-full text-[11.5px] font-bold bg-[#FDF0D5] text-[#9A5B00]">
                               Bersama
                             </span>
                           )}
                         </td>
-                        <td className="py-4 px-[22px] text-[13.5px]">
+                        <td className="py-4 px-5.5 text-[13.5px]">
                           <button
                             type="button"
                             onClick={() => {
                               setMasterForm({ id: f.id, name: f.name, scope: f.scope });
                               setDrawerOpen('editMaster');
                             }}
-                            className="px-[13px] py-1.5 rounded-full text-[12px] font-bold bg-white text-[#112A1C] border border-[#D3CEC2] hover:border-[#14532D] cursor-pointer"
+                            className="px-3.25 py-1.5 rounded-full text-[12px] font-bold bg-white text-[#112A1C] border border-[#D3CEC2] hover:border-[#14532D] cursor-pointer"
                           >
                             Ubah
                           </button>
@@ -266,8 +266,8 @@ export default function OwnerFacilitiesPage() {
           </div>
 
           {/* Log Kondisi Awal per Kamar */}
-          <div className="bg-white border border-[#E5E1D8] rounded-[24px] shadow-[0_1px_2px_rgba(17,42,28,0.04),0_6px_16px_rgba(17,42,28,0.03)] overflow-hidden">
-            <div className="px-[26px] py-5 border-b border-[#E5E1D8] flex items-center justify-between flex-wrap gap-3">
+          <div className="bg-white border border-[#E5E1D8] rounded-3xl shadow-[0_1px_2px_rgba(17,42,28,0.04),0_6px_16px_rgba(17,42,28,0.03)] overflow-hidden">
+            <div className="px-6.5 py-5 border-b border-[#E5E1D8] flex items-center justify-between flex-wrap gap-3">
               <h2 className="font-['Fraunces',Georgia,serif] text-[19px] font-bold text-[#112A1C]">
                 Log Kondisi Awal per Kamar
               </h2>
@@ -288,16 +288,16 @@ export default function OwnerFacilitiesPage() {
               <table className="w-full border-collapse">
                 <thead>
                   <tr>
-                    <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-[13px] px-[22px] border-b border-[#E5E1D8] text-left">
+                    <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-3.25 px-5.5 border-b border-[#E5E1D8] text-left">
                       Unit & Item
                     </th>
-                    <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-[13px] px-[22px] border-b border-[#E5E1D8] text-left">
+                    <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-3.25 px-5.5 border-b border-[#E5E1D8] text-left">
                       Kondisi
                     </th>
-                    <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-[13px] px-[22px] border-b border-[#E5E1D8] text-left">
+                    <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-3.25 px-5.5 border-b border-[#E5E1D8] text-left">
                       Tanggal Rekam
                     </th>
-                    <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-[13px] px-[22px] border-b border-[#E5E1D8] text-left">
+                    <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-3.25 px-5.5 border-b border-[#E5E1D8] text-left">
                       Foto
                     </th>
                   </tr>
@@ -305,46 +305,46 @@ export default function OwnerFacilitiesPage() {
                 <tbody>
                   {filteredLogs.length === 0 ? (
                     <tr>
-                      <td colSpan={4} className="py-8 px-[22px] text-center text-[13px] text-[#7A867E]">
+                      <td colSpan={4} className="py-8 px-5.5 text-center text-[13px] text-[#7A867E]">
                         Belum ada catatan kondisi awal untuk filter kamar ini.
                       </td>
                     </tr>
                   ) : (
                     filteredLogs.map((item) => (
                       <tr key={item.id} className="hover:bg-[#FDFCF9] border-b border-[#E5E1D8] last:border-b-0">
-                        <td className="py-4 px-[22px] text-[13.5px]">
+                        <td className="py-4 px-5.5 text-[13.5px]">
                           <span className="font-bold text-[#112A1C] block">
                             Kamar {item.room_number} · {item.facility_name}
                           </span>
                           <span className="text-[12px] text-[#7A867E] block mt-0.5">{item.note || '—'}</span>
                         </td>
-                        <td className="py-4 px-[22px] text-[13.5px]">
+                        <td className="py-4 px-5.5 text-[13.5px]">
                           {item.condition_status === 'good' && (
-                            <span className="px-[11px] py-1 rounded-full text-[11.5px] font-bold bg-[#E5F1EA] text-[#14532D]">
+                            <span className="px-2.75 py-1 rounded-full text-[11.5px] font-bold bg-[#E5F1EA] text-[#14532D]">
                               Baik
                             </span>
                           )}
                           {item.condition_status === 'fair' && (
-                            <span className="px-[11px] py-1 rounded-full text-[11.5px] font-bold bg-[#FDF0D5] text-[#9A5B00]">
+                            <span className="px-2.75 py-1 rounded-full text-[11.5px] font-bold bg-[#FDF0D5] text-[#9A5B00]">
                               Kurang baik
                             </span>
                           )}
                           {item.condition_status === 'damaged' && (
-                            <span className="px-[11px] py-1 rounded-full text-[11.5px] font-bold bg-[#FEE2E2] text-[#B91C1C]">
+                            <span className="px-2.75 py-1 rounded-full text-[11.5px] font-bold bg-[#FEE2E2] text-[#B91C1C]">
                               Rusak
                             </span>
                           )}
                         </td>
-                        <td className="py-4 px-[22px] text-[13.5px] font-['JetBrains_Mono',monospace]">
+                        <td className="py-4 px-5.5 text-[13.5px] font-['JetBrains_Mono',monospace]">
                           {formatDate(item.recorded_at || item.created_at)}
                         </td>
-                        <td className="py-4 px-[22px] text-[13.5px]">
+                        <td className="py-4 px-5.5 text-[13.5px]">
                           {item.photo_url || item.photo_path ? (
                             <a
                               href={item.photo_url || `/storage/${item.photo_path}`}
                               target="_blank"
                               rel="noreferrer"
-                              className="inline-block px-[13px] py-1.5 rounded-full text-[12px] font-bold bg-white text-[#112A1C] border border-[#D3CEC2] hover:border-[#14532D]"
+                              className="inline-block px-3.25 py-1.5 rounded-full text-[12px] font-bold bg-white text-[#112A1C] border border-[#D3CEC2] hover:border-[#14532D]"
                             >
                               Lihat Foto
                             </a>
@@ -364,16 +364,16 @@ export default function OwnerFacilitiesPage() {
 
       {/* Drawer Master Fasilitas (Tambah / Edit) */}
       {(drawerOpen === 'master' || drawerOpen === 'editMaster') && (
-        <div className="fixed inset-0 z-[200] bg-[#0B331C]/40 backdrop-blur-[4px] flex justify-end">
-          <div className="w-full max-w-[540px] bg-white h-full overflow-y-auto shadow-[0_18px_40px_-10px_rgba(11,51,28,0.16)] flex flex-col">
-            <div className="px-[26px] py-[22px] border-b border-[#E5E1D8] flex items-center justify-between bg-[#FDFCF9]">
+        <div className="fixed inset-0 z-200 bg-[#0B331C]/40 backdrop-blur-xs flex justify-end">
+          <div className="w-full max-w-135 bg-white h-full overflow-y-auto shadow-[0_18px_40px_-10px_rgba(11,51,28,0.16)] flex flex-col">
+            <div className="px-6.5 py-5.5 border-b border-[#E5E1D8] flex items-center justify-between bg-[#FDFCF9]">
               <h3 className="font-['Fraunces',Georgia,serif] text-[20px] font-bold text-[#112A1C]">
                 {drawerOpen === 'editMaster' ? 'Ubah Master Fasilitas' : 'Tambah Master Fasilitas'}
               </h3>
               <button
                 type="button"
                 onClick={() => setDrawerOpen(null)}
-                className="w-[34px] h-[34px] rounded-full border border-[#E5E1D8] bg-white text-[#112A1C] text-[18px] cursor-pointer"
+                className="w-8.5 h-8.5 rounded-full border border-[#E5E1D8] bg-white text-[#112A1C] text-[18px] cursor-pointer"
               >
                 &times;
               </button>
@@ -382,7 +382,7 @@ export default function OwnerFacilitiesPage() {
               onSubmit={drawerOpen === 'editMaster' ? handleUpdateMaster : handleAddMaster}
               className="flex-1 flex flex-col"
             >
-              <div className="p-6 sm:px-[26px] flex-1 flex flex-col gap-4">
+              <div className="p-6 sm:px-6.5 flex-1 flex flex-col gap-4">
                 <div className="flex flex-col gap-1.5">
                   <label className="text-[12.5px] font-bold text-[#112A1C]">Nama Fasilitas</label>
                   <input
@@ -391,7 +391,7 @@ export default function OwnerFacilitiesPage() {
                     placeholder="Contoh: Water Heater"
                     value={masterForm.name}
                     onChange={(e) => setMasterForm({ ...masterForm, name: e.target.value })}
-                    className="w-full px-3.5 py-2.5 rounded-[12px] border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
                   />
                 </div>
                 <div className="flex flex-col gap-1.5">
@@ -399,25 +399,25 @@ export default function OwnerFacilitiesPage() {
                   <select
                     value={masterForm.scope}
                     onChange={(e) => setMasterForm({ ...masterForm, scope: e.target.value })}
-                    className="w-full px-3.5 py-2.5 rounded-[12px] border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
                   >
                     <option value="room">Kamar (Inventaris di dalam unit kamar)</option>
                     <option value="shared">Bersama (Fasilitas umum seluruh penghuni)</option>
                   </select>
                 </div>
               </div>
-              <div className="px-[26px] py-[18px] border-t border-[#E5E1D8] bg-[#FDFCF9] flex justify-end gap-2.5">
+              <div className="px-6.5 py-4.5 border-t border-[#E5E1D8] bg-[#FDFCF9] flex justify-end gap-2.5">
                 <button
                   type="button"
                   onClick={() => setDrawerOpen(null)}
-                  className="px-[18px] py-2.5 rounded-full text-[13px] font-bold bg-white text-[#112A1C] border border-[#D3CEC2] cursor-pointer"
+                  className="px-4.5 py-2.5 rounded-full text-[13px] font-bold bg-white text-[#112A1C] border border-[#D3CEC2] cursor-pointer"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="px-[18px] py-2.5 rounded-full text-[13px] font-bold bg-[#14532D] text-white disabled:opacity-60 cursor-pointer"
+                  className="px-4.5 py-2.5 rounded-full text-[13px] font-bold bg-[#14532D] text-white disabled:opacity-60 cursor-pointer"
                 >
                   {saving ? 'Menyimpan...' : 'Simpan Fasilitas'}
                 </button>
@@ -429,22 +429,22 @@ export default function OwnerFacilitiesPage() {
 
       {/* Drawer Kondisi Awal */}
       {drawerOpen === 'baseline' && (
-        <div className="fixed inset-0 z-[200] bg-[#0B331C]/40 backdrop-blur-[4px] flex justify-end">
-          <div className="w-full max-w-[540px] bg-white h-full overflow-y-auto shadow-[0_18px_40px_-10px_rgba(11,51,28,0.16)] flex flex-col">
-            <div className="px-[26px] py-[22px] border-b border-[#E5E1D8] flex items-center justify-between bg-[#FDFCF9]">
+        <div className="fixed inset-0 z-200 bg-[#0B331C]/40 backdrop-blur-xs flex justify-end">
+          <div className="w-full max-w-135 bg-white h-full overflow-y-auto shadow-[0_18px_40px_-10px_rgba(11,51,28,0.16)] flex flex-col">
+            <div className="px-6.5 py-5.5 border-b border-[#E5E1D8] flex items-center justify-between bg-[#FDFCF9]">
               <h3 className="font-['Fraunces',Georgia,serif] text-[20px] font-bold text-[#112A1C]">
                 Rekam Kondisi Awal Fasilitas Kamar
               </h3>
               <button
                 type="button"
                 onClick={() => setDrawerOpen(null)}
-                className="w-[34px] h-[34px] rounded-full border border-[#E5E1D8] bg-white text-[#112A1C] text-[18px] cursor-pointer"
+                className="w-8.5 h-8.5 rounded-full border border-[#E5E1D8] bg-white text-[#112A1C] text-[18px] cursor-pointer"
               >
                 &times;
               </button>
             </div>
             <form onSubmit={handleSaveBaseline} className="flex-1 flex flex-col">
-              <div className="p-6 sm:px-[26px] flex-1 flex flex-col gap-4">
+              <div className="p-6 sm:px-6.5 flex-1 flex flex-col gap-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   <div className="flex flex-col gap-1.5">
                     <label className="text-[12.5px] font-bold text-[#112A1C]">Unit Kamar</label>
@@ -452,7 +452,7 @@ export default function OwnerFacilitiesPage() {
                       required
                       value={baselineForm.room_id}
                       onChange={(e) => setBaselineForm({ ...baselineForm, room_id: e.target.value })}
-                      className="w-full px-3.5 py-2.5 rounded-[12px] border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
                     >
                       {rooms.map((r) => (
                         <option key={r.id} value={r.id}>
@@ -467,7 +467,7 @@ export default function OwnerFacilitiesPage() {
                       required
                       value={baselineForm.facility_id}
                       onChange={(e) => setBaselineForm({ ...baselineForm, facility_id: e.target.value })}
-                      className="w-full px-3.5 py-2.5 rounded-[12px] border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
                     >
                       {facilities
                         .filter((f) => f.scope === 'room')
@@ -484,7 +484,7 @@ export default function OwnerFacilitiesPage() {
                   <select
                     value={baselineForm.condition_status}
                     onChange={(e) => setBaselineForm({ ...baselineForm, condition_status: e.target.value })}
-                    className="w-full px-3.5 py-2.5 rounded-[12px] border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
                   >
                     <option value="good">Baik</option>
                     <option value="fair">Kurang baik</option>
@@ -497,7 +497,7 @@ export default function OwnerFacilitiesPage() {
                     type="file"
                     accept="image/*"
                     onChange={(e) => setBaselineForm({ ...baselineForm, photo: e.target.files?.[0] || null })}
-                    className="w-full px-3.5 py-2.5 rounded-[12px] border border-[#E5E1D8] bg-[#F8F6F1] text-[13px] text-[#112A1C]"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] text-[13px] text-[#112A1C]"
                   />
                 </div>
                 <div className="flex flex-col gap-1.5">
@@ -507,22 +507,22 @@ export default function OwnerFacilitiesPage() {
                     placeholder="Deskripsikan kondisi fisik saat dicek..."
                     value={baselineForm.note}
                     onChange={(e) => setBaselineForm({ ...baselineForm, note: e.target.value })}
-                    className="w-full px-3.5 py-2.5 rounded-[12px] border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
                   />
                 </div>
               </div>
-              <div className="px-[26px] py-[18px] border-t border-[#E5E1D8] bg-[#FDFCF9] flex justify-end gap-2.5">
+              <div className="px-6.5 py-4.5 border-t border-[#E5E1D8] bg-[#FDFCF9] flex justify-end gap-2.5">
                 <button
                   type="button"
                   onClick={() => setDrawerOpen(null)}
-                  className="px-[18px] py-2.5 rounded-full text-[13px] font-bold bg-white text-[#112A1C] border border-[#D3CEC2] cursor-pointer"
+                  className="px-4.5 py-2.5 rounded-full text-[13px] font-bold bg-white text-[#112A1C] border border-[#D3CEC2] cursor-pointer"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="px-[18px] py-2.5 rounded-full text-[13px] font-bold bg-[#14532D] text-white disabled:opacity-60 cursor-pointer"
+                  className="px-4.5 py-2.5 rounded-full text-[13px] font-bold bg-[#14532D] text-white disabled:opacity-60 cursor-pointer"
                 >
                   {saving ? 'Menyimpan...' : 'Simpan Dokumentasi'}
                 </button>

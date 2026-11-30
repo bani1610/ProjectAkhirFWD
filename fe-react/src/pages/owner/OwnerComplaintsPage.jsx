@@ -120,23 +120,23 @@ export default function OwnerComplaintsPage() {
 
   return (
     <>
-      <div className="flex items-end justify-between flex-wrap gap-5 pb-[26px] mb-7 border-b border-[#E5E1D8]">
+      <div className="flex items-end justify-between flex-wrap gap-5 pb-6.5 mb-7 border-b border-[#E5E1D8]">
         <div>
-          <div className="inline-flex items-center gap-2 text-[11px] font-bold tracking-[0.1em] uppercase text-[#1B6B3A] mb-2">
-            <span className="w-[18px] h-[2px] bg-[#F5A623] rounded-[2px]" />
+          <div className="inline-flex items-center gap-2 text-[11px] font-bold tracking-widest uppercase text-[#1B6B3A] mb-2">
+            <span className="w-4.5 h-0.5 bg-[#F5A623] rounded-xs" />
             COMPLAINTS & ROOT CAUSE LOG
           </div>
-          <h1 className="font-['Fraunces',Georgia,serif] text-[32px] font-bold text-[#112A1C] leading-[1.15] tracking-[-0.025em]">
+          <h1 className="font-['Fraunces',Georgia,serif] text-[32px] font-bold text-[#112A1C] leading-[1.15] tracking-tight">
             Keluhan Penghuni & Akar Masalah
           </h1>
-          <p className="text-[14.5px] text-[#4B5850] mt-1.5 max-w-[620px]">
+          <p className="text-[14.5px] text-[#4B5850] mt-1.5 max-w-155">
             Bandingkan foto kondisi awal dengan foto keluhan penyewa, lalu dokumentasikan penyebab dan biaya perbaikan.
           </p>
         </div>
       </div>
 
-      <div className="bg-white border border-[#E5E1D8] rounded-[24px] shadow-[0_1px_2px_rgba(17,42,28,0.04),0_6px_16px_rgba(17,42,28,0.03)] overflow-hidden">
-        <div className="px-[26px] py-5 border-b border-[#E5E1D8] flex items-center justify-between flex-wrap gap-3.5">
+      <div className="bg-white border border-[#E5E1D8] rounded-3xl shadow-[0_1px_2px_rgba(17,42,28,0.04),0_6px_16px_rgba(17,42,28,0.03)] overflow-hidden">
+        <div className="px-6.5 py-5 border-b border-[#E5E1D8] flex items-center justify-between flex-wrap gap-3.5">
           <h2 className="font-['Fraunces',Georgia,serif] text-[19px] font-bold text-[#112A1C]">
             Daftar Tiket Keluhan
           </h2>
@@ -159,22 +159,22 @@ export default function OwnerComplaintsPage() {
           <table className="w-full border-collapse">
             <thead>
               <tr>
-                <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-[13px] px-[22px] border-b border-[#E5E1D8] text-left">
+                <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-3.25 px-5.5 border-b border-[#E5E1D8] text-left">
                   Urgensi
                 </th>
-                <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-[13px] px-[22px] border-b border-[#E5E1D8] text-left">
+                <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-3.25 px-5.5 border-b border-[#E5E1D8] text-left">
                   Unit & Pelapor
                 </th>
-                <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-[13px] px-[22px] border-b border-[#E5E1D8] text-left">
+                <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-3.25 px-5.5 border-b border-[#E5E1D8] text-left">
                   Keluhan & Fasilitas
                 </th>
-                <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-[13px] px-[22px] border-b border-[#E5E1D8] text-left">
+                <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-3.25 px-5.5 border-b border-[#E5E1D8] text-left">
                   Status
                 </th>
-                <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-[13px] px-[22px] border-b border-[#E5E1D8] text-left">
+                <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-3.25 px-5.5 border-b border-[#E5E1D8] text-left">
                   Biaya
                 </th>
-                <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-[13px] px-[22px] border-b border-[#E5E1D8] text-left">
+                <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-3.25 px-5.5 border-b border-[#E5E1D8] text-left">
                   Aksi
                 </th>
               </tr>
@@ -182,13 +182,13 @@ export default function OwnerComplaintsPage() {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={6} className="py-10 px-[22px] text-center text-[13.5px] text-[#4B5850]">
+                  <td colSpan={6} className="py-10 px-5.5 text-center text-[13.5px] text-[#4B5850]">
                     Memuat tiket keluhan...
                   </td>
                 </tr>
               ) : filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-10 px-[22px] text-center text-[13.5px] text-[#7A867E]">
+                  <td colSpan={6} className="py-10 px-5.5 text-center text-[13.5px] text-[#7A867E]">
                     Belum ada tiket keluhan yang sesuai filter.
                   </td>
                 </tr>
@@ -204,62 +204,62 @@ export default function OwnerComplaintsPage() {
 
                   return (
                     <tr key={c.id} className="hover:bg-[#FDFCF9] border-b border-[#E5E1D8] last:border-b-0">
-                      <td className="py-4 px-[22px] text-[13.5px]">
+                      <td className="py-4 px-5.5 text-[13.5px]">
                         {c.urgency === 'emergency' ? (
-                          <span className="px-[11px] py-1 rounded-full text-[11.5px] font-bold bg-[#FEE2E2] text-[#B91C1C]">
+                          <span className="px-2.75 py-1 rounded-full text-[11.5px] font-bold bg-[#FEE2E2] text-[#B91C1C]">
                             Darurat
                           </span>
                         ) : (
-                          <span className="px-[11px] py-1 rounded-full text-[11.5px] font-bold bg-[#F1EDE3] text-[#4B5850]">
+                          <span className="px-2.75 py-1 rounded-full text-[11.5px] font-bold bg-[#F1EDE3] text-[#4B5850]">
                             Biasa
                           </span>
                         )}
                       </td>
-                      <td className="py-4 px-[22px] text-[13.5px]">
+                      <td className="py-4 px-5.5 text-[13.5px]">
                         <span className="font-bold text-[#112A1C] block">Kamar {roomNum}</span>
                         <span className="text-[12px] text-[#7A867E] block mt-0.5">{tenantName}</span>
                       </td>
-                      <td className="py-4 px-[22px] text-[13.5px]">
+                      <td className="py-4 px-5.5 text-[13.5px]">
                         <span className="font-bold text-[#112A1C] block">{c.title}</span>
                         <span className="text-[12px] text-[#7A867E] block mt-0.5">{subText}</span>
                       </td>
-                      <td className="py-4 px-[22px] text-[13.5px]">
+                      <td className="py-4 px-5.5 text-[13.5px]">
                         {c.status === 'submitted' && (
-                          <span className="px-[11px] py-1 rounded-full text-[11.5px] font-bold bg-[#F1EDE3] text-[#4B5850]">
+                          <span className="px-2.75 py-1 rounded-full text-[11.5px] font-bold bg-[#F1EDE3] text-[#4B5850]">
                             Dikirim
                           </span>
                         )}
                         {c.status === 'accepted' && (
-                          <span className="px-[11px] py-1 rounded-full text-[11.5px] font-bold bg-[#FDF0D5] text-[#9A5B00]">
+                          <span className="px-2.75 py-1 rounded-full text-[11.5px] font-bold bg-[#FDF0D5] text-[#9A5B00]">
                             Diterima
                           </span>
                         )}
                         {c.status === 'in_progress' && (
-                          <span className="px-[11px] py-1 rounded-full text-[11.5px] font-bold bg-[#FDF0D5] text-[#9A5B00]">
+                          <span className="px-2.75 py-1 rounded-full text-[11.5px] font-bold bg-[#FDF0D5] text-[#9A5B00]">
                             Diproses
                           </span>
                         )}
                         {c.status === 'resolved' && (
-                          <span className="px-[11px] py-1 rounded-full text-[11.5px] font-bold bg-[#FDF0D5] text-[#9A5B00]">
+                          <span className="px-2.75 py-1 rounded-full text-[11.5px] font-bold bg-[#FDF0D5] text-[#9A5B00]">
                             Selesai (Tunggu Konfirmasi)
                           </span>
                         )}
                         {c.status === 'confirmed' && (
-                          <span className="px-[11px] py-1 rounded-full text-[11.5px] font-bold bg-[#E5F1EA] text-[#14532D]">
+                          <span className="px-2.75 py-1 rounded-full text-[11.5px] font-bold bg-[#E5F1EA] text-[#14532D]">
                             Dikonfirmasi
                           </span>
                         )}
                       </td>
-                      <td className="py-4 px-[22px] text-[13.5px] font-['JetBrains_Mono',monospace] font-bold text-[#112A1C]">
+                      <td className="py-4 px-5.5 text-[13.5px] font-['JetBrains_Mono',monospace] font-bold text-[#112A1C]">
                         {c.repair_cost === null || c.repair_cost === undefined
                           ? '—'
                           : formatRp(c.repair_cost)}
                       </td>
-                      <td className="py-4 px-[22px] text-[13.5px]">
+                      <td className="py-4 px-5.5 text-[13.5px]">
                         <button
                           type="button"
                           onClick={() => openInspect(c)}
-                          className={`px-[13px] py-1.5 rounded-full text-[12px] font-bold cursor-pointer ${
+                          className={`px-3.25 py-1.5 rounded-full text-[12px] font-bold cursor-pointer ${
                             isOpen
                               ? 'bg-[#14532D] text-white'
                               : 'bg-white text-[#112A1C] border border-[#D3CEC2] hover:border-[#14532D]'
@@ -279,24 +279,24 @@ export default function OwnerComplaintsPage() {
 
       {/* Drawer Side-by-Side Photo Comparison & Root Cause */}
       {selected && (
-        <div className="fixed inset-0 z-[200] bg-[#0B331C]/40 backdrop-blur-[4px] flex justify-end">
-          <div className="w-full max-w-[620px] bg-white h-full overflow-y-auto shadow-[0_18px_40px_-10px_rgba(11,51,28,0.16)] flex flex-col">
-            <div className="px-[26px] py-[22px] border-b border-[#E5E1D8] flex items-center justify-between bg-[#FDFCF9]">
+        <div className="fixed inset-0 z-200 bg-[#0B331C]/40 backdrop-blur-xs flex justify-end">
+          <div className="w-full max-w-155 bg-white h-full overflow-y-auto shadow-[0_18px_40px_-10px_rgba(11,51,28,0.16)] flex flex-col">
+            <div className="px-6.5 py-5.5 border-b border-[#E5E1D8] flex items-center justify-between bg-[#FDFCF9]">
               <h3 className="font-['Fraunces',Georgia,serif] text-[20px] font-bold text-[#112A1C]">
                 Inspeksi & Penyelesaian Keluhan — Kamar {selected.room?.number || selected.room_number || '-'}
               </h3>
               <button
                 type="button"
                 onClick={() => setSelected(null)}
-                className="w-[34px] h-[34px] rounded-full border border-[#E5E1D8] bg-white text-[#112A1C] text-[18px] cursor-pointer"
+                className="w-8.5 h-8.5 rounded-full border border-[#E5E1D8] bg-white text-[#112A1C] text-[18px] cursor-pointer"
               >
                 &times;
               </button>
             </div>
             <form onSubmit={handleSaveInspection} className="flex-1 flex flex-col">
-              <div className="p-6 sm:px-[26px] flex-1 flex flex-col gap-4">
+              <div className="p-6 sm:px-6.5 flex-1 flex flex-col gap-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="rounded-[12px] p-3.5 border border-[#E5E1D8] bg-[#FDFCF9]">
+                  <div className="rounded-xl p-3.5 border border-[#E5E1D8] bg-[#FDFCF9]">
                     <div className="text-[11px] font-bold text-[#1B6B3A] mb-1">
                       KONDISI AWAL ({formatDate(baselineFacility?.recorded_at)})
                     </div>
@@ -314,7 +314,7 @@ export default function OwnerComplaintsPage() {
                       </a>
                     )}
                   </div>
-                  <div className="rounded-[12px] p-3.5 border border-[#FECACA] bg-[#FFF7F7]">
+                  <div className="rounded-xl p-3.5 border border-[#FECACA] bg-[#FFF7F7]">
                     <div className="text-[11px] font-bold text-[#B91C1C] mb-1">
                       BUKTI KELUHAN ({formatDate(selected.created_at)})
                     </div>
@@ -343,7 +343,7 @@ export default function OwnerComplaintsPage() {
                     <select
                       value={form.status}
                       onChange={(e) => setForm({ ...form, status: e.target.value })}
-                      className="w-full px-3.5 py-2.5 rounded-[12px] border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
                     >
                       <option value="resolved">Selesai (Minta Konfirmasi Penyewa)</option>
                       <option value="in_progress">Diproses</option>
@@ -357,7 +357,7 @@ export default function OwnerComplaintsPage() {
                     <select
                       value={form.root_cause_category}
                       onChange={(e) => setForm({ ...form, root_cause_category: e.target.value })}
-                      className="w-full px-3.5 py-2.5 rounded-[12px] border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
                     >
                       <option value="normal_wear">Usia / pemakaian wajar</option>
                       <option value="tenant_misuse">Kesalahan pemakaian penyewa</option>
@@ -378,7 +378,7 @@ export default function OwnerComplaintsPage() {
                     placeholder="Contoh: Kapasitor kipas sudah lemah karena usia pemakaian."
                     value={form.root_cause_note}
                     onChange={(e) => setForm({ ...form, root_cause_note: e.target.value })}
-                    className="w-full px-3.5 py-2.5 rounded-[12px] border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
                   />
                 </div>
 
@@ -392,7 +392,7 @@ export default function OwnerComplaintsPage() {
                     placeholder="Contoh: Selang pembuangan AC dibersihkan & dites."
                     value={form.action_taken}
                     onChange={(e) => setForm({ ...form, action_taken: e.target.value })}
-                    className="w-full px-3.5 py-2.5 rounded-[12px] border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
                   />
                 </div>
 
@@ -407,7 +407,7 @@ export default function OwnerComplaintsPage() {
                       min={0}
                       value={form.repair_cost}
                       onChange={(e) => setForm({ ...form, repair_cost: e.target.value })}
-                      className="w-full px-3.5 py-2.5 rounded-[12px] border border-[#E5E1D8] bg-[#F8F6F1] font-['JetBrains_Mono',monospace] text-[13.5px] text-[#112A1C]"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] font-['JetBrains_Mono',monospace] text-[13.5px] text-[#112A1C]"
                     />
                   </div>
                   <div className="flex flex-col gap-1.5">
@@ -419,23 +419,23 @@ export default function OwnerComplaintsPage() {
                       placeholder="Pesan konfirmasi ke penyewa..."
                       value={form.comment}
                       onChange={(e) => setForm({ ...form, comment: e.target.value })}
-                      className="w-full px-3.5 py-2.5 rounded-[12px] border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
                     />
                   </div>
                 </div>
               </div>
-              <div className="px-[26px] py-[18px] border-t border-[#E5E1D8] bg-[#FDFCF9] flex justify-end gap-2.5">
+              <div className="px-6.5 py-4.5 border-t border-[#E5E1D8] bg-[#FDFCF9] flex justify-end gap-2.5">
                 <button
                   type="button"
                   onClick={() => setSelected(null)}
-                  className="px-[18px] py-2.5 rounded-full text-[13px] font-bold bg-white text-[#112A1C] border border-[#D3CEC2] cursor-pointer"
+                  className="px-4.5 py-2.5 rounded-full text-[13px] font-bold bg-white text-[#112A1C] border border-[#D3CEC2] cursor-pointer"
                 >
                   Tutup
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="px-[18px] py-2.5 rounded-full text-[13px] font-bold bg-[#14532D] text-white disabled:opacity-60 cursor-pointer"
+                  className="px-4.5 py-2.5 rounded-full text-[13px] font-bold bg-[#14532D] text-white disabled:opacity-60 cursor-pointer"
                 >
                   {saving ? 'Menyimpan...' : 'Simpan & Tandai Selesai'}
                 </button>

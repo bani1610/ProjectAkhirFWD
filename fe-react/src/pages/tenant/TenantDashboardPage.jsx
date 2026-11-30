@@ -71,7 +71,7 @@ export default function TenantDashboardPage() {
   return (
     <>
       {/* Hero Banner */}
-      <section className="rounded-[24px] bg-gradient-to-br from-[#1B6B3A] via-[#14532D] to-[#0B331C] text-white p-6 sm:p-8 shadow-lg relative overflow-hidden mb-6">
+      <section className="rounded-3xl bg-gradient-to-br from-[#1B6B3A] via-[#14532D] to-[#0B331C] text-white p-6 sm:p-8 shadow-lg relative overflow-hidden mb-6">
         <div
           className="pointer-events-none absolute -top-20 -right-20 h-64 w-64 rounded-full opacity-20"
           style={{ background: 'radial-gradient(circle, #F5A623 0%, transparent 70%)' }}

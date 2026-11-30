@@ -82,23 +82,23 @@ export default function OwnerReportsPage() {
 
   return (
     <>
-      <div className="flex items-end justify-between flex-wrap gap-5 pb-[26px] mb-7 border-b border-[#E5E1D8]">
+      <div className="flex items-end justify-between flex-wrap gap-5 pb-6.5 mb-7 border-b border-[#E5E1D8]">
         <div>
-          <div className="inline-flex items-center gap-2 text-[11px] font-bold tracking-[0.1em] uppercase text-[#1B6B3A] mb-2">
-            <span className="w-[18px] h-[2px] bg-[#F5A623] rounded-[2px]" />
+          <div className="inline-flex items-center gap-2 text-[11px] font-bold tracking-widest uppercase text-[#1B6B3A] mb-2">
+            <span className="w-4.5 h-0.5 bg-[#F5A623] rounded-xs" />
             FINANCIAL RECAP & EXCEL EXPORT
           </div>
-          <h1 className="font-['Fraunces',Georgia,serif] text-[32px] font-bold text-[#112A1C] leading-[1.15] tracking-[-0.025em]">
+          <h1 className="font-['Fraunces',Georgia,serif] text-[32px] font-bold text-[#112A1C] leading-[1.15] tracking-tight">
             Laporan Keuangan & Ekspor Excel
           </h1>
-          <p className="text-[14.5px] text-[#4B5850] mt-1.5 max-w-[620px]">
+          <p className="text-[14.5px] text-[#4B5850] mt-1.5 max-w-155">
             Unduh rekapitulasi pemasukan lunas, daftar tunggakan aktif, dan biaya perawatan kamar sesuai rentang tanggal.
           </p>
         </div>
       </div>
 
-      <div className="bg-white border border-[#E5E1D8] rounded-[24px] shadow-[0_1px_2px_rgba(17,42,28,0.04),0_6px_16px_rgba(17,42,28,0.03)] overflow-hidden">
-        <div className="px-[26px] py-5 border-b border-[#E5E1D8] flex items-center justify-between flex-wrap gap-3.5">
+      <div className="bg-white border border-[#E5E1D8] rounded-3xl shadow-[0_1px_2px_rgba(17,42,28,0.04),0_6px_16px_rgba(17,42,28,0.03)] overflow-hidden">
+        <div className="px-6.5 py-5 border-b border-[#E5E1D8] flex items-center justify-between flex-wrap gap-3.5">
           <h2 className="font-['Fraunces',Georgia,serif] text-[19px] font-bold text-[#112A1C]">
             Pilih Periode Laporan
           </h2>
@@ -119,12 +119,12 @@ export default function OwnerReportsPage() {
           </div>
         </div>
 
-        <div className="p-6 sm:px-[26px]">
+        <div className="p-6 sm:px-6.5">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
             {/* Laporan Pembayaran */}
-            <div className="bg-[#FDFCF9] border border-[#E5E1D8] rounded-[24px] p-6 sm:px-[26px] shadow-[0_1px_2px_rgba(17,42,28,0.04),0_6px_16px_rgba(17,42,28,0.03)] flex flex-col justify-between">
+            <div className="bg-[#FDFCF9] border border-[#E5E1D8] rounded-3xl p-6 sm:px-6.5 shadow-[0_1px_2px_rgba(17,42,28,0.04),0_6px_16px_rgba(17,42,28,0.03)] flex flex-col justify-between">
               <div>
-                <span className="px-[11px] py-1 rounded-full text-[11.5px] font-bold bg-[#E5F1EA] text-[#14532D]">
+                <span className="px-2.75 py-1 rounded-full text-[11.5px] font-bold bg-[#E5F1EA] text-[#14532D]">
                   Pemasukan Lunas
                 </span>
                 <h3 className="font-['Fraunces',Georgia,serif] text-[20px] font-bold text-[#112A1C] mt-3 mb-1.5">
@@ -140,16 +140,16 @@ export default function OwnerReportsPage() {
               <button
                 type="button"
                 onClick={() => handleExport('payments', 'Laporan_Pembayaran_KostKuy.xlsx')}
-                className="self-start px-[13px] py-1.5 rounded-full text-[12px] font-bold bg-[#14532D] text-white hover:bg-[#0B331C] cursor-pointer"
+                className="self-start px-3.25 py-1.5 rounded-full text-[12px] font-bold bg-[#14532D] text-white hover:bg-[#0B331C] cursor-pointer"
               >
                 Unduh Excel (.xlsx)
               </button>
             </div>
 
             {/* Laporan Tunggakan */}
-            <div className="bg-[#FDFCF9] border border-[#E5E1D8] rounded-[24px] p-6 sm:px-[26px] shadow-[0_1px_2px_rgba(17,42,28,0.04),0_6px_16px_rgba(17,42,28,0.03)] flex flex-col justify-between">
+            <div className="bg-[#FDFCF9] border border-[#E5E1D8] rounded-3xl p-6 sm:px-6.5 shadow-[0_1px_2px_rgba(17,42,28,0.04),0_6px_16px_rgba(17,42,28,0.03)] flex flex-col justify-between">
               <div>
-                <span className="px-[11px] py-1 rounded-full text-[11.5px] font-bold bg-[#FEE2E2] text-[#B91C1C]">
+                <span className="px-2.75 py-1 rounded-full text-[11.5px] font-bold bg-[#FEE2E2] text-[#B91C1C]">
                   Piutang Berjalan
                 </span>
                 <h3 className="font-['Fraunces',Georgia,serif] text-[20px] font-bold text-[#112A1C] mt-3 mb-1.5">
@@ -165,16 +165,16 @@ export default function OwnerReportsPage() {
               <button
                 type="button"
                 onClick={() => handleExport('overdue', 'Laporan_Tunggakan_KostKuy.xlsx')}
-                className="self-start px-[13px] py-1.5 rounded-full text-[12px] font-bold bg-white text-[#112A1C] border border-[#D3CEC2] hover:border-[#14532D] cursor-pointer"
+                className="self-start px-3.25 py-1.5 rounded-full text-[12px] font-bold bg-white text-[#112A1C] border border-[#D3CEC2] hover:border-[#14532D] cursor-pointer"
               >
                 Unduh Excel (.xlsx)
               </button>
             </div>
 
             {/* Laporan Biaya Perbaikan */}
-            <div className="bg-[#FDFCF9] border border-[#E5E1D8] rounded-[24px] p-6 sm:px-[26px] shadow-[0_1px_2px_rgba(17,42,28,0.04),0_6px_16px_rgba(17,42,28,0.03)] flex flex-col justify-between">
+            <div className="bg-[#FDFCF9] border border-[#E5E1D8] rounded-3xl p-6 sm:px-6.5 shadow-[0_1px_2px_rgba(17,42,28,0.04),0_6px_16px_rgba(17,42,28,0.03)] flex flex-col justify-between">
               <div>
-                <span className="px-[11px] py-1 rounded-full text-[11.5px] font-bold bg-[#FDF0D5] text-[#9A5B00]">
+                <span className="px-2.75 py-1 rounded-full text-[11.5px] font-bold bg-[#FDF0D5] text-[#9A5B00]">
                   Biaya Maintenance
                 </span>
                 <h3 className="font-['Fraunces',Georgia,serif] text-[20px] font-bold text-[#112A1C] mt-3 mb-1.5">
@@ -190,7 +190,7 @@ export default function OwnerReportsPage() {
               <button
                 type="button"
                 onClick={() => handleExport('repairs', 'Laporan_Biaya_Perbaikan_KostKuy.xlsx')}
-                className="self-start px-[13px] py-1.5 rounded-full text-[12px] font-bold bg-white text-[#112A1C] border border-[#D3CEC2] hover:border-[#14532D] cursor-pointer"
+                className="self-start px-3.25 py-1.5 rounded-full text-[12px] font-bold bg-white text-[#112A1C] border border-[#D3CEC2] hover:border-[#14532D] cursor-pointer"
               >
                 Unduh Excel (.xlsx)
               </button>

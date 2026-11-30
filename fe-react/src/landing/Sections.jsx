@@ -40,11 +40,11 @@ export function Gallery() {
   return (
     <section className="mx-auto max-w-6xl px-4 py-20">
       <SectionHeading eyebrow="Galeri" title="Intip suasana kost" />
-      <div className="mt-10 grid gap-4 md:h-[480px] md:grid-cols-4 md:grid-rows-2">
-        <Tile src={IMAGES.building} label="Tampak depan" className="aspect-[4/3] md:col-span-2 md:row-span-2 md:aspect-auto" />
-        <Tile src={IMAGES.bedroom} label="Kamar AC" className="aspect-[4/3] md:aspect-auto" />
-        <Tile src={IMAGES.kitchen} label="Dapur bersama" className="aspect-[4/3] md:aspect-auto" />
-        <Tile src={IMAGES.lounge} label="Ruang santai" className="aspect-[4/3] md:col-span-2 md:aspect-auto" />
+      <div className="mt-10 grid gap-4 md:h-120 md:grid-cols-4 md:grid-rows-2">
+        <Tile src={IMAGES.building} label="Tampak depan" className="aspect-4/3 md:col-span-2 md:row-span-2 md:aspect-auto" />
+        <Tile src={IMAGES.bedroom} label="Kamar AC" className="aspect-4/3 md:aspect-auto" />
+        <Tile src={IMAGES.kitchen} label="Dapur bersama" className="aspect-4/3 md:aspect-auto" />
+        <Tile src={IMAGES.lounge} label="Ruang santai" className="aspect-4/3 md:col-span-2 md:aspect-auto" />
       </div>
     </section>
   )
@@ -151,7 +151,7 @@ export function Cta({ vacantCount }) {
   return (
     <section className="px-4 py-12">
       <div className="relative mx-auto flex max-w-6xl flex-col items-start justify-between gap-6 overflow-hidden rounded-3xl bg-brand-700 p-8 sm:flex-row sm:items-center sm:p-12">
-        <span className="pointer-events-none absolute -right-16 -top-16 size-64 rounded-full border-[40px] border-white/5" />
+        <span className="pointer-events-none absolute -right-16 -top-16 size-64 rounded-full border-40 border-white/5" />
         <div>
           <h2 className="text-2xl font-extrabold text-white sm:text-3xl">
             {vacantCount ? `Masih ada ${vacantCount} kamar kosong.` : 'Tertarik ngekos di sini?'}

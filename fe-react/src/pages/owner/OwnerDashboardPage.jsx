@@ -218,16 +218,16 @@ export default function OwnerDashboardPage() {
       )}
 
       {/* Editorial Page Header */}
-      <div className="flex items-end justify-between flex-wrap gap-5 pb-[26px] mb-7 border-b border-[#E5E1D8]">
+      <div className="flex items-end justify-between flex-wrap gap-5 pb-6.5 mb-7 border-b border-[#E5E1D8]">
         <div>
-          <div className="inline-flex items-center gap-2 text-[11px] font-bold tracking-[0.1em] uppercase text-[#1B6B3A] mb-2">
-            <span className="w-[18px] h-[2px] bg-[#F5A623] rounded-[2px]" />
+          <div className="inline-flex items-center gap-2 text-[11px] font-bold tracking-widest uppercase text-[#1B6B3A] mb-2">
+            <span className="w-4.5 h-0.5 bg-[#F5A623] rounded-xs" />
             KONSOL PEMILIK · {periodLabel}
           </div>
-          <h1 className="font-['Fraunces',Georgia,serif] text-[32px] font-bold text-[#112A1C] leading-[1.15] tracking-[-0.025em]">
+          <h1 className="font-['Fraunces',Georgia,serif] text-[32px] font-bold text-[#112A1C] leading-[1.15] tracking-tight">
             Selamat datang, {ownerName}
           </h1>
-          <p className="text-[14.5px] text-[#4B5850] mt-1.5 max-w-[620px]">
+          <p className="text-[14.5px] text-[#4B5850] mt-1.5 max-w-155">
             {occupiedCount} dari {rooms.length} kamar terisi aktif. Terdapat{' '}
             {pendingVerifications.length} bukti transfer menunggu verifikasi dan{' '}
             {emergencyComplaints.length} keluhan darurat yang perlu segera ditangani.
@@ -237,13 +237,13 @@ export default function OwnerDashboardPage() {
         <div className="flex items-center gap-2.5 flex-wrap">
           <Link
             to="/owner/laporan"
-            className="inline-flex items-center justify-center gap-2 px-[18px] py-[10px] rounded-full text-[13px] font-bold bg-white text-[#112A1C] border border-[#D3CEC2] hover:border-[#14532D] hover:bg-[#F2F8F4] transition-all"
+            className="inline-flex items-center justify-center gap-2 px-4.5 py-2.5 rounded-full text-[13px] font-bold bg-white text-[#112A1C] border border-[#D3CEC2] hover:border-[#14532D] hover:bg-[#F2F8F4] transition-all"
           >
             Ekspor Laporan Excel
           </Link>
           <Link
             to="/owner/penyewa"
-            className="inline-flex items-center justify-center gap-2 px-[18px] py-[10px] rounded-full text-[13px] font-bold bg-[#14532D] text-white shadow-[0_4px_12px_rgba(20,83,45,0.18)] hover:bg-[#0B331C] hover:-translate-y-[1px] transition-all"
+            className="inline-flex items-center justify-center gap-2 px-4.5 py-2.5 rounded-full text-[13px] font-bold bg-[#14532D] text-white shadow-[0_4px_12px_rgba(20,83,45,0.18)] hover:bg-[#0B331C] hover:-translate-y-px transition-all"
           >
             + Tempatkan Penyewa Baru
           </Link>
@@ -254,7 +254,7 @@ export default function OwnerDashboardPage() {
       <div className="grid grid-cols-1 xl:grid-cols-[1.35fr_1fr_1fr] gap-5 mb-6">
         {/* Botanical Hero Bento */}
         <div
-          className="rounded-[24px] p-6 sm:px-[26px] text-white flex flex-col justify-between relative overflow-hidden"
+          className="rounded-3xl p-6 sm:px-6.5 text-white flex flex-col justify-between relative overflow-hidden"
           style={{
             background:
               'radial-gradient(circle at top right, #1F7A43 0%, #14532D 58%, #0B331C 100%)',
@@ -329,11 +329,11 @@ export default function OwnerDashboardPage() {
         </div>
 
         {/* Pemasukan Lunas Card */}
-        <div className="bg-white border border-[#E5E1D8] rounded-[24px] p-6 sm:px-[26px] shadow-[0_1px_2px_rgba(17,42,28,0.04),0_6px_16px_rgba(17,42,28,0.03)] flex flex-col justify-between">
+        <div className="bg-white border border-[#E5E1D8] rounded-3xl p-6 sm:px-6.5 shadow-[0_1px_2px_rgba(17,42,28,0.04),0_6px_16px_rgba(17,42,28,0.03)] flex flex-col justify-between">
           <div>
             <div className="text-[11.5px] font-bold uppercase tracking-[0.07em] text-[#7A867E] flex items-center justify-between">
               <span>PEMASUKAN LUNAS (TERVERIFIKASI)</span>
-              <span className="inline-flex items-center px-[11px] py-1 rounded-full text-[11.5px] font-bold bg-[#E5F1EA] text-[#14532D]">
+              <span className="inline-flex items-center px-2.75 py-1 rounded-full text-[11.5px] font-bold bg-[#E5F1EA] text-[#14532D]">
                 {paidInvoices.length} Transaksi
               </span>
             </div>
@@ -348,7 +348,7 @@ export default function OwnerDashboardPage() {
             <span className="text-[12.5px] text-[#7A867E]">Menunggu verifikasi transfer:</span>
             <Link
               to="/owner/tagihan"
-              className="inline-flex items-center px-[11px] py-1 rounded-full text-[11.5px] font-bold bg-[#FDF0D5] text-[#9A5B00]"
+              className="inline-flex items-center px-2.75 py-1 rounded-full text-[11.5px] font-bold bg-[#FDF0D5] text-[#9A5B00]"
             >
               {pendingVerifications.length} Bukti ({formatRp(pendingVerificationsAmount)}) →
             </Link>
@@ -356,11 +356,11 @@ export default function OwnerDashboardPage() {
         </div>
 
         {/* Tunggakan & Keluhan Card */}
-        <div className="bg-white border border-[#E5E1D8] rounded-[24px] p-6 sm:px-[26px] shadow-[0_1px_2px_rgba(17,42,28,0.04),0_6px_16px_rgba(17,42,28,0.03)] flex flex-col justify-between">
+        <div className="bg-white border border-[#E5E1D8] rounded-3xl p-6 sm:px-6.5 shadow-[0_1px_2px_rgba(17,42,28,0.04),0_6px_16px_rgba(17,42,28,0.03)] flex flex-col justify-between">
           <div>
             <div className="text-[11.5px] font-bold uppercase tracking-[0.07em] text-[#7A867E] flex items-center justify-between">
               <span>TUNGGAKAN & KELUHAN AKTIF</span>
-              <span className="inline-flex items-center px-[11px] py-1 rounded-full text-[11.5px] font-bold bg-[#FEE2E2] text-[#B91C1C]">
+              <span className="inline-flex items-center px-2.75 py-1 rounded-full text-[11.5px] font-bold bg-[#FEE2E2] text-[#B91C1C]">
                 Perlu Tindakan
               </span>
             </div>
@@ -375,7 +375,7 @@ export default function OwnerDashboardPage() {
             <span className="text-[12.5px] text-[#7A867E]">Tiket keluhan terbuka:</span>
             <Link
               to="/owner/keluhan"
-              className="inline-flex items-center px-[11px] py-1 rounded-full text-[11.5px] font-bold bg-[#FEE2E2] text-[#B91C1C]"
+              className="inline-flex items-center px-2.75 py-1 rounded-full text-[11.5px] font-bold bg-[#FEE2E2] text-[#B91C1C]"
             >
               {emergencyComplaints.length} Darurat ·{' '}
               {Math.max(0, openComplaints.length - emergencyComplaints.length)} Biasa →
@@ -385,8 +385,8 @@ export default function OwnerDashboardPage() {
       </div>
 
       {/* Operational Priority Queue */}
-      <div className="bg-white border border-[#E5E1D8] rounded-[24px] shadow-[0_1px_2px_rgba(17,42,28,0.04),0_6px_16px_rgba(17,42,28,0.03)] overflow-hidden mb-6">
-        <div className="px-[26px] py-5 border-b border-[#E5E1D8] flex items-center justify-between flex-wrap gap-3.5">
+      <div className="bg-white border border-[#E5E1D8] rounded-3xl shadow-[0_1px_2px_rgba(17,42,28,0.04),0_6px_16px_rgba(17,42,28,0.03)] overflow-hidden mb-6">
+        <div className="px-6.5 py-5 border-b border-[#E5E1D8] flex items-center justify-between flex-wrap gap-3.5">
           <h2 className="font-['Fraunces',Georgia,serif] text-[19px] font-bold text-[#112A1C]">
             Antrean Prioritas Hari Ini
           </h2>
@@ -399,19 +399,19 @@ export default function OwnerDashboardPage() {
           <table className="w-full border-collapse">
             <thead>
               <tr>
-                <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-[13px] px-[22px] border-b border-[#E5E1D8] text-left">
+                <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-3.25 px-5.5 border-b border-[#E5E1D8] text-left">
                   Kategori
                 </th>
-                <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-[13px] px-[22px] border-b border-[#E5E1D8] text-left">
+                <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-3.25 px-5.5 border-b border-[#E5E1D8] text-left">
                   Unit & Penghuni
                 </th>
-                <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-[13px] px-[22px] border-b border-[#E5E1D8] text-left">
+                <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-3.25 px-5.5 border-b border-[#E5E1D8] text-left">
                   Deskripsi / Nominal
                 </th>
-                <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-[13px] px-[22px] border-b border-[#E5E1D8] text-left">
+                <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-3.25 px-5.5 border-b border-[#E5E1D8] text-left">
                   Status
                 </th>
-                <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-[13px] px-[22px] border-b border-[#E5E1D8] text-left">
+                <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-3.25 px-5.5 border-b border-[#E5E1D8] text-left">
                   Tindakan
                 </th>
               </tr>
@@ -419,23 +419,23 @@ export default function OwnerDashboardPage() {
             <tbody>
               {priorityQueue.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="py-8 px-[22px] text-center text-[13.5px] text-[#7A867E]">
+                  <td colSpan={5} className="py-8 px-5.5 text-center text-[13.5px] text-[#7A867E]">
                     Tidak ada antrean mendesak saat ini. Semua operasional berjalan lancar.
                   </td>
                 </tr>
               ) : (
                 priorityQueue.map((item) => (
                   <tr key={item.key} className="hover:bg-[#FDFCF9] border-b border-[#E5E1D8] last:border-b-0">
-                    <td className="py-4 px-[22px] text-[13.5px]">
-                      <span className={`inline-flex items-center px-[11px] py-1 rounded-full text-[11.5px] font-bold ${pillClass(item.category_tone)}`}>
+                    <td className="py-4 px-5.5 text-[13.5px]">
+                      <span className={`inline-flex items-center px-2.75 py-1 rounded-full text-[11.5px] font-bold ${pillClass(item.category_tone)}`}>
                         {item.category_label}
                       </span>
                     </td>
-                    <td className="py-4 px-[22px] text-[13.5px]">
+                    <td className="py-4 px-5.5 text-[13.5px]">
                       <span className="font-bold text-[#112A1C] block">{item.unit_tenant}</span>
                       <span className="text-[12px] text-[#7A867E] block mt-0.5">{item.sub}</span>
                     </td>
-                    <td className="py-4 px-[22px] text-[13.5px]">
+                    <td className="py-4 px-5.5 text-[13.5px]">
                       {item.is_money ? (
                         <>
                           <span className="font-['JetBrains_Mono',monospace] font-bold text-[#112A1C]">
@@ -447,15 +447,15 @@ export default function OwnerDashboardPage() {
                         item.desc
                       )}
                     </td>
-                    <td className="py-4 px-[22px] text-[13.5px]">
-                      <span className={`inline-flex items-center px-[11px] py-1 rounded-full text-[11.5px] font-bold ${pillClass(item.status_tone)}`}>
+                    <td className="py-4 px-5.5 text-[13.5px]">
+                      <span className={`inline-flex items-center px-2.75 py-1 rounded-full text-[11.5px] font-bold ${pillClass(item.status_tone)}`}>
                         {item.status_label}
                       </span>
                     </td>
-                    <td className="py-4 px-[22px] text-[13.5px]">
+                    <td className="py-4 px-5.5 text-[13.5px]">
                       <Link
                         to={item.cta_to}
-                        className={`inline-flex items-center justify-center px-[13px] py-1.5 rounded-full text-[12px] font-bold transition-all ${
+                        className={`inline-flex items-center justify-center px-3.25 py-1.5 rounded-full text-[12px] font-bold transition-all ${
                           item.cta_primary
                             ? 'bg-[#14532D] text-white hover:bg-[#0B331C]'
                             : 'bg-white text-[#112A1C] border border-[#D3CEC2] hover:border-[#14532D] hover:bg-[#F2F8F4]'
@@ -473,15 +473,15 @@ export default function OwnerDashboardPage() {
       </div>
 
       {/* Bottom Split 2: Daftar Penunggak & Pola Kerusakan (F-DASH-02 & F-DASH-03) */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-[22px]">
-        <div className="bg-white border border-[#E5E1D8] rounded-[24px] shadow-[0_1px_2px_rgba(17,42,28,0.04),0_6px_16px_rgba(17,42,28,0.03)] overflow-hidden">
-          <div className="px-[26px] py-5 border-b border-[#E5E1D8] flex items-center justify-between">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5.5">
+        <div className="bg-white border border-[#E5E1D8] rounded-3xl shadow-[0_1px_2px_rgba(17,42,28,0.04),0_6px_16px_rgba(17,42,28,0.03)] overflow-hidden">
+          <div className="px-6.5 py-5 border-b border-[#E5E1D8] flex items-center justify-between">
             <h2 className="font-['Fraunces',Georgia,serif] text-[19px] font-bold text-[#112A1C]">
               Daftar Penunggak
             </h2>
             <Link
               to="/owner/tagihan"
-              className="px-[13px] py-1.5 rounded-full text-[12px] font-bold bg-white text-[#112A1C] border border-[#D3CEC2] hover:border-[#14532D]"
+              className="px-3.25 py-1.5 rounded-full text-[12px] font-bold bg-white text-[#112A1C] border border-[#D3CEC2] hover:border-[#14532D]"
             >
               Lihat Semua
             </Link>
@@ -490,16 +490,16 @@ export default function OwnerDashboardPage() {
             <table className="w-full border-collapse">
               <thead>
                 <tr>
-                  <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-[13px] px-[22px] border-b border-[#E5E1D8] text-left">
+                  <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-3.25 px-5.5 border-b border-[#E5E1D8] text-left">
                     Penyewa
                   </th>
-                  <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-[13px] px-[22px] border-b border-[#E5E1D8] text-left">
+                  <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-3.25 px-5.5 border-b border-[#E5E1D8] text-left">
                     Kamar
                   </th>
-                  <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-[13px] px-[22px] border-b border-[#E5E1D8] text-left">
+                  <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-3.25 px-5.5 border-b border-[#E5E1D8] text-left">
                     Nominal
                   </th>
-                  <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-[13px] px-[22px] border-b border-[#E5E1D8] text-left">
+                  <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-3.25 px-5.5 border-b border-[#E5E1D8] text-left">
                     Keterlambatan
                   </th>
                 </tr>
@@ -507,27 +507,27 @@ export default function OwnerDashboardPage() {
               <tbody>
                 {defaulters.length === 0 ? (
                   <tr>
-                    <td colSpan={4} className="py-8 px-[22px] text-center text-[13px] text-[#7A867E]">
+                    <td colSpan={4} className="py-8 px-5.5 text-center text-[13px] text-[#7A867E]">
                       Tidak ada penyewa yang menunggak saat ini.
                     </td>
                   </tr>
                 ) : (
                   defaulters.map((d) => (
                     <tr key={d.id} className="hover:bg-[#FDFCF9] border-b border-[#E5E1D8] last:border-b-0">
-                      <td className="py-4 px-[22px] text-[13.5px]">
+                      <td className="py-4 px-5.5 text-[13.5px]">
                         <span className="font-bold text-[#112A1C] block">{d.name}</span>
                         <span className="text-[12px] text-[#7A867E] block mt-0.5">{d.phone}</span>
                       </td>
-                      <td className="py-4 px-[22px] text-[13.5px]">
-                        <span className="inline-flex items-center px-[11px] py-1 rounded-full text-[11.5px] font-bold font-['JetBrains_Mono',monospace] bg-[#F1EDE3] text-[#4B5850]">
+                      <td className="py-4 px-5.5 text-[13.5px]">
+                        <span className="inline-flex items-center px-2.75 py-1 rounded-full text-[11.5px] font-bold font-['JetBrains_Mono',monospace] bg-[#F1EDE3] text-[#4B5850]">
                           {d.room}
                         </span>
                       </td>
-                      <td className="py-4 px-[22px] text-[13.5px] font-['JetBrains_Mono',monospace] font-bold text-[#112A1C]">
+                      <td className="py-4 px-5.5 text-[13.5px] font-['JetBrains_Mono',monospace] font-bold text-[#112A1C]">
                         {formatRp(d.amount)}
                       </td>
-                      <td className="py-4 px-[22px] text-[13.5px]">
-                        <span className="inline-flex items-center px-[11px] py-1 rounded-full text-[11.5px] font-bold bg-[#FEE2E2] text-[#B91C1C]">
+                      <td className="py-4 px-5.5 text-[13.5px]">
+                        <span className="inline-flex items-center px-2.75 py-1 rounded-full text-[11.5px] font-bold bg-[#FEE2E2] text-[#B91C1C]">
                           {d.days_late} hari
                         </span>
                       </td>
@@ -539,14 +539,14 @@ export default function OwnerDashboardPage() {
           </div>
         </div>
 
-        <div className="bg-white border border-[#E5E1D8] rounded-[24px] shadow-[0_1px_2px_rgba(17,42,28,0.04),0_6px_16px_rgba(17,42,28,0.03)] overflow-hidden">
-          <div className="px-[26px] py-5 border-b border-[#E5E1D8] flex items-center justify-between">
+        <div className="bg-white border border-[#E5E1D8] rounded-3xl shadow-[0_1px_2px_rgba(17,42,28,0.04),0_6px_16px_rgba(17,42,28,0.03)] overflow-hidden">
+          <div className="px-6.5 py-5 border-b border-[#E5E1D8] flex items-center justify-between">
             <h2 className="font-['Fraunces',Georgia,serif] text-[19px] font-bold text-[#112A1C]">
               Pola Kerusakan (6 Bulan Terakhir)
             </h2>
             <Link
               to="/owner/keluhan"
-              className="px-[13px] py-1.5 rounded-full text-[12px] font-bold bg-white text-[#112A1C] border border-[#D3CEC2] hover:border-[#14532D]"
+              className="px-3.25 py-1.5 rounded-full text-[12px] font-bold bg-white text-[#112A1C] border border-[#D3CEC2] hover:border-[#14532D]"
             >
               Riwayat Keluhan
             </Link>
@@ -555,16 +555,16 @@ export default function OwnerDashboardPage() {
             <table className="w-full border-collapse">
               <thead>
                 <tr>
-                  <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-[13px] px-[22px] border-b border-[#E5E1D8] text-left">
+                  <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-3.25 px-5.5 border-b border-[#E5E1D8] text-left">
                     Fasilitas / Unit
                   </th>
-                  <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-[13px] px-[22px] border-b border-[#E5E1D8] text-left">
+                  <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-3.25 px-5.5 border-b border-[#E5E1D8] text-left">
                     Frekuensi
                   </th>
-                  <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-[13px] px-[22px] border-b border-[#E5E1D8] text-left">
+                  <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-3.25 px-5.5 border-b border-[#E5E1D8] text-left">
                     Biaya Total
                   </th>
-                  <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-[13px] px-[22px] border-b border-[#E5E1D8] text-left">
+                  <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-3.25 px-5.5 border-b border-[#E5E1D8] text-left">
                     Indikator
                   </th>
                 </tr>
@@ -572,26 +572,26 @@ export default function OwnerDashboardPage() {
               <tbody>
                 {frequentIssues.length === 0 ? (
                   <tr>
-                    <td colSpan={4} className="py-8 px-[22px] text-center text-[13px] text-[#7A867E]">
+                    <td colSpan={4} className="py-8 px-5.5 text-center text-[13px] text-[#7A867E]">
                       Belum ada fasilitas dengan &ge;2 keluhan dalam 6 bulan terakhir.
                     </td>
                   </tr>
                 ) : (
                   frequentIssues.map((fi, i) => (
                     <tr key={i} className="hover:bg-[#FDFCF9] border-b border-[#E5E1D8] last:border-b-0">
-                      <td className="py-4 px-[22px] text-[13.5px]">
+                      <td className="py-4 px-5.5 text-[13.5px]">
                         <span className="font-bold text-[#112A1C] block">{fi.facility}</span>
                         <span className="text-[12px] text-[#7A867E] block mt-0.5">{fi.note}</span>
                       </td>
-                      <td className="py-4 px-[22px] text-[13.5px] font-['JetBrains_Mono',monospace] font-bold text-[#112A1C]">
+                      <td className="py-4 px-5.5 text-[13.5px] font-['JetBrains_Mono',monospace] font-bold text-[#112A1C]">
                         {fi.frequency}
                       </td>
-                      <td className="py-4 px-[22px] text-[13.5px] font-['JetBrains_Mono',monospace]">
+                      <td className="py-4 px-5.5 text-[13.5px] font-['JetBrains_Mono',monospace]">
                         {formatRp(fi.total_cost)}
                       </td>
-                      <td className="py-4 px-[22px] text-[13.5px]">
+                      <td className="py-4 px-5.5 text-[13.5px]">
                         <span
-                          className={`inline-flex items-center px-[11px] py-1 rounded-full text-[11.5px] font-bold ${
+                          className={`inline-flex items-center px-2.75 py-1 rounded-full text-[11.5px] font-bold ${
                             fi.tone === 'crimson'
                               ? 'bg-[#FEE2E2] text-[#B91C1C]'
                               : 'bg-[#FDF0D5] text-[#9A5B00]'

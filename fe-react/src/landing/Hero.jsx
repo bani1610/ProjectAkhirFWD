@@ -67,7 +67,7 @@ export function Hero({ vacantCount, minPrice, totalRooms }) {
         </div>
 
         <div className="relative mx-auto w-full max-w-md">
-          <img src={IMAGES.building} alt="Tampak depan gedung kost" className="aspect-[4/5] w-full rounded-3xl object-cover shadow-xl" />
+          <img src={IMAGES.building} alt="Tampak depan gedung kost" className="aspect-4/5 w-full rounded-3xl object-cover shadow-xl" />
           <div className="absolute -left-4 top-6 flex items-center gap-3 rounded-2xl bg-white p-3 shadow-lg sm:-left-10">
             <span className="grid size-9 place-items-center rounded-lg bg-brand-50 text-brand-700"><BedDouble size={18} /></span>
             <div className="text-xs">

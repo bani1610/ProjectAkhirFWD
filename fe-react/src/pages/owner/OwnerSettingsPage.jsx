@@ -84,16 +84,16 @@ export default function OwnerSettingsPage() {
 
   return (
     <>
-      <div className="flex items-end justify-between flex-wrap gap-5 pb-[26px] mb-7 border-b border-[#E5E1D8]">
+      <div className="flex items-end justify-between flex-wrap gap-5 pb-6.5 mb-7 border-b border-[#E5E1D8]">
         <div>
-          <div className="inline-flex items-center gap-2 text-[11px] font-bold tracking-[0.1em] uppercase text-[#1B6B3A] mb-2">
-            <span className="w-[18px] h-[2px] bg-[#F5A623] rounded-[2px]" />
+          <div className="inline-flex items-center gap-2 text-[11px] font-bold tracking-widest uppercase text-[#1B6B3A] mb-2">
+            <span className="w-4.5 h-0.5 bg-[#F5A623] rounded-xs" />
             SYSTEM SETTINGS & SCHEDULER LOGS
           </div>
-          <h1 className="font-['Fraunces',Georgia,serif] text-[32px] font-bold text-[#112A1C] leading-[1.15] tracking-[-0.025em]">
+          <h1 className="font-['Fraunces',Georgia,serif] text-[32px] font-bold text-[#112A1C] leading-[1.15] tracking-tight">
             Pengaturan Kost & Log Pengingat
           </h1>
-          <p className="text-[14.5px] text-[#4B5850] mt-1.5 max-w-[620px]">
+          <p className="text-[14.5px] text-[#4B5850] mt-1.5 max-w-155">
             Kelola rekening tujuan transfer, tata tertib kost, serta pantau antrean pengingat otomatis pukul 07.00 WIB.
           </p>
         </div>
@@ -102,16 +102,16 @@ export default function OwnerSettingsPage() {
       {loading ? (
         <div className="py-12 text-center text-sm text-[#4B5850]">Memuat pengaturan kost...</div>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-[22px]">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5.5">
           {/* Form Settings */}
-          <div className="bg-white border border-[#E5E1D8] rounded-[24px] shadow-[0_1px_2px_rgba(17,42,28,0.04),0_6px_16px_rgba(17,42,28,0.03)] overflow-hidden">
-            <div className="px-[26px] py-5 border-b border-[#E5E1D8]">
+          <div className="bg-white border border-[#E5E1D8] rounded-3xl shadow-[0_1px_2px_rgba(17,42,28,0.04),0_6px_16px_rgba(17,42,28,0.03)] overflow-hidden">
+            <div className="px-6.5 py-5 border-b border-[#E5E1D8]">
               <h2 className="font-['Fraunces',Georgia,serif] text-[19px] font-bold text-[#112A1C]">
                 Identitas, Rekening & Tata Tertib
               </h2>
             </div>
             <form onSubmit={handleSave}>
-              <div className="p-6 sm:px-[26px] flex flex-col gap-4">
+              <div className="p-6 sm:px-6.5 flex flex-col gap-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   <div className="flex flex-col gap-1.5">
                     <label className="text-[12.5px] font-bold text-[#112A1C]">Nama Properti Kost</label>
@@ -119,7 +119,7 @@ export default function OwnerSettingsPage() {
                       type="text"
                       value={settings.kost_name}
                       onChange={(e) => setSettings({ ...settings, kost_name: e.target.value })}
-                      className="w-full px-3.5 py-2.5 rounded-[12px] border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
                     />
                   </div>
                   <div className="flex flex-col gap-1.5">
@@ -128,7 +128,7 @@ export default function OwnerSettingsPage() {
                       type="text"
                       value={settings.kost_address}
                       onChange={(e) => setSettings({ ...settings, kost_address: e.target.value })}
-                      className="w-full px-3.5 py-2.5 rounded-[12px] border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
                     />
                   </div>
                 </div>
@@ -140,7 +140,7 @@ export default function OwnerSettingsPage() {
                       type="text"
                       value={settings.bank_name}
                       onChange={(e) => setSettings({ ...settings, bank_name: e.target.value })}
-                      className="w-full px-3.5 py-2.5 rounded-[12px] border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
                     />
                   </div>
                   <div className="flex flex-col gap-1.5">
@@ -149,7 +149,7 @@ export default function OwnerSettingsPage() {
                       type="text"
                       value={settings.bank_account_number}
                       onChange={(e) => setSettings({ ...settings, bank_account_number: e.target.value })}
-                      className="w-full px-3.5 py-2.5 rounded-[12px] border border-[#E5E1D8] bg-[#F8F6F1] font-['JetBrains_Mono',monospace] text-[13.5px] text-[#112A1C]"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] font-['JetBrains_Mono',monospace] text-[13.5px] text-[#112A1C]"
                     />
                   </div>
                   <div className="flex flex-col gap-1.5">
@@ -158,7 +158,7 @@ export default function OwnerSettingsPage() {
                       type="text"
                       value={settings.bank_account_name}
                       onChange={(e) => setSettings({ ...settings, bank_account_name: e.target.value })}
-                      className="w-full px-3.5 py-2.5 rounded-[12px] border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
                     />
                   </div>
                 </div>
@@ -171,7 +171,7 @@ export default function OwnerSettingsPage() {
                     rows={6}
                     value={settings.kost_rules}
                     onChange={(e) => setSettings({ ...settings, kost_rules: e.target.value })}
-                    className="w-full px-3.5 py-2.5 rounded-[12px] border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
                   />
                 </div>
 
@@ -179,7 +179,7 @@ export default function OwnerSettingsPage() {
                   <button
                     type="submit"
                     disabled={saving}
-                    className="px-[18px] py-2.5 rounded-full text-[13px] font-bold bg-[#14532D] text-white shadow-[0_4px_12px_rgba(20,83,45,0.18)] hover:bg-[#0B331C] disabled:opacity-60 cursor-pointer"
+                    className="px-4.5 py-2.5 rounded-full text-[13px] font-bold bg-[#14532D] text-white shadow-[0_4px_12px_rgba(20,83,45,0.18)] hover:bg-[#0B331C] disabled:opacity-60 cursor-pointer"
                   >
                     {saving ? 'Menyimpan...' : 'Simpan Perubahan'}
                   </button>
@@ -189,8 +189,8 @@ export default function OwnerSettingsPage() {
           </div>
 
           {/* Log Pengingat Otomatis */}
-          <div className="bg-white border border-[#E5E1D8] rounded-[24px] shadow-[0_1px_2px_rgba(17,42,28,0.04),0_6px_16px_rgba(17,42,28,0.03)] overflow-hidden">
-            <div className="px-[26px] py-5 border-b border-[#E5E1D8]">
+          <div className="bg-white border border-[#E5E1D8] rounded-3xl shadow-[0_1px_2px_rgba(17,42,28,0.04),0_6px_16px_rgba(17,42,28,0.03)] overflow-hidden">
+            <div className="px-6.5 py-5 border-b border-[#E5E1D8]">
               <h2 className="font-['Fraunces',Georgia,serif] text-[19px] font-bold text-[#112A1C]">
                 Log Pengingat Otomatis (07.00 WIB)
               </h2>
@@ -199,13 +199,13 @@ export default function OwnerSettingsPage() {
               <table className="w-full border-collapse">
                 <thead>
                   <tr>
-                    <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-[13px] px-[22px] border-b border-[#E5E1D8] text-left">
+                    <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-3.25 px-5.5 border-b border-[#E5E1D8] text-left">
                       Jadwal & Penerima
                     </th>
-                    <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-[13px] px-[22px] border-b border-[#E5E1D8] text-left">
+                    <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-3.25 px-5.5 border-b border-[#E5E1D8] text-left">
                       Ringkasan Pesan
                     </th>
-                    <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-[13px] px-[22px] border-b border-[#E5E1D8] text-left">
+                    <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-3.25 px-5.5 border-b border-[#E5E1D8] text-left">
                       Status
                     </th>
                   </tr>
@@ -213,22 +213,22 @@ export default function OwnerSettingsPage() {
                 <tbody>
                   {logs.length === 0 ? (
                     <tr>
-                      <td colSpan={3} className="py-8 px-[22px] text-center text-[13px] text-[#7A867E]">
+                      <td colSpan={3} className="py-8 px-5.5 text-center text-[13px] text-[#7A867E]">
                         Belum ada log notifikasi/pengingat tercatat.
                       </td>
                     </tr>
                   ) : (
                     logs.map((log) => (
                       <tr key={log.id} className="hover:bg-[#FDFCF9] border-b border-[#E5E1D8] last:border-b-0">
-                        <td className="py-4 px-[22px] text-[13.5px]">
+                        <td className="py-4 px-5.5 text-[13.5px]">
                           <span className="font-bold text-[#112A1C] block">{log.title}</span>
                           <span className="text-[12px] text-[#7A867E] block mt-0.5">
                             {log.user?.name || log.recipient || 'Sistem'}
                           </span>
                         </td>
-                        <td className="py-4 px-[22px] text-[13.5px]">{log.body}</td>
-                        <td className="py-4 px-[22px] text-[13.5px]">
-                          <span className="px-[11px] py-1 rounded-full text-[11.5px] font-bold bg-[#E5F1EA] text-[#14532D]">
+                        <td className="py-4 px-5.5 text-[13.5px]">{log.body}</td>
+                        <td className="py-4 px-5.5 text-[13.5px]">
+                          <span className="px-2.75 py-1 rounded-full text-[11.5px] font-bold bg-[#E5F1EA] text-[#14532D]">
                             Terkirim
                           </span>
                         </td>

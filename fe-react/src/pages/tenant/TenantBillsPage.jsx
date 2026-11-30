@@ -98,7 +98,7 @@ export default function TenantBillsPage() {
   return (
     <>
       {/* Header & Rekening Tujuan */}
-      <section className="rounded-[24px] bg-white border border-[#E5E1D8] p-6 sm:p-8 shadow-sm mb-6 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+      <section className="rounded-3xl bg-white border border-[#E5E1D8] p-6 sm:p-8 shadow-sm mb-6 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
         <div>
           <span className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-[#1B6B3A]">
             <span className="h-0.5 w-4 rounded-full bg-[#F5A623]" />
@@ -112,7 +112,7 @@ export default function TenantBillsPage() {
           </p>
         </div>
         {bankInfo && (
-          <div className="rounded-2xl bg-[#F8F6F1] border border-[#E5E1D8] px-5 py-4 min-w-[270px]">
+          <div className="rounded-2xl bg-[#F8F6F1] border border-[#E5E1D8] px-5 py-4 min-w-67.5">
             <div className="text-[11px] font-bold uppercase tracking-wider text-[#7A867E]">
               Rekening Tujuan Transfer
             </div>
@@ -199,7 +199,7 @@ export default function TenantBillsPage() {
       {/* Modal Upload Bukti Transfer */}
       {selectedInvoice && (
         <div className="fixed inset-0 z-50 bg-[#112A1C]/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-[24px] bg-white border border-[#E5E1D8] p-6 sm:p-7 shadow-2xl">
+          <div className="w-full max-w-md rounded-3xl bg-white border border-[#E5E1D8] p-6 sm:p-7 shadow-2xl">
             <div className="flex items-center justify-between mb-4">
               <h3 className="font-['Fraunces',Georgia,serif] text-xl font-bold text-[#112A1C]">
                 Unggah Bukti Transfer
