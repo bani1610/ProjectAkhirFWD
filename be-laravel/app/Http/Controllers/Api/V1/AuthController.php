@@ -163,6 +163,10 @@ class AuthController extends Controller
         $user->consented_at ??= now();
         $user->save();
 
+        $user->tokens()
+            ->where('id', '!=', $user->currentAccessToken()->id)
+            ->delete();
+
         return ApiResponse::success(
             [
                 'must_change_password' => $user->must_change_password,

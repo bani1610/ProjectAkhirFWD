@@ -11,6 +11,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Carbon\Carbon;
 
 class OccupancyManagementController extends Controller
 {
@@ -48,7 +49,7 @@ class OccupancyManagementController extends Controller
     {
         $validated = $request->validate([
             'room_id' => ['required', 'integer', 'exists:rooms,id'],
-            'start_date' => ['required', 'date'],
+            'start_date' => ['required', 'date_format:Y-m-d'],
             'next_period_months' => [
                 'sometimes',
                 'integer',
@@ -63,6 +64,10 @@ class OccupancyManagementController extends Controller
                 ->firstOrFail();
 
             if ($current->status !== Occupancy::STATUS_ACTIVE) {
+                return null;
+            }
+
+            if (Carbon::parse($validated['start_date'])->lt($current->start_date)) {
                 return null;
             }
 
@@ -98,9 +103,9 @@ class OccupancyManagementController extends Controller
                 'start_date' => $moveDate,
                 'next_period_months' => $validated['next_period_months']
                     ?? $current->next_period_months,
-                'deposit_amount' => 0,
-                'deposit_status' => 'pending',
-                'deposit_note' => null,
+                'deposit_amount' => $current->deposit_amount,
+                'deposit_status' => $current->deposit_status,
+                'deposit_note' => $current->deposit_note,
                 'note' => $validated['note'] ?? null,
                 'status' => Occupancy::STATUS_ACTIVE,
             ]);
@@ -222,7 +227,7 @@ class OccupancyManagementController extends Controller
     public function checkout(Request $request, Occupancy $occupancy): JsonResponse
     {
         $validated = $request->validate([
-            'end_date' => ['required', 'date'],
+            'end_date' => ['required', 'date_format:Y-m-d'],
             'note' => ['nullable', 'string'],
         ]);
 
@@ -235,7 +240,7 @@ class OccupancyManagementController extends Controller
                 return null;
             }
 
-            if ($validated['end_date'] < $current->start_date->toDateString()) {
+            if (Carbon::parse($validated['end_date'])->lt($current->start_date)) {
                 return null;
             }
 
