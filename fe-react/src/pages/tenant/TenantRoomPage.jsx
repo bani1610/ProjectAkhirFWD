@@ -47,7 +47,7 @@ export default function TenantRoomPage() {
   return (
     <>
       {/* Header Info Kamar */}
-      <section className="rounded-[24px] bg-white border border-[#E5E1D8] p-6 sm:p-8 shadow-sm mb-6">
+      <section className="rounded-3xl bg-white border border-[#E5E1D8] p-6 sm:p-8 shadow-sm mb-6">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <span className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-[#1B6B3A]">

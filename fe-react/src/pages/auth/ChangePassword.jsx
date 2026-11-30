@@ -80,11 +80,11 @@ export default function ChangePasswordPage() {
 
     return (
         <div className="min-h-screen bg-[#F8F6F1] flex items-center justify-center p-6 font-['Plus_Jakarta_Sans',sans-serif]">
-            <div className="w-full max-w-[480px] bg-white rounded-[24px] border border-[#E5E1D8] p-8 shadow-[0_12px_32px_rgba(17,42,28,0.05)]">
+            <div className="w-full max-w-120 bg-white rounded-3xl border border-[#E5E1D8] p-8 shadow-[0_12px_32px_rgba(17,42,28,0.05)]">
 
                 {/* Header */}
                 <div className="mb-6">
-                    <div className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.1em] text-[#F5A623] mb-2">
+                    <div className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-[#F5A623] mb-2">
                         <span className="h-0.5 w-4 rounded-full bg-[#F5A623]" />
                         <span>LANGKAH WAJIB</span>
                     </div>

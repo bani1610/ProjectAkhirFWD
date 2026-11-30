@@ -147,9 +147,9 @@ export default function LoginPage() {
 
       {/* Right Form */}
       <main className="flex-1 flex items-center justify-center p-6 sm:p-10 lg:p-14">
-        <div className="w-full max-w-[460px] bg-white rounded-[24px] border border-[#E5E1D8] p-7 sm:p-10 shadow-[0_1px_2px_rgba(17,42,28,0.04),0_12px_32px_rgba(17,42,28,0.05)]">
+        <div className="w-full max-w-115 bg-white rounded-3xl border border-[#E5E1D8] p-7 sm:p-10 shadow-[0_1px_2px_rgba(17,42,28,0.04),0_12px_32px_rgba(17,42,28,0.05)]">
           <div className="mb-7">
-            <div className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.1em] text-[#1B6B3A] mb-2">
+            <div className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-[#1B6B3A] mb-2">
               <span className="h-0.5 w-4 rounded-full bg-[#F5A623]" />
               <span>SELAMAT DATANG KEMBALI</span>
             </div>
@@ -232,10 +232,10 @@ export default function LoginPage() {
       {/* Modal Informasi Lupa Kata Sandi (Sesuai Alur PRD F-AUTH-03) */}
       {showForgotModal && (
         <div className="fixed inset-0 z-50 bg-[#0B331C]/45 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="w-full max-w-[420px] bg-white rounded-[24px] border border-[#E5E1D8] p-6 sm:p-7 shadow-xl space-y-4">
+          <div className="w-full max-w-105 bg-white rounded-3xl border border-[#E5E1D8] p-6 sm:p-7 shadow-xl space-y-4">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <div className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.1em] text-[#1B6B3A] mb-1">
+                <div className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-[#1B6B3A] mb-1">
                   <span className="h-0.5 w-3.5 rounded-full bg-[#F5A623]" />
                   <span>BANTUAN AKSES AKUN</span>
                 </div>

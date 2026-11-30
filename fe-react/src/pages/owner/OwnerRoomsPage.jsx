@@ -209,16 +209,16 @@ export default function OwnerRoomsPage() {
 
   return (
     <>
-      <div className="flex items-end justify-between flex-wrap gap-5 pb-[26px] mb-7 border-b border-[#E5E1D8]">
+      <div className="flex items-end justify-between flex-wrap gap-5 pb-6.5 mb-7 border-b border-[#E5E1D8]">
         <div>
-          <div className="inline-flex items-center gap-2 text-[11px] font-bold tracking-[0.1em] uppercase text-[#1B6B3A] mb-2">
-            <span className="w-[18px] h-[2px] bg-[#F5A623] rounded-[2px]" />
+          <div className="inline-flex items-center gap-2 text-[11px] font-bold tracking-widest uppercase text-[#1B6B3A] mb-2">
+            <span className="w-4.5 h-0.5 bg-[#F5A623] rounded-xs" />
             UNIT & PRICING TIERS
           </div>
-          <h1 className="font-['Fraunces',Georgia,serif] text-[32px] font-bold text-[#112A1C] leading-[1.15] tracking-[-0.025em]">
+          <h1 className="font-['Fraunces',Georgia,serif] text-[32px] font-bold text-[#112A1C] leading-[1.15] tracking-tight">
             Kamar, Denah Unit & Tarif Periode
           </h1>
-          <p className="text-[14.5px] text-[#4B5850] mt-1.5 max-w-[620px]">
+          <p className="text-[14.5px] text-[#4B5850] mt-1.5 max-w-155">
             Atur harga paket 1, 6, dan 12 bulan untuk setiap tipe kamar serta pantau ketersediaan {rooms.length} unit secara visual.
           </p>
         </div>
@@ -226,7 +226,7 @@ export default function OwnerRoomsPage() {
           <button
             type="button"
             onClick={() => setDrawerOpen('addType')}
-            className="px-[18px] py-[10px] rounded-full text-[13px] font-bold bg-white text-[#112A1C] border border-[#D3CEC2] hover:border-[#14532D] hover:bg-[#F2F8F4] transition-all cursor-pointer"
+            className="px-4.5 py-2.5 rounded-full text-[13px] font-bold bg-white text-[#112A1C] border border-[#D3CEC2] hover:border-[#14532D] hover:bg-[#F2F8F4] transition-all cursor-pointer"
           >
             + Tipe Kamar
           </button>
@@ -234,7 +234,7 @@ export default function OwnerRoomsPage() {
             <button
               type="button"
               onClick={() => openTarifDrawer(roomTypes[0])}
-              className="px-[18px] py-[10px] rounded-full text-[13px] font-bold bg-white text-[#112A1C] border border-[#D3CEC2] hover:border-[#14532D] hover:bg-[#F2F8F4] transition-all cursor-pointer"
+              className="px-4.5 py-2.5 rounded-full text-[13px] font-bold bg-white text-[#112A1C] border border-[#D3CEC2] hover:border-[#14532D] hover:bg-[#F2F8F4] transition-all cursor-pointer"
             >
               Ubah Tarif Periode
             </button>
@@ -242,7 +242,7 @@ export default function OwnerRoomsPage() {
           <button
             type="button"
             onClick={() => setDrawerOpen('addRoom')}
-            className="px-[18px] py-[10px] rounded-full text-[13px] font-bold bg-[#14532D] text-white shadow-[0_4px_12px_rgba(20,83,45,0.18)] hover:bg-[#0B331C] transition-all cursor-pointer"
+            className="px-4.5 py-2.5 rounded-full text-[13px] font-bold bg-[#14532D] text-white shadow-[0_4px_12px_rgba(20,83,45,0.18)] hover:bg-[#0B331C] transition-all cursor-pointer"
           >
             + Tambah Unit Kamar
           </button>
@@ -253,7 +253,7 @@ export default function OwnerRoomsPage() {
       {loading ? (
         <div className="py-12 text-center text-sm text-[#4B5850]">Memuat tipe kamar & tarif...</div>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-[22px] mb-7">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5.5 mb-7">
           {roomTypes.map((rt, idx) => {
             const p1 = rt.pricesMap[1] || 0;
             const p6 = rt.pricesMap[6] || 0;
@@ -264,12 +264,12 @@ export default function OwnerRoomsPage() {
             return (
               <div
                 key={rt.id}
-                className="bg-white border border-[#E5E1D8] rounded-[24px] p-6 sm:px-[26px] shadow-[0_1px_2px_rgba(17,42,28,0.04),0_6px_16px_rgba(17,42,28,0.03)] flex flex-col justify-between"
+                className="bg-white border border-[#E5E1D8] rounded-3xl p-6 sm:px-6.5 shadow-[0_1px_2px_rgba(17,42,28,0.04),0_6px_16px_rgba(17,42,28,0.03)] flex flex-col justify-between"
               >
                 <div className="flex justify-between items-start mb-3.5">
                   <div>
                     <span
-                      className={`inline-flex items-center px-[11px] py-1 rounded-full text-[11.5px] font-bold mb-2 ${
+                      className={`inline-flex items-center px-2.75 py-1 rounded-full text-[11.5px] font-bold mb-2 ${
                         idx % 2 === 0 ? 'bg-[#E5F1EA] text-[#14532D]' : 'bg-[#F1EDE3] text-[#4B5850]'
                       }`}
                     >
@@ -283,7 +283,7 @@ export default function OwnerRoomsPage() {
                   <button
                     type="button"
                     onClick={() => openTarifDrawer(rt)}
-                    className="px-[13px] py-1.5 rounded-full text-[12px] font-bold bg-white text-[#112A1C] border border-[#D3CEC2] hover:border-[#14532D] cursor-pointer"
+                    className="px-3.25 py-1.5 rounded-full text-[12px] font-bold bg-white text-[#112A1C] border border-[#D3CEC2] hover:border-[#14532D] cursor-pointer"
                   >
                     Edit Harga
                   </button>
@@ -320,8 +320,8 @@ export default function OwnerRoomsPage() {
       )}
 
       {/* Architectural Floorplan Grid */}
-      <div className="bg-white border border-[#E5E1D8] rounded-[24px] shadow-[0_1px_2px_rgba(17,42,28,0.04),0_6px_16px_rgba(17,42,28,0.03)] overflow-hidden">
-        <div className="px-[26px] py-5 border-b border-[#E5E1D8] flex items-center justify-between flex-wrap gap-3.5">
+      <div className="bg-white border border-[#E5E1D8] rounded-3xl shadow-[0_1px_2px_rgba(17,42,28,0.04),0_6px_16px_rgba(17,42,28,0.03)] overflow-hidden">
+        <div className="px-6.5 py-5 border-b border-[#E5E1D8] flex items-center justify-between flex-wrap gap-3.5">
           <h2 className="font-['Fraunces',Georgia,serif] text-[19px] font-bold text-[#112A1C]">
             Denah & Status Unit Kamar
           </h2>
@@ -337,7 +337,7 @@ export default function OwnerRoomsPage() {
           </select>
         </div>
 
-        <div className="p-6 sm:px-[26px]">
+        <div className="p-6 sm:px-6.5">
           {filteredRooms.length === 0 ? (
             <div className="py-10 text-center text-[13.5px] text-[#7A867E]">
               Tidak ada unit kamar yang sesuai filter.
@@ -361,24 +361,24 @@ export default function OwnerRoomsPage() {
                 return (
                   <div
                     key={room.id}
-                    className={`bg-white border border-[#E5E1D8] ${borderLeft} rounded-[18px] p-[18px] px-5 shadow-[0_1px_2px_rgba(17,42,28,0.04),0_6px_16px_rgba(17,42,28,0.03)] hover:border-[#1B6B3A] hover:-translate-y-0.5 transition-all`}
+                    className={`bg-white border border-[#E5E1D8] ${borderLeft} rounded-[18px] p-4.5 px-5 shadow-[0_1px_2px_rgba(17,42,28,0.04),0_6px_16px_rgba(17,42,28,0.03)] hover:border-[#1B6B3A] hover:-translate-y-0.5 transition-all`}
                   >
                     <div className="flex items-center justify-between mb-2.5">
                       <span className="font-['Fraunces',Georgia,serif] text-[20px] font-bold text-[#112A1C]">
                         Kamar {room.number}
                       </span>
                       {room.status === 'vacant' && (
-                        <span className="px-[11px] py-1 rounded-full text-[11.5px] font-bold bg-[#E5F1EA] text-[#14532D]">
+                        <span className="px-2.75 py-1 rounded-full text-[11.5px] font-bold bg-[#E5F1EA] text-[#14532D]">
                           Kosong
                         </span>
                       )}
                       {room.status === 'occupied' && (
-                        <span className="px-[11px] py-1 rounded-full text-[11.5px] font-bold bg-[#FDF0D5] text-[#9A5B00]">
+                        <span className="px-2.75 py-1 rounded-full text-[11.5px] font-bold bg-[#FDF0D5] text-[#9A5B00]">
                           Terisi
                         </span>
                       )}
                       {room.status === 'maintenance' && (
-                        <span className="px-[11px] py-1 rounded-full text-[11.5px] font-bold bg-[#FEE2E2] text-[#B91C1C]">
+                        <span className="px-2.75 py-1 rounded-full text-[11.5px] font-bold bg-[#FEE2E2] text-[#B91C1C]">
                           Perbaikan
                         </span>
                       )}
@@ -394,13 +394,13 @@ export default function OwnerRoomsPage() {
                         <div className="flex gap-2">
                           <Link
                             to="/owner/penyewa"
-                            className="flex-1 text-center px-[13px] py-1.5 rounded-full text-[12px] font-bold bg-white text-[#112A1C] border border-[#D3CEC2] hover:border-[#14532D]"
+                            className="flex-1 text-center px-3.25 py-1.5 rounded-full text-[12px] font-bold bg-white text-[#112A1C] border border-[#D3CEC2] hover:border-[#14532D]"
                           >
                             Detail Hunian
                           </Link>
                           <Link
                             to="/owner/fasilitas"
-                            className="px-[13px] py-1.5 rounded-full text-[12px] font-bold bg-white text-[#112A1C] border border-[#D3CEC2] hover:border-[#14532D]"
+                            className="px-3.25 py-1.5 rounded-full text-[12px] font-bold bg-white text-[#112A1C] border border-[#D3CEC2] hover:border-[#14532D]"
                           >
                             Fasilitas
                           </Link>
@@ -414,13 +414,13 @@ export default function OwnerRoomsPage() {
                         <div className="flex gap-2">
                           <Link
                             to="/owner/penyewa"
-                            className="flex-1 text-center px-[13px] py-1.5 rounded-full text-[12px] font-bold bg-[#14532D] text-white hover:bg-[#0B331C]"
+                            className="flex-1 text-center px-3.25 py-1.5 rounded-full text-[12px] font-bold bg-[#14532D] text-white hover:bg-[#0B331C]"
                           >
                             Tempatkan
                           </Link>
                           <Link
                             to="/owner/fasilitas"
-                            className="px-[13px] py-1.5 rounded-full text-[12px] font-bold bg-white text-[#112A1C] border border-[#D3CEC2] hover:border-[#14532D]"
+                            className="px-3.25 py-1.5 rounded-full text-[12px] font-bold bg-white text-[#112A1C] border border-[#D3CEC2] hover:border-[#14532D]"
                           >
                             Fasilitas
                           </Link>
@@ -435,7 +435,7 @@ export default function OwnerRoomsPage() {
                           <button
                             type="button"
                             onClick={() => handleMarkVacant(room)}
-                            className="flex-1 px-[13px] py-1.5 rounded-full text-[12px] font-bold bg-white text-[#112A1C] border border-[#D3CEC2] hover:border-[#14532D] cursor-pointer"
+                            className="flex-1 px-3.25 py-1.5 rounded-full text-[12px] font-bold bg-white text-[#112A1C] border border-[#D3CEC2] hover:border-[#14532D] cursor-pointer"
                           >
                             Tandai Kosong
                           </button>
@@ -452,22 +452,22 @@ export default function OwnerRoomsPage() {
 
       {/* Drawer Tambah Unit Kamar */}
       {drawerOpen === 'addRoom' && (
-        <div className="fixed inset-0 z-[200] bg-[#0B331C]/40 backdrop-blur-[4px] flex justify-end">
-          <div className="w-full max-w-[540px] bg-white h-full overflow-y-auto shadow-[0_18px_40px_-10px_rgba(11,51,28,0.16)] flex flex-col">
-            <div className="px-[26px] py-[22px] border-b border-[#E5E1D8] flex items-center justify-between bg-[#FDFCF9]">
+        <div className="fixed inset-0 z-200 bg-[#0B331C]/40 backdrop-blur-xs flex justify-end">
+          <div className="w-full max-w-135 bg-white h-full overflow-y-auto shadow-[0_18px_40px_-10px_rgba(11,51,28,0.16)] flex flex-col">
+            <div className="px-6.5 py-5.5 border-b border-[#E5E1D8] flex items-center justify-between bg-[#FDFCF9]">
               <h3 className="font-['Fraunces',Georgia,serif] text-[20px] font-bold text-[#112A1C]">
                 Tambah Unit Kamar Baru
               </h3>
               <button
                 type="button"
                 onClick={() => setDrawerOpen(null)}
-                className="w-[34px] h-[34px] rounded-full border border-[#E5E1D8] bg-white text-[#112A1C] text-[18px] cursor-pointer"
+                className="w-8.5 h-8.5 rounded-full border border-[#E5E1D8] bg-white text-[#112A1C] text-[18px] cursor-pointer"
               >
                 &times;
               </button>
             </div>
             <form onSubmit={handleAddRoom} className="flex-1 flex flex-col">
-              <div className="p-6 sm:px-[26px] flex-1 flex flex-col gap-4">
+              <div className="p-6 sm:px-6.5 flex-1 flex flex-col gap-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   <div className="flex flex-col gap-1.5">
                     <label className="text-[12.5px] font-bold text-[#112A1C]">Nomor Kamar</label>
@@ -477,7 +477,7 @@ export default function OwnerRoomsPage() {
                       placeholder="Contoh: 206"
                       value={newRoom.number}
                       onChange={(e) => setNewRoom({ ...newRoom, number: e.target.value })}
-                      className="w-full px-3.5 py-2.5 rounded-[12px] border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C] outline-none focus:border-[#1B6B3A] focus:bg-white"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C] outline-none focus:border-[#1B6B3A] focus:bg-white"
                     />
                   </div>
                   <div className="flex flex-col gap-1.5">
@@ -488,7 +488,7 @@ export default function OwnerRoomsPage() {
                       required
                       value={newRoom.floor}
                       onChange={(e) => setNewRoom({ ...newRoom, floor: Number(e.target.value) })}
-                      className="w-full px-3.5 py-2.5 rounded-[12px] border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
                     />
                   </div>
                 </div>
@@ -498,7 +498,7 @@ export default function OwnerRoomsPage() {
                     required
                     value={newRoom.room_type_id}
                     onChange={(e) => setNewRoom({ ...newRoom, room_type_id: Number(e.target.value) })}
-                    className="w-full px-3.5 py-2.5 rounded-[12px] border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
                   >
                     {roomTypes.map((rt) => (
                       <option key={rt.id} value={rt.id}>
@@ -512,25 +512,25 @@ export default function OwnerRoomsPage() {
                   <select
                     value={newRoom.status}
                     onChange={(e) => setNewRoom({ ...newRoom, status: e.target.value })}
-                    className="w-full px-3.5 py-2.5 rounded-[12px] border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
                   >
                     <option value="vacant">Kosong (Siap ditempati)</option>
                     <option value="maintenance">Perbaikan</option>
                   </select>
                 </div>
               </div>
-              <div className="px-[26px] py-[18px] border-t border-[#E5E1D8] bg-[#FDFCF9] flex justify-end gap-2.5">
+              <div className="px-6.5 py-4.5 border-t border-[#E5E1D8] bg-[#FDFCF9] flex justify-end gap-2.5">
                 <button
                   type="button"
                   onClick={() => setDrawerOpen(null)}
-                  className="px-[18px] py-2.5 rounded-full text-[13px] font-bold bg-white text-[#112A1C] border border-[#D3CEC2] cursor-pointer"
+                  className="px-4.5 py-2.5 rounded-full text-[13px] font-bold bg-white text-[#112A1C] border border-[#D3CEC2] cursor-pointer"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="px-[18px] py-2.5 rounded-full text-[13px] font-bold bg-[#14532D] text-white disabled:opacity-60 cursor-pointer"
+                  className="px-4.5 py-2.5 rounded-full text-[13px] font-bold bg-[#14532D] text-white disabled:opacity-60 cursor-pointer"
                 >
                   {saving ? 'Menyimpan...' : 'Simpan Unit'}
                 </button>
@@ -542,22 +542,22 @@ export default function OwnerRoomsPage() {
 
       {/* Drawer Tambah Tipe Kamar */}
       {drawerOpen === 'addType' && (
-        <div className="fixed inset-0 z-[200] bg-[#0B331C]/40 backdrop-blur-[4px] flex justify-end">
-          <div className="w-full max-w-[540px] bg-white h-full overflow-y-auto shadow-[0_18px_40px_-10px_rgba(11,51,28,0.16)] flex flex-col">
-            <div className="px-[26px] py-[22px] border-b border-[#E5E1D8] flex items-center justify-between bg-[#FDFCF9]">
+        <div className="fixed inset-0 z-200 bg-[#0B331C]/40 backdrop-blur-xs flex justify-end">
+          <div className="w-full max-w-135 bg-white h-full overflow-y-auto shadow-[0_18px_40px_-10px_rgba(11,51,28,0.16)] flex flex-col">
+            <div className="px-6.5 py-5.5 border-b border-[#E5E1D8] flex items-center justify-between bg-[#FDFCF9]">
               <h3 className="font-['Fraunces',Georgia,serif] text-[20px] font-bold text-[#112A1C]">
                 Tambah Tipe Kamar & Harga
               </h3>
               <button
                 type="button"
                 onClick={() => setDrawerOpen(null)}
-                className="w-[34px] h-[34px] rounded-full border border-[#E5E1D8] bg-white text-[#112A1C] text-[18px] cursor-pointer"
+                className="w-8.5 h-8.5 rounded-full border border-[#E5E1D8] bg-white text-[#112A1C] text-[18px] cursor-pointer"
               >
                 &times;
               </button>
             </div>
             <form onSubmit={handleCreateRoomType} className="flex-1 flex flex-col">
-              <div className="p-6 sm:px-[26px] flex-1 flex flex-col gap-4">
+              <div className="p-6 sm:px-6.5 flex-1 flex flex-col gap-4">
                 <div className="flex flex-col gap-1.5">
                   <label className="text-[12.5px] font-bold text-[#112A1C]">Nama Tipe Kamar</label>
                   <input
@@ -566,7 +566,7 @@ export default function OwnerRoomsPage() {
                     placeholder="Contoh: VIP AC"
                     value={newTypeForm.name}
                     onChange={(e) => setNewTypeForm({ ...newTypeForm, name: e.target.value })}
-                    className="w-full px-3.5 py-2.5 rounded-[12px] border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
                   />
                 </div>
                 <div className="flex flex-col gap-1.5">
@@ -576,7 +576,7 @@ export default function OwnerRoomsPage() {
                     placeholder="Ukuran kamar dan kelengkapan utama..."
                     value={newTypeForm.description}
                     onChange={(e) => setNewTypeForm({ ...newTypeForm, description: e.target.value })}
-                    className="w-full px-3.5 py-2.5 rounded-[12px] border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
                   />
                 </div>
                 <div className="flex flex-col gap-1.5">
@@ -587,7 +587,7 @@ export default function OwnerRoomsPage() {
                     min={0}
                     value={newTypeForm.p1}
                     onChange={(e) => setNewTypeForm({ ...newTypeForm, p1: e.target.value })}
-                    className="w-full px-3.5 py-2.5 rounded-[12px] border border-[#E5E1D8] bg-[#F8F6F1] font-['JetBrains_Mono',monospace] text-[13.5px] text-[#112A1C]"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] font-['JetBrains_Mono',monospace] text-[13.5px] text-[#112A1C]"
                   />
                 </div>
                 <div className="flex flex-col gap-1.5">
@@ -598,7 +598,7 @@ export default function OwnerRoomsPage() {
                     min={0}
                     value={newTypeForm.p6}
                     onChange={(e) => setNewTypeForm({ ...newTypeForm, p6: e.target.value })}
-                    className="w-full px-3.5 py-2.5 rounded-[12px] border border-[#E5E1D8] bg-[#F8F6F1] font-['JetBrains_Mono',monospace] text-[13.5px] text-[#112A1C]"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] font-['JetBrains_Mono',monospace] text-[13.5px] text-[#112A1C]"
                   />
                 </div>
                 <div className="flex flex-col gap-1.5">
@@ -609,22 +609,22 @@ export default function OwnerRoomsPage() {
                     min={0}
                     value={newTypeForm.p12}
                     onChange={(e) => setNewTypeForm({ ...newTypeForm, p12: e.target.value })}
-                    className="w-full px-3.5 py-2.5 rounded-[12px] border border-[#E5E1D8] bg-[#F8F6F1] font-['JetBrains_Mono',monospace] text-[13.5px] text-[#112A1C]"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] font-['JetBrains_Mono',monospace] text-[13.5px] text-[#112A1C]"
                   />
                 </div>
               </div>
-              <div className="px-[26px] py-[18px] border-t border-[#E5E1D8] bg-[#FDFCF9] flex justify-end gap-2.5">
+              <div className="px-6.5 py-4.5 border-t border-[#E5E1D8] bg-[#FDFCF9] flex justify-end gap-2.5">
                 <button
                   type="button"
                   onClick={() => setDrawerOpen(null)}
-                  className="px-[18px] py-2.5 rounded-full text-[13px] font-bold bg-white text-[#112A1C] border border-[#D3CEC2] cursor-pointer"
+                  className="px-4.5 py-2.5 rounded-full text-[13px] font-bold bg-white text-[#112A1C] border border-[#D3CEC2] cursor-pointer"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="px-[18px] py-2.5 rounded-full text-[13px] font-bold bg-[#14532D] text-white disabled:opacity-60 cursor-pointer"
+                  className="px-4.5 py-2.5 rounded-full text-[13px] font-bold bg-[#14532D] text-white disabled:opacity-60 cursor-pointer"
                 >
                   {saving ? 'Menyimpan...' : 'Simpan Tipe Kamar'}
                 </button>
@@ -636,22 +636,22 @@ export default function OwnerRoomsPage() {
 
       {/* Drawer Ubah Tarif */}
       {drawerOpen === 'editTarif' && (
-        <div className="fixed inset-0 z-[200] bg-[#0B331C]/40 backdrop-blur-[4px] flex justify-end">
-          <div className="w-full max-w-[540px] bg-white h-full overflow-y-auto shadow-[0_18px_40px_-10px_rgba(11,51,28,0.16)] flex flex-col">
-            <div className="px-[26px] py-[22px] border-b border-[#E5E1D8] flex items-center justify-between bg-[#FDFCF9]">
+        <div className="fixed inset-0 z-200 bg-[#0B331C]/40 backdrop-blur-xs flex justify-end">
+          <div className="w-full max-w-135 bg-white h-full overflow-y-auto shadow-[0_18px_40px_-10px_rgba(11,51,28,0.16)] flex flex-col">
+            <div className="px-6.5 py-5.5 border-b border-[#E5E1D8] flex items-center justify-between bg-[#FDFCF9]">
               <h3 className="font-['Fraunces',Georgia,serif] text-[20px] font-bold text-[#112A1C]">
                 Ubah Tarif Periode Kamar
               </h3>
               <button
                 type="button"
                 onClick={() => setDrawerOpen(null)}
-                className="w-[34px] h-[34px] rounded-full border border-[#E5E1D8] bg-white text-[#112A1C] text-[18px] cursor-pointer"
+                className="w-8.5 h-8.5 rounded-full border border-[#E5E1D8] bg-white text-[#112A1C] text-[18px] cursor-pointer"
               >
                 &times;
               </button>
             </div>
             <form onSubmit={handleSaveTarif} className="flex-1 flex flex-col">
-              <div className="p-6 sm:px-[26px] flex-1 flex flex-col gap-4">
+              <div className="p-6 sm:px-6.5 flex-1 flex flex-col gap-4">
                 <div className="flex flex-col gap-1.5">
                   <label className="text-[12.5px] font-bold text-[#112A1C]">Tipe Kamar</label>
                   <select
@@ -669,7 +669,7 @@ export default function OwnerRoomsPage() {
                         });
                       }
                     }}
-                    className="w-full px-3.5 py-2.5 rounded-[12px] border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
                   >
                     {roomTypes.map((rt) => (
                       <option key={rt.id} value={rt.id}>
@@ -686,7 +686,7 @@ export default function OwnerRoomsPage() {
                     min={0}
                     value={tarifForm.p1}
                     onChange={(e) => setTarifForm({ ...tarifForm, p1: e.target.value })}
-                    className="w-full px-3.5 py-2.5 rounded-[12px] border border-[#E5E1D8] bg-[#F8F6F1] font-['JetBrains_Mono',monospace] text-[13.5px] text-[#112A1C]"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] font-['JetBrains_Mono',monospace] text-[13.5px] text-[#112A1C]"
                   />
                 </div>
                 <div className="flex flex-col gap-1.5">
@@ -697,7 +697,7 @@ export default function OwnerRoomsPage() {
                     min={0}
                     value={tarifForm.p6}
                     onChange={(e) => setTarifForm({ ...tarifForm, p6: e.target.value })}
-                    className="w-full px-3.5 py-2.5 rounded-[12px] border border-[#E5E1D8] bg-[#F8F6F1] font-['JetBrains_Mono',monospace] text-[13.5px] text-[#112A1C]"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] font-['JetBrains_Mono',monospace] text-[13.5px] text-[#112A1C]"
                   />
                 </div>
                 <div className="flex flex-col gap-1.5">
@@ -708,22 +708,22 @@ export default function OwnerRoomsPage() {
                     min={0}
                     value={tarifForm.p12}
                     onChange={(e) => setTarifForm({ ...tarifForm, p12: e.target.value })}
-                    className="w-full px-3.5 py-2.5 rounded-[12px] border border-[#E5E1D8] bg-[#F8F6F1] font-['JetBrains_Mono',monospace] text-[13.5px] text-[#112A1C]"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] font-['JetBrains_Mono',monospace] text-[13.5px] text-[#112A1C]"
                   />
                 </div>
               </div>
-              <div className="px-[26px] py-[18px] border-t border-[#E5E1D8] bg-[#FDFCF9] flex justify-end gap-2.5">
+              <div className="px-6.5 py-4.5 border-t border-[#E5E1D8] bg-[#FDFCF9] flex justify-end gap-2.5">
                 <button
                   type="button"
                   onClick={() => setDrawerOpen(null)}
-                  className="px-[18px] py-2.5 rounded-full text-[13px] font-bold bg-white text-[#112A1C] border border-[#D3CEC2] cursor-pointer"
+                  className="px-4.5 py-2.5 rounded-full text-[13px] font-bold bg-white text-[#112A1C] border border-[#D3CEC2] cursor-pointer"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="px-[18px] py-2.5 rounded-full text-[13px] font-bold bg-[#14532D] text-white disabled:opacity-60 cursor-pointer"
+                  className="px-4.5 py-2.5 rounded-full text-[13px] font-bold bg-[#14532D] text-white disabled:opacity-60 cursor-pointer"
                 >
                   {saving ? 'Menyimpan...' : 'Perbarui Tarif'}
                 </button>

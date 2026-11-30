@@ -81,7 +81,7 @@ export default function OwnerNavbar({
                 <span>{item.label}</span>
                 {count > 0 && (
                   <span
-                    className={`h-4 min-w-[16px] px-1 rounded-full ${item.badgeColor} text-white text-[10px] font-bold flex items-center justify-center`}
+                    className={`h-4 min-w-4 px-1 rounded-full ${item.badgeColor} text-white text-[10px] font-bold flex items-center justify-center`}
                   >
                     {count}
                   </span>
@@ -106,7 +106,7 @@ export default function OwnerNavbar({
                 <path d="M13.73 21a2 2 0 0 1-3.46 0" />
               </svg>
               {unreadCount > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 h-4 min-w-[16px] px-1 rounded-full bg-[#DC2626] text-white text-[10px] font-bold flex items-center justify-center">
+                <span className="absolute -top-0.5 -right-0.5 h-4 min-w-4 px-1 rounded-full bg-[#DC2626] text-white text-[10px] font-bold flex items-center justify-center">
                   {unreadCount}
                 </span>
               )}
@@ -156,7 +156,7 @@ export default function OwnerNavbar({
             <span className="h-7 w-7 rounded-full bg-[#14532D] text-white text-xs font-bold flex items-center justify-center">
               {(user?.name || 'O')[0]}
             </span>
-            <span className="text-xs font-bold text-[#112A1C] max-w-[100px] truncate">
+            <span className="text-xs font-bold text-[#112A1C] max-w-25 truncate">
               {user?.name || 'Owner'}
             </span>
           </NavLink>
@@ -221,7 +221,7 @@ export default function OwnerNavbar({
                   <span>{item.label}</span>
                   {count > 0 && (
                     <span
-                      className={`h-5 min-w-[20px] px-1.5 rounded-full ${item.badgeColor} text-white text-[11px] font-bold flex items-center justify-center`}
+                      className={`h-5 min-w-5 px-1.5 rounded-full ${item.badgeColor} text-white text-[11px] font-bold flex items-center justify-center`}
                     >
                       {count}
                     </span>

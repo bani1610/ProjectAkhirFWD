@@ -70,7 +70,7 @@ export default function TenantNavbar({ occupancy, notifications = [], onMarkAllR
               <path d="M13.73 21a2 2 0 0 1-3.46 0" />
             </svg>
             {unreadCount > 0 && (
-              <span className="absolute -top-0.5 -right-0.5 h-4 min-w-[16px] px-1 rounded-full bg-[#DC2626] text-white text-[10px] font-bold flex items-center justify-center">
+              <span className="absolute -top-0.5 -right-0.5 h-4 min-w-4 px-1 rounded-full bg-[#DC2626] text-white text-[10px] font-bold flex items-center justify-center">
                 {unreadCount}
               </span>
             )}
@@ -119,7 +119,7 @@ export default function TenantNavbar({ occupancy, notifications = [], onMarkAllR
             <span className="h-7 w-7 rounded-full bg-[#14532D] text-white text-xs font-bold flex items-center justify-center">
               {(user?.name || 'P')[0]}
             </span>
-            <span className="hidden sm:inline text-xs font-bold text-[#112A1C] max-w-[110px] truncate">
+            <span className="hidden sm:inline text-xs font-bold text-[#112A1C] max-w-27.5 truncate">
               {user?.name || 'Penghuni'}
             </span>
             {occupancy?.room?.number && (

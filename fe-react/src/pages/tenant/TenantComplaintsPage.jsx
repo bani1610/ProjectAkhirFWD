@@ -127,7 +127,7 @@ export default function TenantComplaintsPage() {
   return (
     <>
       {/* Header */}
-      <section className="rounded-[24px] bg-white border border-[#E5E1D8] p-6 sm:p-8 shadow-sm mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <section className="rounded-3xl bg-white border border-[#E5E1D8] p-6 sm:p-8 shadow-sm mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <span className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-[#1B6B3A]">
             <span className="h-0.5 w-4 rounded-full bg-[#F5A623]" />
@@ -153,7 +153,7 @@ export default function TenantComplaintsPage() {
       {showForm && (
         <form
           onSubmit={handleCreateComplaint}
-          className="rounded-[24px] bg-white border border-[#E5E1D8] p-6 sm:p-7 shadow-sm mb-6 space-y-4"
+          className="rounded-3xl bg-white border border-[#E5E1D8] p-6 sm:p-7 shadow-sm mb-6 space-y-4"
         >
           <h2 className="font-['Fraunces',Georgia,serif] text-xl font-bold text-[#112A1C]">
             Formulir Tiket Keluhan

@@ -44,7 +44,7 @@ export function RoomList({ rooms, types, filter, setFilter, priceOf, error }) {
           return (
             <article key={room.id} className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
               <div className="relative">
-                <img src={IMAGES.rooms[i % IMAGES.rooms.length]} alt={`Foto Kamar ${room.number}`} loading="lazy" className="aspect-[4/3] w-full object-cover" />
+                <img src={IMAGES.rooms[i % IMAGES.rooms.length]} alt={`Foto Kamar ${room.number}`} loading="lazy" className="aspect-4/3 w-full object-cover" />
                 <span className="absolute left-3 top-3 flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-xs font-semibold text-brand-700">
                   <span className="size-1.5 rounded-full bg-brand-600" /> Kosong
                 </span>
