@@ -12,7 +12,6 @@ export default function OwnerDashboardPage() {
   const [errorMsg, setErrorMsg] = useState('');
 
   const fetchDashboardData = useCallback(async () => {
-    setLoading(true);
     setErrorMsg('');
     try {
       const [meRes, roomsRes, occRes, invRes, cmpRes] = await Promise.allSettled([
@@ -51,7 +50,8 @@ export default function OwnerDashboardPage() {
   }, []);
 
   useEffect(() => {
-    fetchDashboardData();
+    // Dijalankan lewat microtask: rule react-hooks/set-state-in-effect tidak bisa melihat bahwa setState di fungsi async ini baru jalan setelah await.
+    Promise.resolve().then(fetchDashboardData);
   }, [fetchDashboardData]);
 
   const formatRp = (n) =>

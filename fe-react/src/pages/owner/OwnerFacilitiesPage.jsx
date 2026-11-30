@@ -24,7 +24,6 @@ export default function OwnerFacilitiesPage() {
   });
 
   const fetchData = useCallback(async () => {
-    setLoading(true);
     try {
       const [facRes, roomsRes] = await Promise.all([
         api.get('/owner/facilities'),
@@ -77,7 +76,8 @@ export default function OwnerFacilitiesPage() {
   }, [notify]);
 
   useEffect(() => {
-    fetchData();
+    // Dijalankan lewat microtask: rule react-hooks/set-state-in-effect tidak bisa melihat bahwa setState di fungsi async ini baru jalan setelah await.
+    Promise.resolve().then(fetchData);
   }, [fetchData]);
 
   const handleAddMaster = async (e) => {

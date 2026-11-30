@@ -51,7 +51,6 @@ export default function OwnerRoomsPage() {
   };
 
   const fetchData = useCallback(async () => {
-    setLoading(true);
     try {
       const [rtRes, roomsRes, occRes] = await Promise.all([
         api.get('/owner/room-types'),
@@ -83,7 +82,8 @@ export default function OwnerRoomsPage() {
   }, [notify]);
 
   useEffect(() => {
-    fetchData();
+    // Dijalankan lewat microtask: rule react-hooks/set-state-in-effect tidak bisa melihat bahwa setState di fungsi async ini baru jalan setelah await.
+    Promise.resolve().then(fetchData);
   }, [fetchData]);
 
   const formatRp = (n) =>

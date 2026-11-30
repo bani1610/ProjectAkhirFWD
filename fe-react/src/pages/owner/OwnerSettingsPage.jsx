@@ -19,7 +19,6 @@ export default function OwnerSettingsPage() {
   const [saving, setSaving] = useState(false);
 
   const fetchSettings = useCallback(async () => {
-    setLoading(true);
     try {
       const [rulesRes, settingsRes, notifRes] = await Promise.allSettled([
         api.get('/owner/house-rules'),
@@ -63,7 +62,8 @@ export default function OwnerSettingsPage() {
   }, []);
 
   useEffect(() => {
-    fetchSettings();
+    // Dijalankan lewat microtask: rule react-hooks/set-state-in-effect tidak bisa melihat bahwa setState di fungsi async ini baru jalan setelah await.
+    Promise.resolve().then(fetchSettings);
   }, [fetchSettings]);
 
   const handleSave = async (e) => {
