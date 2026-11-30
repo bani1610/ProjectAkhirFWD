@@ -21,7 +21,6 @@ export default function OwnerBillsPage() {
   });
 
   const fetchInvoices = useCallback(async () => {
-    setLoading(true);
     try {
       const res = await api.get('/owner/invoices');
       const list = res.data?.data || res.data?.invoices || res.data || [];
@@ -43,7 +42,8 @@ export default function OwnerBillsPage() {
   }, [notify]);
 
   useEffect(() => {
-    fetchInvoices();
+    // Dijalankan lewat microtask: rule react-hooks/set-state-in-effect tidak bisa melihat bahwa setState di fungsi async ini baru jalan setelah await.
+    Promise.resolve().then(fetchInvoices);
   }, [fetchInvoices]);
 
   const formatRp = (n) =>

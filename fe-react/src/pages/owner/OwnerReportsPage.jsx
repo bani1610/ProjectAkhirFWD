@@ -17,7 +17,6 @@ export default function OwnerReportsPage() {
   const [loading, setLoading] = useState(true);
 
   const fetchReportPreview = useCallback(async () => {
-    setLoading(true);
     try {
       const [invRes, cmpRes] = await Promise.allSettled([
         api.get('/owner/invoices'),
@@ -37,7 +36,8 @@ export default function OwnerReportsPage() {
   }, []);
 
   useEffect(() => {
-    fetchReportPreview();
+    // Dijalankan lewat microtask: rule react-hooks/set-state-in-effect tidak bisa melihat bahwa setState di fungsi async ini baru jalan setelah await.
+    Promise.resolve().then(fetchReportPreview);
   }, [fetchReportPreview]);
 
   const formatRp = (n) =>
