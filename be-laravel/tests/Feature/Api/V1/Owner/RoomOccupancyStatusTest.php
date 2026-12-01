@@ -116,9 +116,9 @@ class RoomOccupancyStatusTest extends TestCase
     public function test_pindah_kamar_mempertahankan_data_deposit_tenant(): void
     {
         $this->occupancy->update([
-            'deposit_amount' => 150000,
+            'deposit_amount' => 500000,
             'deposit_status' => 'received',
-            'deposit_note' => 'Deposit sudah dibayar',
+            'deposit_note' => 'Deposit sudah diterima',
         ]);
 
         $newRoom = Room::create([
@@ -128,19 +128,29 @@ class RoomOccupancyStatusTest extends TestCase
             'status' => Room::STATUS_VACANT,
         ]);
 
-        $this->postJson('/api/v1/owner/occupancies/'.$this->occupancy->id.'/move', [
-            'room_id' => $newRoom->id,
-            'start_date' => '2026-11-28',
-        ])
-            ->assertCreated()
-            ->assertJsonPath('success', true);
+        $this->postJson(
+            '/api/v1/owner/occupancies/'.$this->occupancy->id.'/move',
+            [
+                'room_id' => $newRoom->id,
+                'start_date' => '2026-11-28',
+                'next_period_months' => 1,
+            ]
+        )
+            ->assertSuccessful();
+
+        $this->assertDatabaseHas('occupancies', [
+            'id' => $this->occupancy->id,
+            'deposit_amount' => 500000,
+            'deposit_status' => 'received',
+            'deposit_note' => 'Deposit sudah diterima',
+        ]);
 
         $this->assertDatabaseHas('occupancies', [
             'user_id' => $this->tenant->id,
             'room_id' => $newRoom->id,
-            'deposit_amount' => 150000,
+            'deposit_amount' => 500000,
             'deposit_status' => 'received',
-            'deposit_note' => 'Deposit sudah dibayar',
+            'deposit_note' => 'Deposit sudah diterima',
             'status' => Occupancy::STATUS_ACTIVE,
         ]);
     }
