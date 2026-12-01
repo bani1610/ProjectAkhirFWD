@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1\Owner;
 
 use App\Http\Controllers\Controller;
+use App\Http\Responses\ApiResponse;
 use App\Models\Setting;
 use Illuminate\Http\Request;
 
@@ -10,13 +11,12 @@ class HouseRuleManagementController extends Controller
 {
     public function show()
     {
-        return response()->json([
-            'success' => true,
-            'message' => 'Aturan kost berhasil diambil.',
-            'data' => [
+        return ApiResponse::success(
+            [
                 'rules' => Setting::get('kost_rules', ''),
             ],
-        ]);
+            'Aturan kost berhasil diambil.'
+        );
     }
 
     public function update(Request $request)
@@ -27,12 +27,11 @@ class HouseRuleManagementController extends Controller
 
         Setting::put('kost_rules', $validated['rules']);
 
-        return response()->json([
-            'success' => true,
-            'message' => 'Aturan kost berhasil diperbarui.',
-            'data' => [
+        return ApiResponse::success(
+            [
                 'rules' => Setting::get('kost_rules', ''),
             ],
-        ]);
+            'Aturan kost berhasil diperbarui.'
+        );
     }
 }
