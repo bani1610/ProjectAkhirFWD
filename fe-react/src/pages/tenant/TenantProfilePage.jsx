@@ -53,7 +53,7 @@ export default function TenantProfilePage() {
     } catch (err) {
       setMsg(
         err?.response?.data?.message ||
-          'Gagal menyimpan perubahan profil. Silakan coba lagi.'
+        'Gagal menyimpan perubahan profil. Silakan coba lagi.'
       );
       setMsgType('error');
     } finally {
@@ -75,9 +75,9 @@ export default function TenantProfilePage() {
     setLoadingPassword(true);
     try {
       await changePassword({
-        currentPassword: passwords.current_password,
-        newPassword: passwords.password,
-        newPasswordConfirmation: passwords.password_confirmation,
+        current_password: passwords.current_password,
+        new_password: passwords.password,
+        new_password_confirmation: passwords.password_confirmation,
       });
       setMsg('Password berhasil diubah.');
       setMsgType('success');
@@ -85,7 +85,7 @@ export default function TenantProfilePage() {
     } catch (err) {
       setMsg(
         err?.response?.data?.message ||
-          'Gagal mengubah password. Periksa password lama Anda.'
+        'Gagal mengubah password. Periksa password lama Anda.'
       );
       setMsgType('error');
     } finally {
@@ -111,11 +111,10 @@ export default function TenantProfilePage() {
       {/* Feedback message dengan warna sesuai tipe */}
       {msg && (
         <div
-          className={`mb-5 rounded-2xl border px-4 py-3 text-xs font-bold ${
-            msgType === 'success'
+          className={`mb-5 rounded-2xl border px-4 py-3 text-xs font-bold ${msgType === 'success'
               ? 'bg-[#E5F1EA] border-[#1B6B3A]/25 text-[#14532D]'
               : 'bg-[#FEE2E2] border-[#FCA5A5] text-[#B91C1C]'
-          }`}
+            }`}
         >
           {msg}
         </div>
