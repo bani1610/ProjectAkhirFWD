@@ -43,6 +43,8 @@ export default function OwnerSettingsPage() {
         const rData = rulesRes.value.data?.data || rulesRes.value.data;
         if (typeof rData === 'string') {
           merged.kost_rules = rData;
+        } else if (rData?.rules !== undefined) {
+          merged.kost_rules = rData.rules;
         } else if (rData?.kost_rules !== undefined) {
           merged.kost_rules = rData.kost_rules;
         } else if (rData?.setting_value !== undefined) {
@@ -62,7 +64,6 @@ export default function OwnerSettingsPage() {
   }, []);
 
   useEffect(() => {
-    // Dijalankan lewat microtask: rule react-hooks/set-state-in-effect tidak bisa melihat bahwa setState di fungsi async ini baru jalan setelah await.
     Promise.resolve().then(fetchSettings);
   }, [fetchSettings]);
 
@@ -70,13 +71,13 @@ export default function OwnerSettingsPage() {
     e.preventDefault();
     setSaving(true);
     try {
-      await Promise.allSettled([
-        api.put('/owner/house-rules', { kost_rules: settings.kost_rules }),
-        api.put('/owner/settings', settings),
-      ]);
-      notify('Pengaturan kost dan peraturan berhasil disimpan!');
+      // HouseRuleManagementController@update membutuhkan field `rules` (required|string|max:10000)
+      await api.put('/owner/house-rules', { rules: settings.kost_rules });
+      await api.put('/owner/settings', settings).catch(() => null);
+      notify('Peraturan kost berhasil disimpan!');
     } catch (err) {
-      notify(err?.response?.data?.message || 'Gagal menyimpan pengaturan kost.');
+      const firstErr = Object.values(err?.response?.data?.errors || {}).flat()[0];
+      notify(firstErr || err?.response?.data?.message || 'Gagal menyimpan pengaturan kost.');
     } finally {
       setSaving(false);
     }
@@ -169,6 +170,8 @@ export default function OwnerSettingsPage() {
                   </label>
                   <textarea
                     rows={6}
+                    required
+                    maxLength={10000}
                     value={settings.kost_rules}
                     onChange={(e) => setSettings({ ...settings, kost_rules: e.target.value })}
                     className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
