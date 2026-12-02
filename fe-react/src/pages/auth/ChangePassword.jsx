@@ -53,15 +53,8 @@ export default function ChangePasswordPage() {
                 consent: formData.consentData,
             });
 
-            // Update status di localStorage agar tidak terjebak di loop
-            const updatedUser = getCurrentUser();
-            if (updatedUser) {
-                updatedUser.must_change_password = false;
-                localStorage.setItem('auth_user', JSON.stringify(updatedUser));
-            }
-
             // Redirect ke dashboard sesuai role
-            navigate(updatedUser?.role === 'owner' ? '/owner/dashboard' : '/penghuni/dashboard');
+            navigate(user?.role === 'owner' ? '/owner/dashboard' : '/penghuni/dashboard');
         } catch (err) {
             const payload = err?.response?.data;
 
