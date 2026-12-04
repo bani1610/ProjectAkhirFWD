@@ -1,7 +1,8 @@
 <?php
 
-use App\Http\Controllers\Api\V1\Owner\TenantAccountController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Api\V1\Owner\TenantAccountController;
+use App\Http\Controllers\Api\V1\Owner\InvoiceManagementController;
 use App\Http\Controllers\Api\V1\Owner\RoomTypeManagementController;
 use App\Http\Controllers\Api\V1\Owner\RoomManagementController;
 use App\Http\Controllers\Api\V1\Owner\FacilityManagementController;
@@ -144,4 +145,17 @@ Route::middleware([
         HouseRuleManagementController::class,
         'update',
     ])->name('house-rules.update');
+
+    // Pembatalan tagihan oleh pemilik.
+    Route::post('/invoices/{invoice}/cancel', [
+        InvoiceManagementController::class,
+        'cancel',
+    ])->name('invoices.cancel');
+
+    // Penerbitan ulang tagihan oleh pemilik.
+    Route::post('/invoices/{invoice}/reissue', [
+        InvoiceManagementController::class,
+        'reissue',
+    ])->name('invoices.reissue');
+
 });
