@@ -2,7 +2,6 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import Landing from './landing/Landing';
 import Login from './pages/auth/Login';
 import ChangePassword from './pages/auth/ChangePassword';
-import DemoKomponen from './pages/DemoKomponen';
 import ProtectedRoute from './components/ProtectedRoute';
 
 import TenantLayout from './components/tenant/TenantLayout';
@@ -22,21 +21,29 @@ import OwnerComplaintsPage from './pages/owner/OwnerComplaintsPage';
 import OwnerReportsPage from './pages/owner/OwnerReportsPage';
 import OwnerSettingsPage from './pages/owner/OwnerSettingsPage';
 
+// Guard per role (dipakai di dalam ProtectedRoute)
+import RoleRoute from './components/RoleRoute';
+
 export default function App() {
   return (
     <BrowserRouter>
       <Routes>
+        {/* ===== PUBLIK: bisa dibuka siapa saja ===== */}
         <Route path="/" element={<Landing />} />
+
+        {/* ===== AUTH: login & ganti password wajib ===== */}
         <Route path="login" element={<Login />} />
         <Route path="change-password" element={<ChangePassword />} />
-        <Route path="demo-komponen" element={<DemoKomponen />} />
 
-        {/* Route Penghuni dilindungi ProtectedRoute */}
+        {/* ===== PENGHUNI (role: tenant) =====
+            ProtectedRoute = harus login, RoleRoute = hanya role tenant ===== */}
         <Route
           path="/penghuni"
           element={
             <ProtectedRoute>
-              <TenantLayout />
+              <RoleRoute allow="tenant">
+                <TenantLayout />
+              </RoleRoute>
             </ProtectedRoute>
           }
         >
@@ -48,12 +55,15 @@ export default function App() {
           <Route path="profil" element={<TenantProfilePage />} />
         </Route>
 
-        {/* Route Owner dilindungi ProtectedRoute */}
+        {/* ===== OWNER / PEMILIK (role: owner) =====
+            ProtectedRoute = harus login, RoleRoute = hanya role owner ===== */}
         <Route
           path="/owner"
           element={
             <ProtectedRoute>
-              <OwnerLayout />
+              <RoleRoute allow="owner">
+                <OwnerLayout />
+              </RoleRoute>
             </ProtectedRoute>
           }
         >
@@ -68,7 +78,7 @@ export default function App() {
           <Route path="pengaturan" element={<OwnerSettingsPage />} />
         </Route>
 
-        {/* Redirect route tidak dikenal ke landing page (wajib di posisi paling bawah) */}
+        {/* ===== FALLBACK: alamat tidak dikenal -> landing (wajib paling bawah) ===== */}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>
