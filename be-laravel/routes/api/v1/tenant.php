@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\Tenant\GatewayPaymentController;
 use App\Http\Controllers\Api\V1\Tenant\InvoiceController;
 use App\Http\Controllers\Api\V1\Tenant\PaymentController;
 use App\Http\Controllers\Api\V1\Tenant\ReceiptController;
@@ -36,6 +37,10 @@ Route::middleware(['auth:sanctum', 'active', 'password.changed', 'role:tenant'])
         // Mengirim bukti pembayaran transfer.
         Route::post('/invoices/{invoice}/payments', [PaymentController::class, 'store'])
             ->name('invoices.payments.store');
+
+        // Pembayaran melalui payment gateway (di luar MVP).
+        Route::post('/invoices/{invoice}/snap-token', [GatewayPaymentController::class, 'snapToken'])
+            ->name('invoices.snap-token');
 
         // Detail pembayaran dan kuitansi milik sendiri.
         Route::get('/payments/{payment}', [PaymentController::class, 'show'])->name('payments.show');
