@@ -27,7 +27,7 @@ class GatewayPaymentController extends Controller
     {
         Gate::authorize('view', $invoice);
 
-        if (! in_array($invoice->status, [Invoice::STATUS_UNPAID, Invoice::STATUS_OVERDUE], true)) {
+        if (! $this->isPayable($invoice)) {
             return ApiResponse::error(
                 'Tagihan ini tidak dapat dibayar pada status saat ini.',
                 409,
@@ -50,7 +50,7 @@ class GatewayPaymentController extends Controller
                     'reject_reason' => 'Digantikan transaksi pembayaran yang lebih baru.',
                 ]);
 
-            return Payment::create([
+            $payment = Payment::create([
                 'invoice_id' => $invoice->id,
                 'method' => Payment::METHOD_GATEWAY,
                 'amount' => (int) $invoice->amount,
@@ -60,6 +60,13 @@ class GatewayPaymentController extends Controller
                 'gateway_reference' => $orderId,
                 'status' => Payment::STATUS_PENDING,
             ]);
+
+            // Selama transaksi gateway berjalan, tagihan ditandai menunggu
+            // pembayaran agar jalur transfer dan tunai tidak dapat dipakai
+            // bersamaan. Ini mencegah satu tagihan dibayar dua kali.
+            $invoice->update(['status' => Invoice::STATUS_PENDING]);
+
+            return $payment;
         });
 
         return ApiResponse::success([
@@ -70,6 +77,23 @@ class GatewayPaymentController extends Controller
             'client_key' => config('midtrans.client_key'),
             'snap_js_url' => config('midtrans.snap_url'),
         ], 'Transaksi pembayaran berhasil dibuat.');
+    }
+
+    /**
+     * Tagihan dapat dibayar bila belum lunas, atau bila sedang menunggu
+     * pembayaran gateway yang masih berjalan (transaksi lama digantikan).
+     */
+    private function isPayable(Invoice $invoice): bool
+    {
+        if (in_array($invoice->status, [Invoice::STATUS_UNPAID, Invoice::STATUS_OVERDUE], true)) {
+            return true;
+        }
+
+        return $invoice->status === Invoice::STATUS_PENDING
+            && $invoice->payments()
+                ->where('method', Payment::METHOD_GATEWAY)
+                ->where('status', Payment::STATUS_PENDING)
+                ->exists();
     }
 
     /**

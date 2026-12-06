@@ -6,6 +6,7 @@ use App\Models\Invoice;
 use App\Models\Payment;
 use App\Services\InvoiceService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use Laravel\Sanctum\Sanctum;
 use Tests\Concerns\BuildsBillingData;
@@ -294,6 +295,63 @@ class MidtransIntegrationTest extends TestCase
         $second = $this->postJson('/api/v1/tenant/invoices/'.$this->invoice->id.'/snap-token')->json('data.order_id');
 
         $this->assertNotSame($first, $second);
+    }
+
+    public function test_transfer_tidak_bisa_diupload_saat_gateway_masih_berjalan(): void
+    {
+        Http::fake([
+            'app.sandbox.midtrans.com/*' => Http::response([
+                'token' => 'tok', 'redirect_url' => 'https://x',
+            ], 201),
+        ]);
+
+        Sanctum::actingAs($this->budi, ['tenant']);
+
+        $this->postJson('/api/v1/tenant/invoices/'.$this->invoice->id.'/snap-token')->assertOk();
+
+        // Selama transaksi gateway berjalan, jalur transfer harus ditutup
+        // agar satu tagihan tidak dibayar melalui dua metode sekaligus.
+        $this->postJson('/api/v1/tenant/invoices/'.$this->invoice->id.'/payments', [
+            'amount' => $this->invoice->amount,
+            'paid_at' => '2026-12-07',
+            'proof' => UploadedFile::fake()->image('bukti.jpg', 400, 300),
+        ])->assertStatus(409)->assertJsonPath('code', 'INVOICE_NOT_PAYABLE');
+    }
+
+    public function test_pembayaran_tunai_tidak_bisa_dicatat_saat_gateway_masih_berjalan(): void
+    {
+        Http::fake([
+            'app.sandbox.midtrans.com/*' => Http::response([
+                'token' => 'tok', 'redirect_url' => 'https://x',
+            ], 201),
+        ]);
+
+        Sanctum::actingAs($this->budi, ['tenant']);
+        $this->postJson('/api/v1/tenant/invoices/'.$this->invoice->id.'/snap-token')->assertOk();
+
+        Sanctum::actingAs($this->owner, ['owner']);
+        $this->postJson('/api/v1/owner/invoices/'.$this->invoice->id.'/cash-payment', [
+            'amount' => $this->invoice->amount,
+            'paid_at' => '2026-12-07',
+        ])->assertStatus(409);
+    }
+
+    public function test_transaksi_gateway_kedua_tetap_diizinkan(): void
+    {
+        Http::fake([
+            'app.sandbox.midtrans.com/*' => Http::response([
+                'token' => 'tok', 'redirect_url' => 'https://x',
+            ], 201),
+        ]);
+
+        Sanctum::actingAs($this->budi, ['tenant']);
+
+        // Tagihan berstatus pending karena transaksi gateway, sehingga
+        // membuat transaksi baru tetap harus diperbolehkan.
+        $this->postJson('/api/v1/tenant/invoices/'.$this->invoice->id.'/snap-token')->assertOk();
+        $this->postJson('/api/v1/tenant/invoices/'.$this->invoice->id.'/snap-token')->assertOk();
+
+        $this->assertSame(Invoice::STATUS_PENDING, $this->invoice->fresh()->status);
     }
 
     /** Membuat payment gateway pending untuk tagihan pada setUp. */
