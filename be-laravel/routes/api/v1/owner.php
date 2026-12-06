@@ -9,6 +9,10 @@ use App\Http\Controllers\Api\V1\Owner\FacilityManagementController;
 use App\Http\Controllers\Api\V1\Owner\RoomFacilityManagementController;
 use App\Http\Controllers\Api\V1\Owner\HouseRuleManagementController;
 use App\Http\Controllers\Api\V1\Owner\OccupancyManagementController;
+use App\Http\Controllers\Api\V1\Owner\InvoiceController;
+use App\Http\Controllers\Api\V1\Owner\PaymentController;
+use App\Http\Controllers\Api\V1\Owner\ReceiptController;
+use App\Http\Controllers\Api\V1\Owner\PhotoUploadController;
 
 // Seluruh endpoint khusus Owner.
 Route::middleware([
@@ -145,6 +149,23 @@ Route::middleware([
         HouseRuleManagementController::class,
         'update',
     ])->name('house-rules.update');
+
+    // Unggah foto penyewa dan foto kondisi fasilitas kamar.
+    Route::post('/tenants/{tenant}/photo', [PhotoUploadController::class, 'tenantPhoto'])
+        ->name('tenants.photo');
+    Route::post('/rooms/{room}/facilities/{roomFacility}/photo', [PhotoUploadController::class, 'roomFacilityPhoto'])
+        ->name('rooms.facilities.photo');
+
+    // Daftar dan detail tagihan.
+    Route::get('/invoices', [InvoiceController::class, 'index'])->name('invoices.index');
+    Route::get('/invoices/{invoice}', [InvoiceController::class, 'show'])->name('invoices.show');
+
+    // Pembayaran: daftar menunggu verifikasi, detail, verifikasi, tunai.
+    Route::get('/payments/pending', [PaymentController::class, 'pending'])->name('payments.pending');
+    Route::get('/payments/{payment}', [PaymentController::class, 'show'])->name('payments.show');
+    Route::post('/payments/{payment}/verify', [PaymentController::class, 'verify'])->name('payments.verify');
+    Route::post('/invoices/{invoice}/cash-payment', [PaymentController::class, 'cash'])->name('invoices.cash-payment');
+    Route::get('/payments/{payment}/receipt', [ReceiptController::class, 'owner'])->name('payments.receipt');
 
     // Pembatalan tagihan oleh pemilik.
     Route::post('/invoices/{invoice}/cancel', [

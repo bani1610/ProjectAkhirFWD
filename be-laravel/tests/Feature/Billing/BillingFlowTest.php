@@ -1,0 +1,278 @@
+<?php
+
+namespace Tests\Feature\Billing;
+
+use App\Models\Invoice;
+use App\Models\Payment;
+use App\Services\InvoiceService;
+use App\Services\PaymentService;
+use Carbon\CarbonImmutable;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Laravel\Sanctum\Sanctum;
+use Tests\Concerns\BuildsBillingData;
+use Tests\TestCase;
+
+/**
+ * Alur tagihan dan pembayaran lewat HTTP (API Specification 4.5, 5.9-5.11).
+ */
+class BillingFlowTest extends TestCase
+{
+    use BuildsBillingData;
+    use RefreshDatabase;
+
+    private $owner;
+
+    private $budi;
+
+    private $siti;
+
+    private Invoice $invoiceBudi;
+
+    private Invoice $invoiceSiti;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Storage::fake('local');
+
+        $this->owner = $this->makeOwner();
+        $this->budi = $this->makeTenant('081311110001', 'Budi Santoso');
+        $this->siti = $this->makeTenant('081311110002', 'Siti Rahmawati');
+
+        $type = $this->makeRoomType();
+
+        $occBudi = $this->makeOccupancy($this->budi, $this->makeRoom('101', $type), '2026-12-01', 1);
+        $occSiti = $this->makeOccupancy($this->siti, $this->makeRoom('201', $type), '2026-12-01', 1);
+
+        $this->invoiceBudi = app(InvoiceService::class)->issueFirst($occBudi);
+        $this->invoiceSiti = app(InvoiceService::class)->issueFirst($occSiti);
+    }
+
+    private function proof(): UploadedFile
+    {
+        return UploadedFile::fake()->image('bukti.jpg', 800, 600);
+    }
+
+    // ------------------------------------------------------------- penyewa
+
+    public function test_penyewa_hanya_melihat_tagihan_miliknya(): void
+    {
+        Sanctum::actingAs($this->budi, ['tenant']);
+
+        $this->getJson('/api/v1/tenant/invoices')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $this->invoiceBudi->id);
+    }
+
+    public function test_penyewa_tidak_bisa_membuka_tagihan_penyewa_lain(): void
+    {
+        Sanctum::actingAs($this->budi, ['tenant']);
+
+        $this->getJson('/api/v1/tenant/invoices/'.$this->invoiceSiti->id)
+            ->assertStatus(403)
+            ->assertJsonPath('code', 'FORBIDDEN');
+    }
+
+    public function test_penyewa_mengunggah_bukti_transfer(): void
+    {
+        Sanctum::actingAs($this->budi, ['tenant']);
+
+        $response = $this->postJson('/api/v1/tenant/invoices/'.$this->invoiceBudi->id.'/payments', [
+            'amount' => $this->invoiceBudi->amount,
+            'paid_at' => '2026-12-01',
+            'proof' => $this->proof(),
+        ]);
+
+        $response->assertStatus(201)
+            ->assertJsonPath('data.status', 'pending')
+            ->assertJsonPath('data.proof_available', true);
+
+        // Path berkas tidak boleh dikirim ke klien.
+        $this->assertArrayNotHasKey('proof_path', $response->json('data'));
+
+        $this->assertSame(Invoice::STATUS_PENDING, $this->invoiceBudi->fresh()->status);
+        $this->assertSame(1, Payment::count());
+    }
+
+    public function test_pembayaran_sebagian_ditolak(): void
+    {
+        Sanctum::actingAs($this->budi, ['tenant']);
+
+        $this->postJson('/api/v1/tenant/invoices/'.$this->invoiceBudi->id.'/payments', [
+            'amount' => 1000,
+            'paid_at' => '2026-12-01',
+            'proof' => $this->proof(),
+        ])->assertStatus(422)->assertJsonPath('code', 'PAYMENT_AMOUNT_MISMATCH');
+    }
+
+    public function test_bukti_berformat_tidak_didukung_ditolak(): void
+    {
+        Sanctum::actingAs($this->budi, ['tenant']);
+
+        $this->postJson('/api/v1/tenant/invoices/'.$this->invoiceBudi->id.'/payments', [
+            'amount' => $this->invoiceBudi->amount,
+            'paid_at' => '2026-12-01',
+            'proof' => UploadedFile::fake()->create('virus.exe', 10),
+        ])->assertStatus(422)->assertJsonValidationErrors('proof');
+    }
+
+    public function test_penyewa_tidak_bisa_membayar_tagihan_penyewa_lain(): void
+    {
+        Sanctum::actingAs($this->budi, ['tenant']);
+
+        $this->postJson('/api/v1/tenant/invoices/'.$this->invoiceSiti->id.'/payments', [
+            'amount' => $this->invoiceSiti->amount,
+            'paid_at' => '2026-12-01',
+            'proof' => $this->proof(),
+        ])->assertStatus(403);
+    }
+
+    // -------------------------------------------------------------- pemilik
+
+    public function test_pemilik_melihat_daftar_pembayaran_menunggu_verifikasi(): void
+    {
+        $payment = $this->payFor($this->invoiceBudi);
+
+        Sanctum::actingAs($this->owner, ['owner']);
+
+        $this->getJson('/api/v1/owner/payments/pending')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $payment->id);
+    }
+
+    public function test_pemilik_menerima_pembayaran_dan_tagihan_menjadi_lunas(): void
+    {
+        $payment = $this->payFor($this->invoiceBudi);
+
+        Sanctum::actingAs($this->owner, ['owner']);
+
+        $this->postJson('/api/v1/owner/payments/'.$payment->id.'/verify', ['decision' => 'accept'])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'approved');
+
+        $this->assertSame(Invoice::STATUS_PAID, $this->invoiceBudi->fresh()->status);
+    }
+
+    public function test_penolakan_wajib_menyertakan_alasan(): void
+    {
+        $payment = $this->payFor($this->invoiceBudi);
+
+        Sanctum::actingAs($this->owner, ['owner']);
+
+        $this->postJson('/api/v1/owner/payments/'.$payment->id.'/verify', ['decision' => 'reject'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('reason');
+    }
+
+    public function test_penolakan_mengembalikan_tagihan_ke_status_belum_lunas_yang_sesuai(): void
+    {
+        $payment = $this->payFor($this->invoiceBudi);
+
+        Sanctum::actingAs($this->owner, ['owner']);
+
+        $this->postJson('/api/v1/owner/payments/'.$payment->id.'/verify', [
+            'decision' => 'reject',
+            'reason' => 'Nominal tidak sesuai.',
+        ])->assertOk();
+
+        // PRD: tagihan kembali ke Belum bayar, atau Terlambat bila jatuh
+        // tempo sudah lewat.
+        $status = $this->invoiceBudi->fresh()->status;
+        $this->assertContains($status, [Invoice::STATUS_UNPAID, Invoice::STATUS_OVERDUE]);
+        $this->assertSame('Nominal tidak sesuai.', $payment->fresh()->reject_reason);
+    }
+
+    public function test_penolakan_sebelum_jatuh_tempo_mengembalikan_ke_belum_bayar(): void
+    {
+        // Tagihan dengan jatuh tempo di masa depan harus kembali ke unpaid.
+        $this->travelTo(CarbonImmutable::parse('2026-11-20 09:00:00'));
+
+        $payment = $this->payFor($this->invoiceBudi);
+
+        Sanctum::actingAs($this->owner, ['owner']);
+
+        $this->postJson('/api/v1/owner/payments/'.$payment->id.'/verify', [
+            'decision' => 'reject',
+            'reason' => 'Bukti tidak jelas.',
+        ])->assertOk();
+
+        $this->assertSame(Invoice::STATUS_UNPAID, $this->invoiceBudi->fresh()->status);
+    }
+
+    public function test_pembayaran_yang_sudah_diverifikasi_tidak_bisa_diverifikasi_ulang(): void
+    {
+        $payment = $this->payFor($this->invoiceBudi);
+
+        Sanctum::actingAs($this->owner, ['owner']);
+
+        $this->postJson('/api/v1/owner/payments/'.$payment->id.'/verify', ['decision' => 'accept'])->assertOk();
+
+        $this->postJson('/api/v1/owner/payments/'.$payment->id.'/verify', ['decision' => 'accept'])
+            ->assertStatus(409)
+            ->assertJsonPath('code', 'PAYMENT_ALREADY_PROCESSED');
+    }
+
+    public function test_pemilik_mencatat_pembayaran_tunai(): void
+    {
+        Sanctum::actingAs($this->owner, ['owner']);
+
+        $this->postJson('/api/v1/owner/invoices/'.$this->invoiceBudi->id.'/cash-payment', [
+            'amount' => $this->invoiceBudi->amount,
+            'paid_at' => '2026-12-01',
+            'note' => 'Diterima langsung',
+        ])->assertStatus(201);
+
+        $this->assertSame(Invoice::STATUS_PAID, $this->invoiceBudi->fresh()->status);
+        $this->assertDatabaseHas('payments', ['method' => 'cash', 'status' => 'approved']);
+    }
+
+    public function test_penyewa_tidak_bisa_mencatat_pembayaran_tunai(): void
+    {
+        Sanctum::actingAs($this->budi, ['tenant']);
+
+        $this->postJson('/api/v1/owner/invoices/'.$this->invoiceBudi->id.'/cash-payment', [
+            'amount' => $this->invoiceBudi->amount,
+            'paid_at' => '2026-12-01',
+        ])->assertStatus(403);
+    }
+
+    // ------------------------------------------------------------- kuitansi
+
+    public function test_penyewa_mengunduh_kuitansi_setelah_lunas(): void
+    {
+        $payment = $this->payFor($this->invoiceBudi);
+
+        Sanctum::actingAs($this->owner, ['owner']);
+        $this->postJson('/api/v1/owner/payments/'.$payment->id.'/verify', ['decision' => 'accept'])->assertOk();
+
+        Sanctum::actingAs($this->budi, ['tenant']);
+        $response = $this->get('/api/v1/tenant/payments/'.$payment->id.'/receipt');
+
+        $response->assertOk();
+        $this->assertStringContainsString('application/pdf', $response->headers->get('Content-Type'));
+    }
+
+    public function test_kuitansi_belum_tersedia_sebelum_pembayaran_diterima(): void
+    {
+        $payment = $this->payFor($this->invoiceBudi);
+
+        Sanctum::actingAs($this->budi, ['tenant']);
+
+        $this->getJson('/api/v1/tenant/payments/'.$payment->id.'/receipt')->assertStatus(409);
+    }
+
+    /** Membuat pembayaran transfer untuk sebuah tagihan. */
+    private function payFor(Invoice $invoice): Payment
+    {
+        return app(PaymentService::class)->submitTransfer(
+            $invoice,
+            ['amount' => $invoice->amount, 'paid_at' => '2026-12-01'],
+            $this->proof(),
+        );
+    }
+}

@@ -32,3 +32,19 @@ Schedule::command('kostkuy:heartbeat')
     ->withoutOverlapping()
     ->onOneServer()
     ->description('Bukti scheduler berjalan');
+
+// H-14: tagihan periode berikutnya terbit (PRD bagian 6).
+Schedule::command('billing:issue-invoices')
+    ->dailyAt(config('kostkuy.scheduler.daily_at'))
+    ->timezone(config('kostkuy.scheduler.timezone'))
+    ->withoutOverlapping()
+    ->onOneServer()
+    ->description('Penerbitan tagihan periode berikutnya');
+
+// Tagihan yang melewati jatuh tempo ditandai Terlambat (PRD bagian 6).
+Schedule::command('billing:mark-overdue')
+    ->dailyAt(config('kostkuy.scheduler.daily_at'))
+    ->timezone(config('kostkuy.scheduler.timezone'))
+    ->withoutOverlapping()
+    ->onOneServer()
+    ->description('Penandaan tagihan terlambat');

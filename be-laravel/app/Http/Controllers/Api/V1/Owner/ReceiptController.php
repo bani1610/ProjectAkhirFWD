@@ -1,0 +1,53 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1\Owner;
+
+use App\Http\Controllers\Controller;
+use App\Models\Payment;
+use App\Models\Setting;
+use App\Services\ImageStorageService;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Http\Response;
+
+/**
+ * Kuitansi PDF untuk tagihan yang sudah lunas (F-BILL-08).
+ *
+ * Penyewa dapat mengunduh kuitansinya sendiri lewat endpoint tenant;
+ * pemilik dapat mengunduh kuitansi pembayaran mana pun.
+ */
+class ReceiptController extends Controller
+{
+    /** GET /owner/payments/{payment}/receipt */
+    public function owner(Payment $payment, ImageStorageService $storage): Response
+    {
+        return $this->build($payment, $storage);
+    }
+
+    /**
+     * Membangun PDF kuitansi dari data pembayaran.
+     */
+    private function build(Payment $payment, ImageStorageService $storage): Response
+    {
+        $payment->load([
+            'invoice.occupancy.user:id,name,phone',
+            'invoice.occupancy.room:id,number,floor',
+        ]);
+
+        $invoice = $payment->invoice;
+        $tenant = $invoice?->occupancy?->user;
+
+        $pdf = Pdf::loadView('receipts.payment', [
+            'payment' => $payment,
+            'invoice' => $invoice,
+            'tenant' => $tenant,
+            'room' => $invoice?->occupancy?->room,
+            'kostName' => Setting::get('kost_name', 'KostKuy'),
+            'kostAddress' => Setting::get('kost_address'),
+            'issuedAt' => now(),
+        ])->setPaper('a5');
+
+        $filename = 'kuitansi-'.($invoice?->number ?? $payment->id).'.pdf';
+
+        return $pdf->download($filename);
+    }
+}
