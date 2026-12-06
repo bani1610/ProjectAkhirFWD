@@ -25,7 +25,7 @@ class MidtransService
     }
 
     /** Memastikan konfigurasi lengkap sebelum memanggil gateway. */
-    public function isConfigured(): bool
+    private function isConfigured(): bool
     {
         return (bool) config('midtrans.enabled')
             && filled(config('midtrans.server_key'))

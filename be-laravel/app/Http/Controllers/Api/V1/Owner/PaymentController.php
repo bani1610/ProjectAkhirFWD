@@ -76,7 +76,6 @@ class PaymentController extends Controller
         $validated = $request->validate([
             'amount' => ['required', 'integer', 'min:1'],
             'paid_at' => ['required', 'date'],
-            'note' => ['nullable', 'string', 'max:2000'],
         ]);
 
         $payment = $this->payments->recordCash($invoice, $validated, $request->user());

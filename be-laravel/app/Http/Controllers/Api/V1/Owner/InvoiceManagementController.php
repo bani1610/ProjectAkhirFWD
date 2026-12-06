@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1\Owner;
 use App\Http\Controllers\Controller;
 use App\Http\Responses\ApiResponse;
 use App\Models\Invoice;
+use App\Services\InvoiceService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -70,7 +71,7 @@ class InvoiceManagementController extends Controller
             }
 
             return Invoice::create([
-                'number' => $this->generateInvoiceNumber(
+                'number' => app(InvoiceService::class)->generateNumber(
                     $currentInvoice->period_start
                 ),
                 'occupancy_id' => $currentInvoice->occupancy_id,
@@ -102,31 +103,4 @@ class InvoiceManagementController extends Controller
     /**
      * Membuat nomor tagihan baru dengan format INV-YYYYMM-XXXX.
      */
-    private function generateInvoiceNumber($periodStart): string
-    {
-        $prefix = 'INV-'.$periodStart->format('Ym').'-';
-
-        $existingNumbers = Invoice::query()
-            ->where('number', 'like', $prefix.'%')
-            ->pluck('number');
-
-        $lastSequence = $existingNumbers
-            ->map(fn ($number) => (int) substr($number, strlen($prefix)))
-            ->max() ?? 0;
-
-        $sequence = $lastSequence + 1;
-
-        do {
-            $number = $prefix.str_pad(
-                (string) $sequence,
-                4,
-                '0',
-                STR_PAD_LEFT
-            );
-
-            $sequence++;
-        } while (Invoice::where('number', $number)->exists());
-
-        return $number;
-    }
 }

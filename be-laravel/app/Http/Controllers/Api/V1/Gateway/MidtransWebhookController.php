@@ -56,7 +56,7 @@ class MidtransWebhookController extends Controller
         $result = $this->midtrans->interpretStatus($transactionStatus, $fraudStatus);
 
         if ($result['paid']) {
-            $this->markPaid($payment);
+            $this->markPaid($payment, $payload['settlement_time'] ?? null);
         } elseif ($result['failed']) {
             $this->markFailed($payment, $transactionStatus);
         }
@@ -65,9 +65,9 @@ class MidtransWebhookController extends Controller
         return ApiResponse::success(null, 'Notifikasi diproses.');
     }
 
-    private function markPaid(Payment $payment): void
+    private function markPaid(Payment $payment, ?string $settledAt): void
     {
-        DB::transaction(function () use ($payment): void {
+        DB::transaction(function () use ($payment, $settledAt): void {
             $locked = Payment::query()->whereKey($payment->id)->lockForUpdate()->firstOrFail();
 
             if ($locked->status === Payment::STATUS_APPROVED) {
@@ -76,6 +76,10 @@ class MidtransWebhookController extends Controller
 
             $locked->update([
                 'status' => Payment::STATUS_APPROVED,
+                // Tanggal bayar diambil dari Midtrans, bukan waktu notifikasi.
+                'paid_at' => $settledAt !== null
+                    ? Carbon::parse($settledAt)->toDateString()
+                    : now()->toDateString(),
                 'verified_at' => now(),
             ]);
 

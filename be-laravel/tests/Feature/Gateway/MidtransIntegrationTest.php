@@ -220,6 +220,82 @@ class MidtransIntegrationTest extends TestCase
         ])->assertOk();
     }
 
+    // ------------------------------------------------- perbaikan hasil audit
+
+    public function test_paid_at_kosong_selama_transaksi_belum_dibayar(): void
+    {
+        Http::fake([
+            'app.sandbox.midtrans.com/*' => Http::response([
+                'token' => 'tok', 'redirect_url' => 'https://x',
+            ], 201),
+        ]);
+
+        Sanctum::actingAs($this->budi, ['tenant']);
+
+        $this->postJson('/api/v1/tenant/invoices/'.$this->invoice->id.'/snap-token')->assertOk();
+
+        $payment = Payment::where('invoice_id', $this->invoice->id)->firstOrFail();
+
+        // Transaksi yang belum dibayar tidak boleh memiliki tanggal bayar.
+        $this->assertNull($payment->paid_at);
+    }
+
+    public function test_paid_at_diisi_dari_waktu_settlement_midtrans(): void
+    {
+        $payment = $this->makeGatewayPayment();
+        $orderId = $payment->gateway_reference;
+        $gross = (string) $payment->amount;
+
+        $this->postJson('/api/v1/webhooks/midtrans', [
+            'order_id' => $orderId,
+            'status_code' => '200',
+            'gross_amount' => $gross,
+            'transaction_status' => 'settlement',
+            'fraud_status' => 'accept',
+            'settlement_time' => '2026-12-03 10:15:00',
+            'signature_key' => $this->signature($orderId, '200', $gross),
+        ])->assertOk();
+
+        $this->assertSame('2026-12-03', $payment->fresh()->paid_at->toDateString());
+    }
+
+    public function test_transaksi_gateway_lama_digantikan_saat_membuat_token_baru(): void
+    {
+        Http::fake([
+            'app.sandbox.midtrans.com/*' => Http::response([
+                'token' => 'tok', 'redirect_url' => 'https://x',
+            ], 201),
+        ]);
+
+        Sanctum::actingAs($this->budi, ['tenant']);
+
+        $this->postJson('/api/v1/tenant/invoices/'.$this->invoice->id.'/snap-token')->assertOk();
+        $this->postJson('/api/v1/tenant/invoices/'.$this->invoice->id.'/snap-token')->assertOk();
+
+        $payments = Payment::where('invoice_id', $this->invoice->id)->orderBy('id')->get();
+
+        $this->assertCount(2, $payments);
+        // Hanya transaksi terakhir yang masih menunggu pembayaran.
+        $this->assertSame(Payment::STATUS_REJECTED, $payments[0]->status);
+        $this->assertSame(Payment::STATUS_PENDING, $payments[1]->status);
+    }
+
+    public function test_order_id_berbeda_untuk_setiap_percobaan(): void
+    {
+        Http::fake([
+            'app.sandbox.midtrans.com/*' => Http::response([
+                'token' => 'tok', 'redirect_url' => 'https://x',
+            ], 201),
+        ]);
+
+        Sanctum::actingAs($this->budi, ['tenant']);
+
+        $first = $this->postJson('/api/v1/tenant/invoices/'.$this->invoice->id.'/snap-token')->json('data.order_id');
+        $second = $this->postJson('/api/v1/tenant/invoices/'.$this->invoice->id.'/snap-token')->json('data.order_id');
+
+        $this->assertNotSame($first, $second);
+    }
+
     /** Membuat payment gateway pending untuk tagihan pada setUp. */
     private function makeGatewayPayment(): Payment
     {

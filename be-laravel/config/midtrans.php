@@ -21,8 +21,6 @@ return [
 
     'is_production' => (bool) env('MIDTRANS_IS_PRODUCTION', false),
 
-    'merchant_id' => env('MIDTRANS_MERCHANT_ID'),
-
     // Dipakai di sisi klien (Snap.js). Aman untuk publik.
     'client_key' => env('MIDTRANS_CLIENT_KEY'),
 

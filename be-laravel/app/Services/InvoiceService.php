@@ -6,6 +6,7 @@ use App\Exceptions\ApiException;
 use App\Models\Invoice;
 use App\Models\Occupancy;
 use Carbon\CarbonImmutable;
+use DateTimeInterface;
 use Illuminate\Support\Collection;
 
 /**
@@ -108,7 +109,7 @@ class InvoiceService
      * Nomor tagihan dengan format INV-YYYYMM-XXXX, sama seperti yang dipakai
      * pada pembatalan dan penerbitan ulang tagihan.
      */
-    public function generateNumber(CarbonImmutable $periodStart): string
+    public function generateNumber(DateTimeInterface $periodStart): string
     {
         $prefix = 'INV-'.$periodStart->format('Ym').'-';
 

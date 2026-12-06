@@ -9,7 +9,9 @@ use App\Models\Payment;
 use App\Services\Gateway\MidtransService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 
 /**
  * Pembuatan transaksi Snap untuk pembayaran tagihan (di luar MVP).
@@ -33,28 +35,50 @@ class GatewayPaymentController extends Controller
             );
         }
 
-        // order_id harus unik setiap percobaan agar Midtrans tidak menolak
-        // transaksi baru setelah percobaan sebelumnya kedaluwarsa.
-        $orderId = 'INV'.$invoice->id.'-'.now()->format('YmdHis');
+        $orderId = $this->makeOrderId($invoice);
 
         $snap = $this->midtrans->createSnapTransaction($invoice, $orderId);
 
-        Payment::create([
-            'invoice_id' => $invoice->id,
-            'method' => Payment::METHOD_GATEWAY,
-            'amount' => (int) $invoice->amount,
-            'paid_at' => now()->toDateString(),
-            'proof_path' => null,
-            'gateway_reference' => $orderId,
-            'status' => Payment::STATUS_PENDING,
-        ]);
+        $payment = DB::transaction(function () use ($invoice, $orderId): Payment {
+            // Transaksi gateway yang masih menggantung digantikan, agar
+            // tagihan tidak menumpuk banyak transaksi aktif sekaligus.
+            $invoice->payments()
+                ->where('method', Payment::METHOD_GATEWAY)
+                ->where('status', Payment::STATUS_PENDING)
+                ->update([
+                    'status' => Payment::STATUS_REJECTED,
+                    'reject_reason' => 'Digantikan transaksi pembayaran yang lebih baru.',
+                ]);
+
+            return Payment::create([
+                'invoice_id' => $invoice->id,
+                'method' => Payment::METHOD_GATEWAY,
+                'amount' => (int) $invoice->amount,
+                // Tanggal bayar baru diisi saat Midtrans mengonfirmasi lunas.
+                'paid_at' => null,
+                'proof_path' => null,
+                'gateway_reference' => $orderId,
+                'status' => Payment::STATUS_PENDING,
+            ]);
+        });
 
         return ApiResponse::success([
+            'payment_id' => $payment->id,
             'order_id' => $orderId,
             'token' => $snap['token'],
             'redirect_url' => $snap['redirect_url'],
             'client_key' => config('midtrans.client_key'),
             'snap_js_url' => config('midtrans.snap_url'),
         ], 'Transaksi pembayaran berhasil dibuat.');
+    }
+
+    /**
+     * order_id unik per percobaan. Midtrans menolak order_id yang sudah
+     * dipakai, dan akhiran acak mencegah bentrok bila penyewa menekan tombol
+     * dua kali dalam detik yang sama.
+     */
+    private function makeOrderId(Invoice $invoice): string
+    {
+        return sprintf('INV%d-%s-%s', $invoice->id, now()->format('YmdHis'), Str::upper(Str::random(6)));
     }
 }
