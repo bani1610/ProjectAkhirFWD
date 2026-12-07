@@ -22,7 +22,7 @@
 | Versi | Tanggal | Keterangan |
 |---|---|---|
 | 1.0 | 23 November 2026 | Rancangan sistem berdasarkan PRD KostKuy v1.2 |
-| 1.1 | 7 Desember 2026 | Tambah 6.7: daftar 17 tabel yang diimplementasikan dan perbedaannya dengan rancangan |
+| 1.1 | 7 Desember 2026 | Tambah 6.7: daftar 18 tabel yang diimplementasikan dan perbedaannya dengan rancangan |
 
 ## 1. Pendahuluan
 
@@ -659,7 +659,7 @@ PRD menyebut `room_facility_condition_histories`, `shared_facilities`, `shared_f
 
 ## 6.7 Tabel yang Diimplementasikan (MVP)
 
-Per 7 Desember 2026, migrasi Laravel (`be-laravel/database/migrations`) membuat **17 tabel aplikasi**. Jumlah ini naik dari 15 tabel pada rilis awal karena penambahan `deposit_transactions` dan `facility_condition_histories`. Tabel bawaan Laravel (`cache`, `cache_locks`, `jobs`, `job_batches`, `failed_jobs`, `sessions`, `personal_access_tokens`) tidak dihitung.
+Per 7 Desember 2026, migrasi Laravel (`be-laravel/database/migrations`) membuat **18 tabel aplikasi**. Jumlah ini naik dari 15 tabel pada rilis awal karena penambahan `deposit_transactions`, `facility_condition_histories`, dan `complaint_status_histories`. Tabel bawaan Laravel (`cache`, `cache_locks`, `jobs`, `job_batches`, `failed_jobs`, `sessions`, `personal_access_tokens`) tidak dihitung.
 
 | No | Tabel | Kelompok | Keterangan |
 |---|---|---|---|
@@ -678,8 +678,9 @@ Per 7 Desember 2026, migrasi Laravel (`be-laravel/database/migrations`) membuat 
 | 13 | `complaints` | Keluhan | Keluhan penyewa |
 | 14 | `complaint_photos` | Keluhan | Foto keluhan |
 | 15 | `complaint_comments` | Keluhan | Komentar keluhan |
-| 16 | `notifications` | Notifikasi | Notifikasi dalam aplikasi |
-| 17 | `settings` | Pengaturan | Informasi kost, rekening, dan peraturan kost |
+| 16 | `complaint_status_histories` | Keluhan | Riwayat perubahan status keluhan; `changed_by` null berarti konfirmasi otomatis sistem (baru) |
+| 17 | `notifications` | Notifikasi | Notifikasi dalam aplikasi |
+| 18 | `settings` | Pengaturan | Informasi kost, rekening, dan peraturan kost |
 
 **Perbedaan implementasi terhadap rancangan 6.3:**
 
@@ -687,7 +688,7 @@ Per 7 Desember 2026, migrasi Laravel (`be-laravel/database/migrations`) membuat 
 - `shared_facilities` tidak dibuat: fasilitas bersama adalah baris `facilities` dengan `scope = shared`.
 - `deposit_transactions` memakai kolom `type` dan `note` (rancangan: `transaction_type` dan `reason`). `note` wajib diisi untuk transaksi `deducted` dan `forfeited`. Status deposit terakhir juga disalin ke `occupancies.deposit_status`.
 - `notifications` mendapat kolom `event_key` dengan unique `(user_id, event_key)`, agar pengingat terjadwal yang dijalankan ulang tidak membuat notifikasi ganda.
-- Belum diimplementasikan pada MVP: `payment_status_histories`, `complaint_status_histories`, `notification_logs`, dan `audit_logs`.
+- Belum diimplementasikan pada MVP: `payment_status_histories`, `notification_logs`, dan `audit_logs`.
 
 ---
 
