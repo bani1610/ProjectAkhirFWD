@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\Owner;
 
 use App\Http\Controllers\Controller;
 use App\Http\Responses\ApiResponse;
+use App\Models\DepositTransaction;
 use App\Models\Occupancy;
 use App\Models\Room;
 use App\Models\User;
@@ -313,6 +314,60 @@ class OccupancyManagementController extends Controller
             $result,
             'Tenant berhasil keluar dari kamar.'
         );
+    }
+
+    /**
+     * Detail hunian beserta tagihan dan transaksi deposit.
+     */
+    public function show(Occupancy $occupancy): JsonResponse
+    {
+        $occupancy->load([
+            'user:id,name,phone',
+            'room:id,number,floor,room_type_id',
+            'room.roomType:id,name',
+            'invoices' => fn ($q) => $q->orderByDesc('period_start'),
+            'depositTransactions' => fn ($q) => $q->latest('transaction_date'),
+        ]);
+
+        return ApiResponse::success($occupancy, 'Detail hunian berhasil diambil.');
+    }
+
+    /**
+     * Daftar transaksi deposit satu hunian (API Specification 4.6).
+     */
+    public function deposits(Occupancy $occupancy): JsonResponse
+    {
+        return ApiResponse::success(
+            $occupancy->depositTransactions()->latest('transaction_date')->latest('id')->get(),
+            'Transaksi deposit berhasil diambil.'
+        );
+    }
+
+    /**
+     * Mencatat transaksi deposit. Hanya pencatatan: tidak ada pemotongan
+     * tunggakan atau perhitungan sisa otomatis (keputusan stakeholder belum ada).
+     */
+    public function storeDeposit(Request $request, Occupancy $occupancy): JsonResponse
+    {
+        $validated = $request->validate([
+            'type' => ['required', Rule::in(DepositTransaction::TYPES)],
+            'amount' => ['required', 'integer', 'min:1'],
+            'transaction_date' => ['required', 'date_format:Y-m-d'],
+            'note' => [Rule::requiredIf(in_array($request->input('type'), ['deducted', 'forfeited'], true)), 'nullable', 'string'],
+        ]);
+
+        $transaction = DB::transaction(function () use ($occupancy, $validated, $request) {
+            $transaction = $occupancy->depositTransactions()->create($validated + [
+                'recorded_by' => $request->user()->id,
+            ]);
+
+            // Status deposit pada hunian mengikuti transaksi terakhir.
+            $occupancy->update(['deposit_status' => $validated['type']]);
+
+            return $transaction;
+        });
+
+        return ApiResponse::success($transaction, 'Transaksi deposit berhasil dicatat.', 201);
     }
 
     /**
