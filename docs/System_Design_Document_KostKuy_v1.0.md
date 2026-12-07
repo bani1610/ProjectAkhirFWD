@@ -22,6 +22,7 @@
 | Versi | Tanggal | Keterangan |
 |---|---|---|
 | 1.0 | 23 November 2026 | Rancangan sistem berdasarkan PRD KostKuy v1.2 |
+| 1.1 | 7 Desember 2026 | Tambah 6.7: daftar 17 tabel yang diimplementasikan dan perbedaannya dengan rancangan |
 
 ## 1. Pendahuluan
 
@@ -655,6 +656,38 @@ Audit log sebaiknya append-only dari aplikasi. Jangan simpan password, token, at
 ## 6.6 Catatan Keputusan Skema
 
 PRD menyebut `room_facility_condition_histories`, `shared_facilities`, `shared_facility_condition_histories`, `payment_status_histories`, `deposit_transactions`, `complaint_status_histories`, `notification_logs`, dan `audit_logs`. Tabel tersebut dipertahankan pada desain agar histori tidak hanya disimpan sebagai kolom status terkini.
+
+## 6.7 Tabel yang Diimplementasikan (MVP)
+
+Per 7 Desember 2026, migrasi Laravel (`be-laravel/database/migrations`) membuat **17 tabel aplikasi**. Jumlah ini naik dari 15 tabel pada rilis awal karena penambahan `deposit_transactions` dan `facility_condition_histories`. Tabel bawaan Laravel (`cache`, `cache_locks`, `jobs`, `job_batches`, `failed_jobs`, `sessions`, `personal_access_tokens`) tidak dihitung.
+
+| No | Tabel | Kelompok | Keterangan |
+|---|---|---|---|
+| 1 | `users` | Identitas | Akun pemilik dan penyewa |
+| 2 | `tenant_profiles` | Identitas | Pekerjaan dan kontak darurat penyewa |
+| 3 | `room_types` | Kamar | Tipe kamar |
+| 4 | `room_type_prices` | Kamar | Harga periode 1, 6, dan 12 bulan |
+| 5 | `rooms` | Kamar | Data kamar, status `vacant` / `occupied` / `maintenance` |
+| 6 | `facilities` | Fasilitas | Master fasilitas, `scope` `room` atau `shared` |
+| 7 | `room_facilities` | Fasilitas | Fasilitas per kamar beserta kondisi terkini dan foto |
+| 8 | `facility_condition_histories` | Fasilitas | Riwayat kondisi fasilitas kamar dan fasilitas bersama (baru) |
+| 9 | `occupancies` | Hunian | Riwayat hunian, termasuk pindah kamar dan keluar |
+| 10 | `deposit_transactions` | Hunian | Pencatatan transaksi deposit (baru) |
+| 11 | `invoices` | Tagihan | Tagihan per periode |
+| 12 | `payments` | Pembayaran | Percobaan pembayaran transfer dan tunai |
+| 13 | `complaints` | Keluhan | Keluhan penyewa |
+| 14 | `complaint_photos` | Keluhan | Foto keluhan |
+| 15 | `complaint_comments` | Keluhan | Komentar keluhan |
+| 16 | `notifications` | Notifikasi | Notifikasi dalam aplikasi |
+| 17 | `settings` | Pengaturan | Informasi kost, rekening, dan peraturan kost |
+
+**Perbedaan implementasi terhadap rancangan 6.3:**
+
+- `room_facility_condition_histories` dan `shared_facility_condition_histories` digabung menjadi satu tabel `facility_condition_histories` (`facility_id`, `room_id` nullable, `condition_status`, `note`, `recorded_by`, `recorded_at`). `room_id` terisi untuk fasilitas kamar dan null untuk fasilitas bersama.
+- `shared_facilities` tidak dibuat: fasilitas bersama adalah baris `facilities` dengan `scope = shared`.
+- `deposit_transactions` memakai kolom `type` dan `note` (rancangan: `transaction_type` dan `reason`). `note` wajib diisi untuk transaksi `deducted` dan `forfeited`. Status deposit terakhir juga disalin ke `occupancies.deposit_status`.
+- `notifications` mendapat kolom `event_key` dengan unique `(user_id, event_key)`, agar pengingat terjadwal yang dijalankan ulang tidak membuat notifikasi ganda.
+- Belum diimplementasikan pada MVP: `payment_status_histories`, `complaint_status_histories`, `notification_logs`, dan `audit_logs`.
 
 ---
 
