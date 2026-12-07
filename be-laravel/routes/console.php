@@ -56,3 +56,11 @@ Schedule::command('billing:send-reminders')
     ->withoutOverlapping()
     ->onOneServer()
     ->description('Pengingat tagihan');
+
+// Keluhan Selesai tanpa respons 3 hari kalender menjadi Dikonfirmasi (SRS-FR-CMP-03).
+Schedule::command('complaints:auto-confirm')
+    ->dailyAt(config('kostkuy.scheduler.daily_at'))
+    ->timezone(config('kostkuy.scheduler.timezone'))
+    ->withoutOverlapping()
+    ->onOneServer()
+    ->description('Konfirmasi otomatis keluhan');

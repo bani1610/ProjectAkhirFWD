@@ -10,5 +10,5 @@ use Illuminate\Support\Facades\Route;
 | kedaluwarsa, sehingga berkas tidak dapat dibuka hanya dengan menebak URL.
 */
 Route::get('/files/{type}/{id}', [FileController::class, 'show'])
-    ->middleware(['signed', 'auth:sanctum'])
+    ->middleware(['signed:relative', 'auth:sanctum'])
     ->name('files.show');

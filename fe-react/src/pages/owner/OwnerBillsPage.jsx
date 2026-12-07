@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useOutletContext } from 'react-router-dom';
-import { api } from '../../lib/api';
+import { api, openFile } from '../../lib/api';
 
 export default function OwnerBillsPage() {
   const outlet = useOutletContext() || {};
@@ -22,8 +22,9 @@ export default function OwnerBillsPage() {
 
   const fetchInvoices = useCallback(async () => {
     try {
-      const res = await api.get('/owner/invoices');
-      const list = res.data?.data || res.data?.invoices || res.data || [];
+      // shortcut: satu halaman berisi 100 tagihan terbaru; tambah paginasi bila kost membesar.
+      const res = await api.get('/owner/invoices', { params: { per_page: 100 } });
+      const list = res.data?.data?.data || [];
       const safeList = Array.isArray(list) ? list : [];
       setInvoices(safeList);
 
@@ -55,11 +56,14 @@ export default function OwnerBillsPage() {
     setSaving(true);
     try {
       const pendingPayment = (selectedInv.payments || []).find((p) => p.status === 'pending');
-      if (pendingPayment?.id) {
-        await api.post(`/owner/payments/${pendingPayment.id}/verify`, verifyForm);
-      } else {
-        await api.post(`/owner/invoices/${selectedInv.id}/verify`, verifyForm);
+      if (!pendingPayment) {
+        notify('Tagihan ini tidak memiliki bukti transfer yang menunggu verifikasi.');
+        return;
       }
+      await api.post(`/owner/payments/${pendingPayment.id}/verify`, {
+        decision: verifyForm.decision === 'approved' ? 'accept' : 'reject',
+        reason: verifyForm.reject_reason || null,
+      });
       await fetchInvoices();
       setDrawerOpen(null);
       notify(
@@ -79,7 +83,10 @@ export default function OwnerBillsPage() {
     if (!cashForm.invoice_id) return;
     setSaving(true);
     try {
+      // Pembayaran tunai harus penuh sebesar nominal tagihan.
+      const invoice = invoices.find((i) => Number(i.id) === Number(cashForm.invoice_id));
       await api.post(`/owner/invoices/${cashForm.invoice_id}/cash-payment`, {
+        amount: invoice?.amount,
         paid_at: cashForm.paid_at,
       });
       await fetchInvoices();
@@ -93,17 +100,14 @@ export default function OwnerBillsPage() {
   };
 
   const handleDownloadReceipt = async (inv) => {
+    // Kuitansi melekat pada pembayaran yang diterima, bukan pada tagihan.
+    const approved = (inv.payments || []).find((p) => p.status === 'approved');
+    if (!approved) {
+      notify('Kuitansi belum tersedia untuk tagihan ini.');
+      return;
+    }
     try {
-      const res = await api.get(`/owner/invoices/${inv.id}/receipt`, {
-        responseType: 'blob',
-      });
-      const url = window.URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
-      const link = document.createElement('a');
-      link.href = url;
-      link.setAttribute('download', `Kuitansi_${inv.number}.pdf`);
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
+      await openFile(`/owner/payments/${approved.id}/receipt`, `Kuitansi_${inv.number}.pdf`);
     } catch (err) {
       notify(err?.response?.data?.message || 'Gagal mengunduh kuitansi PDF.');
     }
@@ -365,14 +369,13 @@ export default function OwnerBillsPage() {
                   </div>
                   {(pendingPayment?.proof_url || pendingPayment?.proof_path) && (
                     <div className="pt-2 mt-2 border-t border-[#E5E1D8]">
-                      <a
-                        href={pendingPayment.proof_url || `/storage/${pendingPayment.proof_path}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-xs font-bold text-[#1B6B3A] underline"
-                      >
+                      <button
+ type="button"
+ onClick={() => openFile(pendingPayment.proof_url).catch(() => notify('Gagal membuka bukti transfer.'))}
+ className="text-xs font-bold text-[#1B6B3A] underline cursor-pointer"
+ >
                         Buka Lampiran Bukti Transfer →
-                      </a>
+                      </button>
                     </div>
                   )}
                 </div>

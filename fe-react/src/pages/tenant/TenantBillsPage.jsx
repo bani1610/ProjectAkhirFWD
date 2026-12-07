@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { api } from '../../lib/api';
+import { api, openFile } from '../../lib/api';
 import { isAuthenticated } from '../../services/auth';
 import { useNavigate } from 'react-router-dom';
 import { LoadingState, ErrorState, EmptyState } from '../../components/states';
@@ -46,6 +46,17 @@ export default function TenantBillsPage() {
       currency: 'IDR',
       maximumFractionDigits: 0,
     }).format(n || 0);
+
+  // Kuitansi melekat pada pembayaran yang diterima, bukan pada tagihan.
+  const downloadReceipt = (inv) => {
+    const approved = (inv.payments || []).find((p) => p.status === 'approved');
+    if (!approved) {
+      alert('Kuitansi belum tersedia.');
+      return;
+    }
+    openFile(`/tenant/payments/${approved.id}/receipt`, `Kuitansi_${inv.number}.pdf`)
+      .catch(() => alert('Gagal mengunduh kuitansi.'));
+  };
 
   const handleUploadProof = async (e) => {
     e.preventDefault();
@@ -182,14 +193,13 @@ export default function TenantBillsPage() {
                     </button>
                   )}
                   {inv.status === 'paid' && (
-                    <a
-                      href={`/api/tenant/invoices/${inv.id}/receipt`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center justify-center rounded-full bg-[#F1EDE3] hover:bg-[#E5E1D8] text-[#112A1C] font-bold text-xs px-4 py-2.5 transition"
-                    >
+                    <button
+ type="button"
+ onClick={() => downloadReceipt(inv)}
+ className="inline-flex items-center justify-center rounded-full bg-[#F1EDE3] hover:bg-[#E5E1D8] text-[#112A1C] font-bold text-xs px-4 py-2.5 transition cursor-pointer"
+ >
                       Unduh Kuitansi PDF
-                    </a>
+                    </button>
                   )}
                 </div>
               </div>

@@ -25,6 +25,7 @@ class InvoiceController extends Controller
                 'occupancy:id,user_id,room_id',
                 'occupancy.user:id,name,phone',
                 'occupancy.room:id,number,floor',
+                'payments',
             ])
             ->latest('period_start');
 

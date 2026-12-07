@@ -42,3 +42,30 @@ api.interceptors.response.use(
     return Promise.reject(error);
   }
 );
+
+/**
+ * Membuka (atau mengunduh bila filename diisi) berkas privat: foto, bukti
+ * transfer, kuitansi. Berkas butuh token, jadi diambil lewat axios sebagai blob,
+ * bukan lewat <a href> biasa. `url` boleh URL bertanda tangan dari API
+ * (/api/v1/files/...) atau path API biasa (/owner/payments/1/receipt).
+ */
+export async function openFile(url, filename) {
+  // Tab dibuka sinkron saat klik agar tidak diblokir popup blocker.
+  const tab = filename ? null : window.open('', '_blank');
+  try {
+    const res = await api.get(url.replace(/^\/api\/v1/, ''), { responseType: 'blob' });
+    const href = URL.createObjectURL(res.data);
+    if (tab) {
+      tab.location.href = href;
+    } else {
+      const link = document.createElement('a');
+      link.href = href;
+      link.download = filename;
+      link.click();
+    }
+    setTimeout(() => URL.revokeObjectURL(href), 60_000);
+  } catch (err) {
+    tab?.close();
+    throw err;
+  }
+}

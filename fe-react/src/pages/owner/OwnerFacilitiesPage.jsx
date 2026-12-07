@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useOutletContext, useSearchParams } from 'react-router-dom';
-import { api } from '../../lib/api';
+import { api, openFile } from '../../lib/api';
 
 export default function OwnerFacilitiesPage() {
   const outlet = useOutletContext() || {};
@@ -261,13 +261,6 @@ export default function OwnerFacilitiesPage() {
     return d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
   };
 
-  const resolvePhotoHref = (path) => {
-    if (!path) return null;
-    if (/^https?:\/\//i.test(path)) return path;
-    if (path.startsWith('/')) return path;
-    return `/storage/${path}`;
-  };
-
   return (
     <>
       <div className="flex items-end justify-between flex-wrap gap-5 pb-6.5 mb-7 border-b border-[#E5E1D8]">
@@ -442,7 +435,6 @@ export default function OwnerFacilitiesPage() {
                     </tr>
                   ) : (
                     filteredLogs.map((item) => {
-                      const photoHref = resolvePhotoHref(item.photo_url || item.photo_path);
                       return (
                         <tr key={item.id} className="hover:bg-[#FDFCF9] border-b border-[#E5E1D8] last:border-b-0">
                           <td className="py-4 px-5 text-[13.5px]">
@@ -472,15 +464,14 @@ export default function OwnerFacilitiesPage() {
                             <span className="font-['JetBrains_Mono',monospace] text-[#112A1C] block">
                               {formatDate(item.recorded_at || item.created_at)}
                             </span>
-                            {photoHref ? (
-                              <a
-                                href={photoHref}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="inline-block mt-1 text-[11.5px] font-bold text-[#1B6B3A] underline"
+                            {item.photo_url ? (
+                              <button
+                                type="button"
+                                onClick={() => openFile(item.photo_url).catch(() => notify('Gagal membuka foto.'))}
+                                className="inline-block mt-1 text-[11.5px] font-bold text-[#1B6B3A] underline cursor-pointer"
                               >
                                 Lihat Foto Pembanding →
-                              </a>
+                              </button>
                             ) : (
                               <span className="text-[11.5px] text-[#7A867E]">Tanpa foto</span>
                             )}

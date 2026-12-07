@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Models\ComplaintComment;
 use App\Models\ComplaintPhoto;
 use App\Models\Payment;
 use App\Models\RoomFacility;
@@ -28,6 +29,7 @@ class FileController extends Controller
             'room-facility-photo' => $this->roomFacilityPhoto($request, $id),
             'tenant-photo' => $this->tenantPhoto($request, $id),
             'complaint-photo' => $this->complaintPhoto($request, $id),
+            'complaint-comment-photo' => $this->complaintCommentPhoto($request, $id),
             default => null,
         };
 
@@ -93,5 +95,15 @@ class FileController extends Controller
         $isAuthor = $photo->complaint?->user_id === $user->id;
 
         return ($isOwner || $isAuthor) ? $photo->path : null;
+    }
+
+    private function complaintCommentPhoto(Request $request, int $id): ?string
+    {
+        $comment = ComplaintComment::query()->with('complaint')->find($id);
+        $user = $request->user();
+
+        $allowed = $comment !== null && ($user->isOwner() || $comment->complaint?->user_id === $user->id);
+
+        return $allowed ? $comment->photo_path : null;
     }
 }

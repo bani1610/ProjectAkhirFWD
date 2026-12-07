@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { api } from '../../lib/api';
+import { api, openFile } from '../../lib/api';
 import { isAuthenticated } from '../../services/auth';
 import { useNavigate } from 'react-router-dom';
 import { LoadingState, ErrorState } from '../../components/states';
@@ -102,14 +102,13 @@ export default function TenantRoomPage() {
                   <div className="flex items-center justify-between text-[11px] text-[#7A867E] pt-1 border-t border-[#E5E1D8]">
                     <span>Dicatat: {item.recorded_at || '-'}</span>
                     {item.photo_url ? (
-                      <a
-                        href={item.photo_url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="font-bold text-[#1B6B3A] hover:underline"
-                      >
+                      <button
+ type="button"
+ onClick={() => openFile(item.photo_url).catch(() => alert('Gagal membuka foto.'))}
+ className="font-bold text-[#1B6B3A] hover:underline cursor-pointer"
+ >
                         Lihat Foto Awal
-                      </a>
+                      </button>
                     ) : (
                       <span>Foto standar</span>
                     )}

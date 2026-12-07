@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\V1\Owner\InvoiceController;
 use App\Http\Controllers\Api\V1\Owner\PaymentController;
 use App\Http\Controllers\Api\V1\Owner\ReceiptController;
 use App\Http\Controllers\Api\V1\Owner\PhotoUploadController;
+use App\Http\Controllers\Api\V1\ComplaintController;
 use App\Http\Controllers\Api\V1\Owner\ConditionHistoryController;
 use App\Http\Controllers\Api\V1\Owner\DashboardController;
 use App\Http\Controllers\Api\V1\Owner\ReportController;
@@ -209,6 +210,9 @@ Route::middleware([
     // Informasi kost dan rekening pembayaran.
     Route::get('/settings', [SettingController::class, 'show'])->name('settings.show');
     Route::put('/settings', [SettingController::class, 'update'])->name('settings.update');
+
+    // Daftar seluruh keluhan; detail dan aksi lewat /complaints/{id}.
+    Route::get('/complaints', [ComplaintController::class, 'ownerIndex'])->name('complaints.index');
 
     // Dashboard dan laporan.
     Route::get('/dashboard', DashboardController::class)->name('dashboard');

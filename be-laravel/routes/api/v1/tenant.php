@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\V1\Tenant\InvoiceController;
 use App\Http\Controllers\Api\V1\Tenant\PaymentController;
 use App\Http\Controllers\Api\V1\Tenant\ReceiptController;
 use App\Http\Controllers\Api\V1\Tenant\TenantPortalController;
+use App\Http\Controllers\Api\V1\ComplaintController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -23,6 +24,10 @@ Route::middleware(['auth:sanctum', 'active', 'password.changed', 'role:tenant'])
         Route::put('/profile', [TenantPortalController::class, 'updateProfile'])->name('profile.update');
         Route::patch('/occupancy/next-period', [TenantPortalController::class, 'updateNextPeriod'])
             ->name('occupancy.next-period');
+
+        // Keluhan milik sendiri; detail dan aksi lewat /complaints/{id}.
+        Route::get('/complaints', [ComplaintController::class, 'tenantIndex'])->name('complaints.index');
+        Route::post('/complaints', [ComplaintController::class, 'store'])->name('complaints.store');
 
         // Tagihan milik sendiri.
         Route::get('/invoices', [InvoiceController::class, 'index'])->name('invoices.index');

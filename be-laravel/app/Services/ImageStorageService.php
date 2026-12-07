@@ -117,6 +117,7 @@ class ImageStorageService
             'v1.files.show',
             now()->addSeconds((int) config('kostkuy.signed_url_ttl')),
             ['type' => $type, 'id' => $id],
+            absolute: false,
         );
     }
 }
