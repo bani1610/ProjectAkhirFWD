@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { api } from '../../lib/api';
+import { api, openFile } from '../../lib/api';
 import { isAuthenticated } from '../../services/auth';
 import { useNavigate } from 'react-router-dom';
 import { LoadingState, ErrorState } from '../../components/states';
@@ -18,7 +18,7 @@ export default function TenantRoomPage() {
 
     api
       .get('/tenant/room')
-      .then((res) => setRoomData(res.data))
+      .then((res) => setRoomData(res.data?.data))
       .catch((err) => {
         if (err?.response?.status === 401) {
           navigate('/login', { replace: true });
@@ -101,15 +101,14 @@ export default function TenantRoomPage() {
                   <p className="text-xs text-[#4B5850]">{item.note || 'Tidak ada catatan khusus.'}</p>
                   <div className="flex items-center justify-between text-[11px] text-[#7A867E] pt-1 border-t border-[#E5E1D8]">
                     <span>Dicatat: {item.recorded_at || '-'}</span>
-                    {item.photo_path ? (
-                      <a
-                        href={item.photo_path}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="font-bold text-[#1B6B3A] hover:underline"
-                      >
+                    {item.photo_url ? (
+                      <button
+ type="button"
+ onClick={() => openFile(item.photo_url).catch(() => alert('Gagal membuka foto.'))}
+ className="font-bold text-[#1B6B3A] hover:underline cursor-pointer"
+ >
                         Lihat Foto Awal
-                      </a>
+                      </button>
                     ) : (
                       <span>Foto standar</span>
                     )}

@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Services\ImageStorageService;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -23,6 +25,8 @@ class Payment extends Model
         'verified_at',
     ];
 
+    protected $appends = ['proof_url'];
+
     protected function casts(): array
     {
         return [
@@ -30,6 +34,14 @@ class Payment extends Model
             'paid_at' => 'date',
             'verified_at' => 'datetime',
         ];
+    }
+
+    /** URL bertanda tangan sementara untuk bukti transfer, ikut di setiap respons JSON. */
+    protected function proofUrl(): Attribute
+    {
+        return Attribute::get(fn () => $this->proof_path
+            ? app(ImageStorageService::class)->signedUrl('payment-proof', $this->id)
+            : null);
     }
 
     public function invoice(): BelongsTo

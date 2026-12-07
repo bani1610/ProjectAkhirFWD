@@ -49,4 +49,9 @@ class Occupancy extends Model
     {
         return $this->hasMany(Invoice::class);
     }
+
+    public function depositTransactions(): HasMany
+    {
+        return $this->hasMany(DepositTransaction::class);
+    }
 }

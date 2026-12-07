@@ -13,6 +13,11 @@ use App\Http\Controllers\Api\V1\Owner\InvoiceController;
 use App\Http\Controllers\Api\V1\Owner\PaymentController;
 use App\Http\Controllers\Api\V1\Owner\ReceiptController;
 use App\Http\Controllers\Api\V1\Owner\PhotoUploadController;
+use App\Http\Controllers\Api\V1\ComplaintController;
+use App\Http\Controllers\Api\V1\Owner\ConditionHistoryController;
+use App\Http\Controllers\Api\V1\Owner\DashboardController;
+use App\Http\Controllers\Api\V1\Owner\ReportController;
+use App\Http\Controllers\Api\V1\Owner\SettingController;
 
 // Seluruh endpoint khusus Owner.
 Route::middleware([
@@ -178,5 +183,44 @@ Route::middleware([
         InvoiceManagementController::class,
         'reissue',
     ])->name('invoices.reissue');
+
+    // Akun dan data penyewa.
+    Route::get('/tenants', [TenantAccountController::class, 'index'])->name('tenants.index');
+    Route::post('/tenants', [TenantAccountController::class, 'store'])->name('tenants.store');
+    Route::get('/tenants/{tenant}', [TenantAccountController::class, 'show'])->name('tenants.show');
+    Route::put('/tenants/{tenant}', [TenantAccountController::class, 'update'])->name('tenants.update');
+    Route::get('/tenants/{tenant}/history', [TenantAccountController::class, 'history'])->name('tenants.history');
+    Route::patch('/tenants/{tenant}/activation', [TenantAccountController::class, 'activation'])->name('tenants.activation');
+
+    // Detail hunian dan transaksi deposit.
+    Route::get('/occupancies/{occupancy}', [OccupancyManagementController::class, 'show'])->name('occupancies.show');
+    Route::get('/occupancies/{occupancy}/deposits', [OccupancyManagementController::class, 'deposits'])->name('occupancies.deposits.index');
+    Route::post('/occupancies/{occupancy}/deposits', [OccupancyManagementController::class, 'storeDeposit'])->name('occupancies.deposits.store');
+
+    // Riwayat kondisi fasilitas kamar dan fasilitas bersama.
+    Route::get('/rooms/{room}/facilities/{facility}/condition-histories', [ConditionHistoryController::class, 'roomIndex'])
+        ->name('rooms.facilities.condition-histories.index');
+    Route::post('/rooms/{room}/facilities/{facility}/condition-histories', [ConditionHistoryController::class, 'roomStore'])
+        ->name('rooms.facilities.condition-histories.store');
+    Route::get('/shared-facilities/{facility}/condition-histories', [ConditionHistoryController::class, 'sharedIndex'])
+        ->name('shared-facilities.condition-histories.index');
+    Route::post('/shared-facilities/{facility}/condition-histories', [ConditionHistoryController::class, 'sharedStore'])
+        ->name('shared-facilities.condition-histories.store');
+
+    // Informasi kost dan rekening pembayaran.
+    Route::get('/settings', [SettingController::class, 'show'])->name('settings.show');
+    Route::put('/settings', [SettingController::class, 'update'])->name('settings.update');
+
+    // Daftar seluruh keluhan; detail dan aksi lewat /complaints/{id}.
+    Route::get('/complaints', [ComplaintController::class, 'ownerIndex'])->name('complaints.index');
+
+    // Dashboard dan laporan.
+    Route::get('/dashboard', DashboardController::class)->name('dashboard');
+    Route::get('/reports/payments', [ReportController::class, 'payments'])->name('reports.payments');
+    Route::get('/reports/arrears', [ReportController::class, 'arrears'])->name('reports.arrears');
+    Route::get('/reports/repairs', [ReportController::class, 'repairs'])->name('reports.repairs');
+    Route::get('/reports/{type}/export', [ReportController::class, 'export'])
+        ->whereIn('type', ['payments', 'arrears', 'repairs'])
+        ->name('reports.export');
 
 });

@@ -111,7 +111,25 @@ class AuthController extends Controller
         ], 'Login berhasil.');
     }
 
-        /**
+    /**
+     * Data pengguna yang sedang login.
+     */
+    public function me(Request $request)
+    {
+        $user = $request->user();
+
+        return ApiResponse::success([
+            'id' => $user->id,
+            'name' => $user->name,
+            'phone' => $user->phone,
+            'role' => $user->role,
+            'is_active' => $user->is_active,
+            'must_change_password' => $user->must_change_password,
+            'consented_at' => $user->consented_at,
+        ], 'Data pengguna berhasil diambil.');
+    }
+
+    /**
      * Logout dan mencabut token yang sedang digunakan.
      */
     public function logout(Request $request)

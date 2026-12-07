@@ -27,7 +27,7 @@ export default function TenantProfilePage() {
     api
       .get('/tenant/profile')
       .then((res) => {
-        if (res.data) setProfile((prev) => ({ ...prev, ...res.data }));
+        if (res.data?.data) setProfile((prev) => ({ ...prev, ...res.data.data }));
       })
       .catch((err) => {
         // Tampilkan error jika gagal load profil

@@ -1,11 +1,13 @@
 import { useState, useEffect } from 'react';
 import { Outlet } from 'react-router-dom';
 import { api } from '../../lib/api';
+import { useNotifications } from '../../lib/useNotifications';
 import OwnerNavbar from './OwnerNavbar';
 
 export default function OwnerLayout({ children }) {
   const [counts, setCounts] = useState({ pendingPayments: 1, activeComplaints: 3 });
   const [toast, setToast] = useState('');
+  const { notifications, markAllRead } = useNotifications();
 
   useEffect(() => {
     api
@@ -29,6 +31,8 @@ export default function OwnerLayout({ children }) {
   return (
     <div className="min-h-screen bg-[#F8F6F1] text-[#4B5850] font-['Plus_Jakarta_Sans',-apple-system,sans-serif] leading-[1.55] antialiased">
       <OwnerNavbar
+        notifications={notifications}
+        onMarkAllRead={markAllRead}
         pendingPaymentsCount={counts.pendingPayments}
         activeComplaintsCount={counts.activeComplaints}
       />

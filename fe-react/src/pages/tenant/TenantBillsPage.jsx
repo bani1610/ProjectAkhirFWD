@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { api } from '../../lib/api';
+import { api, openFile } from '../../lib/api';
 import { isAuthenticated } from '../../services/auth';
 import { useNavigate } from 'react-router-dom';
 import { LoadingState, ErrorState, EmptyState } from '../../components/states';
@@ -22,12 +22,14 @@ export default function TenantBillsPage() {
       return;
     }
 
+    // Info rekening ikut di dashboard; daftar tagihan berupa array di data.
+    api.get('/tenant/dashboard').then((res) => {
+      if (res.data?.data?.bank) setBankInfo(res.data.data.bank);
+    }).catch(() => {});
+
     api
       .get('/tenant/invoices')
-      .then((res) => {
-        setInvoices(res.data?.invoices || []);
-        if (res.data?.bank) setBankInfo(res.data.bank);
-      })
+      .then((res) => setInvoices(res.data?.data || []))
       .catch((err) => {
         if (err?.response?.status === 401) {
           navigate('/login', { replace: true });
@@ -44,6 +46,17 @@ export default function TenantBillsPage() {
       currency: 'IDR',
       maximumFractionDigits: 0,
     }).format(n || 0);
+
+  // Kuitansi melekat pada pembayaran yang diterima, bukan pada tagihan.
+  const downloadReceipt = (inv) => {
+    const approved = (inv.payments || []).find((p) => p.status === 'approved');
+    if (!approved) {
+      alert('Kuitansi belum tersedia.');
+      return;
+    }
+    openFile(`/tenant/payments/${approved.id}/receipt`, `Kuitansi_${inv.number}.pdf`)
+      .catch(() => alert('Gagal mengunduh kuitansi.'));
+  };
 
   const handleUploadProof = async (e) => {
     e.preventDefault();
@@ -160,9 +173,9 @@ export default function TenantBillsPage() {
                     <strong className="text-[#112A1C]">{inv.period_end}</strong> · Jatuh tempo:{' '}
                     <strong className="text-[#112A1C]">{inv.due_date}</strong>
                   </div>
-                  {inv.latest_payment?.status === 'rejected' && (
+                  {inv.payments?.at(-1)?.status === 'rejected' && (
                     <div className="rounded-xl bg-[#FEE2E2] px-3 py-1.5 text-xs font-semibold text-[#B91C1C]">
-                      Bukti ditolak: {inv.latest_payment.reject_reason}
+                      Bukti ditolak: {inv.payments.at(-1).reject_reason}
                     </div>
                   )}
                 </div>
@@ -180,14 +193,13 @@ export default function TenantBillsPage() {
                     </button>
                   )}
                   {inv.status === 'paid' && (
-                    <a
-                      href={`/api/tenant/invoices/${inv.id}/receipt`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center justify-center rounded-full bg-[#F1EDE3] hover:bg-[#E5E1D8] text-[#112A1C] font-bold text-xs px-4 py-2.5 transition"
-                    >
+                    <button
+ type="button"
+ onClick={() => downloadReceipt(inv)}
+ className="inline-flex items-center justify-center rounded-full bg-[#F1EDE3] hover:bg-[#E5E1D8] text-[#112A1C] font-bold text-xs px-4 py-2.5 transition cursor-pointer"
+ >
                       Unduh Kuitansi PDF
-                    </a>
+                    </button>
                   )}
                 </div>
               </div>

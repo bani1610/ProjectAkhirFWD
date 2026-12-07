@@ -22,9 +22,10 @@ export default function TenantDashboardPage() {
     api
       .get('/tenant/dashboard')
       .then((res) => {
-        setData(res.data);
-        if (res.data?.occupancy?.next_period_months) {
-          setNextPeriod(res.data.occupancy.next_period_months);
+        const payload = res.data?.data;
+        setData(payload);
+        if (payload?.occupancy?.next_period_months) {
+          setNextPeriod(payload.occupancy.next_period_months);
         }
       })
       .catch((err) => {

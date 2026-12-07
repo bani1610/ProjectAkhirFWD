@@ -51,8 +51,9 @@ export default function OwnerTenantsPage() {
         api.get('/owner/rooms'),
       ]);
 
-      const occList = occRes.data?.data || occRes.data?.occupancies || occRes.data || [];
-      const roomList = roomsRes.data?.data || roomsRes.data?.rooms || roomsRes.data || [];
+      // Backend mengembalikan paginator: daftar ada di data.data.
+      const occList = occRes.data?.data?.data || occRes.data?.data || [];
+      const roomList = roomsRes.data?.data?.data || roomsRes.data?.data || [];
 
       const safeOcc = Array.isArray(occList) ? occList : [];
       const safeVacant = (Array.isArray(roomList) ? roomList : []).filter(
@@ -101,7 +102,7 @@ export default function OwnerTenantsPage() {
       fd.append('emergency_phone', onboardForm.emergency_phone);
       fd.append('room_id', onboardForm.room_id);
       fd.append('start_date', onboardForm.start_date);
-      fd.append('period_months', onboardForm.period_months);
+      fd.append('next_period_months', onboardForm.period_months);
       fd.append('deposit_amount', onboardForm.deposit_amount);
       fd.append('deposit_status', onboardForm.deposit_status);
       if (onboardForm.photo) fd.append('photo', onboardForm.photo);
@@ -142,7 +143,7 @@ export default function OwnerTenantsPage() {
     try {
       await api.post(`/owner/occupancies/${selectedOcc.id}/move`, {
         room_id: Number(moveForm.target_room_id),
-        move_date: moveForm.move_date,
+        start_date: moveForm.move_date,
         note: moveForm.note,
       });
       await fetchData();

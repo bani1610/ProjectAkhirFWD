@@ -7,6 +7,7 @@ export default function OwnerDashboardPage() {
   const [occupancies, setOccupancies] = useState([]);
   const [invoices, setInvoices] = useState([]);
   const [complaints, setComplaints] = useState([]);
+  const [summary, setSummary] = useState({});
   const [ownerName, setOwnerName] = useState('Pemilik Kost');
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
@@ -14,34 +15,18 @@ export default function OwnerDashboardPage() {
   const fetchDashboardData = useCallback(async () => {
     setErrorMsg('');
     try {
-      const [meRes, roomsRes, occRes, invRes, cmpRes] = await Promise.allSettled([
-        api.get('/auth/me'),
-        api.get('/owner/rooms'),
-        api.get('/owner/occupancies'),
-        api.get('/owner/invoices'),
-        api.get('/owner/complaints'),
-      ]);
+      const [meRes, dashRes] = await Promise.all([api.get('/auth/me'), api.get('/owner/dashboard')]);
 
-      if (meRes.status === 'fulfilled') {
-        const u = meRes.value.data?.data || meRes.value.data?.user || meRes.value.data;
-        if (u?.name) setOwnerName(u.name);
-      }
-      if (roomsRes.status === 'fulfilled') {
-        const list = roomsRes.value.data?.data || roomsRes.value.data?.rooms || roomsRes.value.data || [];
-        setRooms(Array.isArray(list) ? list : []);
-      }
-      if (occRes.status === 'fulfilled') {
-        const list = occRes.value.data?.data || occRes.value.data?.occupancies || occRes.value.data || [];
-        setOccupancies(Array.isArray(list) ? list : []);
-      }
-      if (invRes.status === 'fulfilled') {
-        const list = invRes.value.data?.data || invRes.value.data?.invoices || invRes.value.data || [];
-        setInvoices(Array.isArray(list) ? list : []);
-      }
-      if (cmpRes.status === 'fulfilled') {
-        const list = cmpRes.value.data?.data || cmpRes.value.data?.complaints || cmpRes.value.data || [];
-        setComplaints(Array.isArray(list) ? list : []);
-      }
+      if (meRes.data?.data?.name) setOwnerName(meRes.data.data.name);
+
+      // Backend sudah menyaring: tagihan menunggu verifikasi/terlambat dan keluhan 6 bulan terakhir.
+      const dash = dashRes.data?.data || {};
+      const roomList = dash.rooms || [];
+      setRooms(roomList);
+      setOccupancies(roomList.map((r) => r.active_occupancy).filter(Boolean));
+      setInvoices(dash.invoices || []);
+      setComplaints(dash.complaints || []);
+      setSummary(dash.summary || {});
     } catch (err) {
       setErrorMsg(err?.response?.data?.message || 'Gagal memuat ringkasan dashboard.');
     } finally {
@@ -75,8 +60,7 @@ export default function OwnerDashboardPage() {
   const occupancyPct = rooms.length ? Math.round((occupiedCount / rooms.length) * 100) : 0;
 
   // Invoices aggregation
-  const paidInvoices = invoices.filter((i) => i.status === 'paid');
-  const incomeThisMonth = paidInvoices.reduce((sum, i) => sum + (Number(i.amount) || 0), 0);
+  const incomeThisMonth = Number(summary.income_this_month) || 0;
 
   const pendingVerifications = invoices.filter((i) => i.status === 'pending_verification');
   const pendingVerificationsAmount = pendingVerifications.reduce(
@@ -334,7 +318,7 @@ export default function OwnerDashboardPage() {
             <div className="text-[11.5px] font-bold uppercase tracking-[0.07em] text-[#7A867E] flex items-center justify-between">
               <span>PEMASUKAN LUNAS (TERVERIFIKASI)</span>
               <span className="inline-flex items-center px-2.75 py-1 rounded-full text-[11.5px] font-bold bg-[#E5F1EA] text-[#14532D]">
-                {paidInvoices.length} Transaksi
+                {summary.income_count || 0} Transaksi
               </span>
             </div>
             <div className="font-['JetBrains_Mono',monospace] text-[32px] font-bold text-[#112A1C] tracking-[-0.02em] mt-2.5 mb-1 leading-[1.1]">

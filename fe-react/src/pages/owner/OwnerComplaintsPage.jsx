@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useOutletContext } from 'react-router-dom';
-import { api } from '../../lib/api';
+import { api, openFile } from '../../lib/api';
 
 export default function OwnerComplaintsPage() {
   const outlet = useOutletContext() || {};
@@ -25,7 +25,7 @@ export default function OwnerComplaintsPage() {
   const fetchComplaints = useCallback(async () => {
     try {
       const res = await api.get('/owner/complaints');
-      const list = res.data?.data || res.data?.complaints || res.data || [];
+      const list = res.data?.data || [];
       setComplaints(Array.isArray(list) ? list : []);
     } catch (err) {
       notify(err?.response?.data?.message || 'Gagal memuat daftar keluhan.');
@@ -80,16 +80,27 @@ export default function OwnerComplaintsPage() {
     if (!selected) return;
     setSaving(true);
     try {
-      await api.patch(`/owner/complaints/${selected.id}`, {
-        status: form.status,
-        root_cause_category: form.root_cause_category,
-        root_cause_note: form.root_cause_note,
-        action_taken: form.action_taken,
-        repair_cost: Number(form.repair_cost),
-      });
+      // API hanya menerima satu langkah per transisi; jalankan berurutan sampai status tujuan.
+      const steps = ['submitted', 'accepted', 'in_progress', 'resolved'];
+      const actionFrom = { submitted: 'accept', accepted: 'start_processing', in_progress: 'resolve' };
+      let current = steps.indexOf(selected.status);
+      const target = steps.indexOf(form.status);
+      while (current >= 0 && current < target) {
+        const action = actionFrom[steps[current]];
+        await api.post(`/complaints/${selected.id}/transition`, action === 'resolve'
+          ? {
+              action,
+              root_cause_category: form.root_cause_category,
+              root_cause_note: form.root_cause_note,
+              action_taken: form.action_taken,
+              repair_cost: Number(form.repair_cost),
+            }
+          : { action });
+        current += 1;
+      }
 
       if (form.comment.trim()) {
-        await api.post(`/owner/complaints/${selected.id}/comments`, {
+        await api.post(`/complaints/${selected.id}/comments`, {
           body: form.comment.trim(),
         });
       }
@@ -304,14 +315,13 @@ export default function OwnerComplaintsPage() {
                       {baselineFacility?.note || 'Tidak ada catatan kondisi awal khusus untuk fasilitas ini.'}
                     </p>
                     {(baselineFacility?.photo_url || baselineFacility?.photo_path) && (
-                      <a
-                        href={baselineFacility.photo_url || `/storage/${baselineFacility.photo_path}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-block mt-2 text-xs font-bold text-[#1B6B3A] underline"
-                      >
+                      <button
+ type="button"
+ onClick={() => openFile(baselineFacility.photo_url).catch(() => notify('Gagal membuka foto.'))}
+ className="inline-block mt-2 text-xs font-bold text-[#1B6B3A] underline cursor-pointer"
+ >
                         Lihat Foto Awal →
-                      </a>
+                      </button>
                     )}
                   </div>
                   <div className="rounded-xl p-3.5 border border-[#FECACA] bg-[#FFF7F7]">
@@ -322,15 +332,14 @@ export default function OwnerComplaintsPage() {
                     {Array.isArray(selected.photos) && selected.photos.length > 0 && (
                       <div className="mt-2 flex flex-wrap gap-2">
                         {selected.photos.map((p, idx) => (
-                          <a
+                          <button
                             key={p.id || idx}
-                            href={p.url || `/storage/${p.path}`}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="text-xs font-bold text-[#B91C1C] underline"
+                            type="button"
+                            onClick={() => openFile(p.url).catch(() => notify('Gagal membuka foto.'))}
+                            className="text-xs font-bold text-[#B91C1C] underline cursor-pointer"
                           >
                             Foto #{idx + 1}
-                          </a>
+                          </button>
                         ))}
                       </div>
                     )}

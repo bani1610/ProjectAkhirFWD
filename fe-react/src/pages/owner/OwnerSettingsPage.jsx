@@ -23,7 +23,7 @@ export default function OwnerSettingsPage() {
       const [rulesRes, settingsRes, notifRes] = await Promise.allSettled([
         api.get('/owner/house-rules'),
         api.get('/owner/settings'),
-        api.get('/owner/notifications'),
+        api.get('/notifications'),
       ]);
 
       let merged = {};
@@ -55,7 +55,7 @@ export default function OwnerSettingsPage() {
       setSettings((prev) => ({ ...prev, ...merged }));
 
       if (notifRes.status === 'fulfilled') {
-        const nList = notifRes.value.data?.data || notifRes.value.data?.notifications || notifRes.value.data || [];
+        const nList = notifRes.value.data?.data?.notifications || [];
         setLogs(Array.isArray(nList) ? nList : []);
       }
     } finally {

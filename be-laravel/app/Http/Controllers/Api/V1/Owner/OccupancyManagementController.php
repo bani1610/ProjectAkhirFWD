@@ -4,9 +4,11 @@ namespace App\Http\Controllers\Api\V1\Owner;
 
 use App\Http\Controllers\Controller;
 use App\Http\Responses\ApiResponse;
+use App\Models\DepositTransaction;
 use App\Models\Occupancy;
 use App\Models\Room;
 use App\Models\User;
+use App\Services\ImageStorageService;
 use App\Services\InvoiceService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -141,10 +143,14 @@ class OccupancyManagementController extends Controller
     /**
      * Menempatkan tenant ke kamar.
      */
-    public function store(Request $request, InvoiceService $invoices): JsonResponse
+    public function store(Request $request, InvoiceService $invoices, ImageStorageService $storage): JsonResponse
     {
-        $validated = $request->validate([
-            'user_id' => ['required', 'integer', 'exists:users,id'],
+        // Penyewa lama lewat user_id, atau akun baru dibuat sekaligus (onboarding).
+        $newTenant = ! $request->filled('user_id');
+        $tenantRules = $newTenant ? User::NEW_TENANT_RULES : [];
+
+        $validated = $request->validate($tenantRules + [
+            'user_id' => [$newTenant ? 'prohibited' : 'required', 'integer', 'exists:users,id'],
             'room_id' => ['required', 'integer', 'exists:rooms,id'],
             'start_date' => ['required', 'date'],
             'next_period_months' => [
@@ -158,30 +164,38 @@ class OccupancyManagementController extends Controller
                 Rule::in(['pending', 'received']),
             ],
             'deposit_note' => ['nullable', 'string'],
+            'photo' => [
+                'sometimes',
+                'file',
+                'max:'.(int) config('kostkuy.upload.max_kilobytes'),
+                'mimes:'.implode(',', config('kostkuy.upload.image_mimes')),
+            ],
         ]);
 
-        $occupancy = DB::transaction(function () use ($validated, $invoices) {
-            // Kunci data tenant agar tidak ditempatkan dua kali bersamaan.
-            $tenant = User::tenants()
-                ->whereKey($validated['user_id'])
-                ->lockForUpdate()
-                ->firstOrFail();
+        $temporaryPassword = null;
 
-            if (!$tenant->is_active) {
-                return null;
-            }
-
-            if ($tenant->activeOccupancy()->exists()) {
-                return null;
-            }
-
-            // Kunci kamar agar tidak ditempati dua tenant bersamaan.
+        $occupancy = DB::transaction(function () use ($validated, $invoices, $newTenant, &$temporaryPassword) {
+            // Kunci kamar lebih dulu agar konflik kamar tidak meninggalkan akun yatim.
             $room = Room::whereKey($validated['room_id'])
                 ->lockForUpdate()
                 ->firstOrFail();
 
             if ($room->status !== Room::STATUS_VACANT) {
                 return null;
+            }
+
+            if ($newTenant) {
+                [$tenant, $temporaryPassword] = User::createTenant($validated);
+            } else {
+                // Kunci data tenant agar tidak ditempatkan dua kali bersamaan.
+                $tenant = User::tenants()
+                    ->whereKey($validated['user_id'])
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                if (!$tenant->is_active || $tenant->activeOccupancy()->exists()) {
+                    return null;
+                }
             }
 
             $occupancy = Occupancy::create([
@@ -214,14 +228,29 @@ class OccupancyManagementController extends Controller
             );
         }
 
+        // Foto disimpan setelah transaksi berhasil agar tidak ada berkas yatim.
+        if ($request->hasFile('photo')) {
+            $occupancy->user->update([
+                'photo_path' => $storage->storeImage($request->file('photo'), 'tenants'),
+            ]);
+        }
+
         $occupancy->load([
             'user:id,name,phone',
             'room:id,number,floor,status',
+            'invoices',
         ]);
 
+        $data = $occupancy->toArray();
+
+        // Password sementara hanya ditampilkan sekali, saat pemilik tidak mengisinya sendiri.
+        if ($newTenant && ! isset($validated['password'])) {
+            $data['temporary_password'] = $temporaryPassword;
+        }
+
         return ApiResponse::success(
-            $occupancy,
-            'Tenant berhasil ditempatkan ke kamar.',
+            $data,
+            'Tenant berhasil ditempatkan ke kamar dan tagihan pertama diterbitkan.',
             201
         );
     }
@@ -285,6 +314,60 @@ class OccupancyManagementController extends Controller
             $result,
             'Tenant berhasil keluar dari kamar.'
         );
+    }
+
+    /**
+     * Detail hunian beserta tagihan dan transaksi deposit.
+     */
+    public function show(Occupancy $occupancy): JsonResponse
+    {
+        $occupancy->load([
+            'user:id,name,phone',
+            'room:id,number,floor,room_type_id',
+            'room.roomType:id,name',
+            'invoices' => fn ($q) => $q->orderByDesc('period_start'),
+            'depositTransactions' => fn ($q) => $q->latest('transaction_date'),
+        ]);
+
+        return ApiResponse::success($occupancy, 'Detail hunian berhasil diambil.');
+    }
+
+    /**
+     * Daftar transaksi deposit satu hunian (API Specification 4.6).
+     */
+    public function deposits(Occupancy $occupancy): JsonResponse
+    {
+        return ApiResponse::success(
+            $occupancy->depositTransactions()->latest('transaction_date')->latest('id')->get(),
+            'Transaksi deposit berhasil diambil.'
+        );
+    }
+
+    /**
+     * Mencatat transaksi deposit. Hanya pencatatan: tidak ada pemotongan
+     * tunggakan atau perhitungan sisa otomatis (keputusan stakeholder belum ada).
+     */
+    public function storeDeposit(Request $request, Occupancy $occupancy): JsonResponse
+    {
+        $validated = $request->validate([
+            'type' => ['required', Rule::in(DepositTransaction::TYPES)],
+            'amount' => ['required', 'integer', 'min:1'],
+            'transaction_date' => ['required', 'date_format:Y-m-d'],
+            'note' => [Rule::requiredIf(in_array($request->input('type'), ['deducted', 'forfeited'], true)), 'nullable', 'string'],
+        ]);
+
+        $transaction = DB::transaction(function () use ($occupancy, $validated, $request) {
+            $transaction = $occupancy->depositTransactions()->create($validated + [
+                'recorded_by' => $request->user()->id,
+            ]);
+
+            // Status deposit pada hunian mengikuti transaksi terakhir.
+            $occupancy->update(['deposit_status' => $validated['type']]);
+
+            return $transaction;
+        });
+
+        return ApiResponse::success($transaction, 'Transaksi deposit berhasil dicatat.', 201);
     }
 
     /**

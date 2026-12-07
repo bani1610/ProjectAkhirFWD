@@ -16,6 +16,7 @@ class AppNotification extends Model
     protected $fillable = [
         'user_id',
         'type',
+        'event_key',
         'title',
         'body',
         'read_at',

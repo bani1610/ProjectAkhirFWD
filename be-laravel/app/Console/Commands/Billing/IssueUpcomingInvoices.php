@@ -36,9 +36,10 @@ class IssueUpcomingInvoices extends Command
             ->with(['user:id,name', 'room.roomType'])
             ->chunkById(200, function ($occupancies) use ($invoices, $target, $dryRun, &$issued, &$skipped): void {
                 foreach ($occupancies as $occupancy) {
-                    $nextStart = $invoices->periodStart($occupancy, $invoices->nextPeriodIndex($occupancy));
+                    $nextStart = $invoices->nextPeriodStart($occupancy);
 
-                    if (! $nextStart->equalTo($target)) {
+                    // <= target: tonggak H-14 yang terlewat (scheduler mati sehari) tetap terbit.
+                    if ($nextStart->gt($target)) {
                         continue;
                     }
 

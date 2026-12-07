@@ -31,8 +31,8 @@ export default function TenantComplaintsPage() {
     api
       .get('/tenant/complaints')
       .then((res) => {
-        setComplaints(res.data?.complaints || []);
-        setFacilities(res.data?.facilities || []);
+        setComplaints(res.data?.data?.complaints || []);
+        setFacilities(res.data?.data?.facilities || []);
       })
       .catch((err) => {
         if (err?.response?.status === 401) {
@@ -60,8 +60,8 @@ export default function TenantComplaintsPage() {
       const res = await api.post('/tenant/complaints', fd, {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
-      if (res.data?.complaint) {
-        setComplaints((prev) => [res.data.complaint, ...prev]);
+      if (res.data?.data) {
+        setComplaints((prev) => [res.data.data, ...prev]);
       }
       setShowForm(false);
       setForm({ category: 'damage', facility_id: '', urgency: 'normal', title: '', description: '', photos: [] });
@@ -73,39 +73,30 @@ export default function TenantComplaintsPage() {
   };
 
   const handleConfirmResolution = async (complaintId, isResolved) => {
-    const nextStatus = isResolved ? 'confirmed' : 'in_progress';
     try {
-      await api.patch(`/tenant/complaints/${complaintId}/confirm`, { resolved: isResolved });
-    } catch {
-      // optimistic fallback
+      const res = await api.post(`/complaints/${complaintId}/transition`, {
+        action: isResolved ? 'confirm' : 'reopen',
+      });
+      setComplaints((prev) => prev.map((c) => (c.id === complaintId ? res.data.data : c)));
+    } catch (err) {
+      alert(err?.response?.data?.message || 'Gagal memperbarui status keluhan.');
     }
-    setComplaints((prev) =>
-      prev.map((c) => (c.id === complaintId ? { ...c, status: nextStatus } : c))
-    );
   };
 
   const handleSendComment = async (complaintId) => {
     const body = (commentText[complaintId] || '').trim();
     if (!body) return;
     try {
-      await api.post(`/tenant/complaints/${complaintId}/comments`, { body });
-    } catch {
-      // optimistic fallback
+      const res = await api.post(`/complaints/${complaintId}/comments`, { body });
+      setComplaints((prev) =>
+        prev.map((c) =>
+          c.id === complaintId ? { ...c, comments: [...(c.comments || []), res.data.data] } : c
+        )
+      );
+      setCommentText((prev) => ({ ...prev, [complaintId]: '' }));
+    } catch (err) {
+      alert(err?.response?.data?.message || 'Gagal mengirim komentar.');
     }
-    setComplaints((prev) =>
-      prev.map((c) =>
-        c.id === complaintId
-          ? {
-              ...c,
-              comments: [
-                ...(c.comments || []),
-                { id: Date.now(), author: 'Anda', role: 'tenant', body },
-              ],
-            }
-          : c
-      )
-    );
-    setCommentText((prev) => ({ ...prev, [complaintId]: '' }));
   };
 
   const statusLabel = {
