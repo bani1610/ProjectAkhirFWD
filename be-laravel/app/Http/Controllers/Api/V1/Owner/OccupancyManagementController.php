@@ -7,6 +7,7 @@ use App\Http\Responses\ApiResponse;
 use App\Models\Occupancy;
 use App\Models\Room;
 use App\Models\User;
+use App\Services\ImageStorageService;
 use App\Services\InvoiceService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -141,10 +142,14 @@ class OccupancyManagementController extends Controller
     /**
      * Menempatkan tenant ke kamar.
      */
-    public function store(Request $request, InvoiceService $invoices): JsonResponse
+    public function store(Request $request, InvoiceService $invoices, ImageStorageService $storage): JsonResponse
     {
-        $validated = $request->validate([
-            'user_id' => ['required', 'integer', 'exists:users,id'],
+        // Penyewa lama lewat user_id, atau akun baru dibuat sekaligus (onboarding).
+        $newTenant = ! $request->filled('user_id');
+        $tenantRules = $newTenant ? User::NEW_TENANT_RULES : [];
+
+        $validated = $request->validate($tenantRules + [
+            'user_id' => [$newTenant ? 'prohibited' : 'required', 'integer', 'exists:users,id'],
             'room_id' => ['required', 'integer', 'exists:rooms,id'],
             'start_date' => ['required', 'date'],
             'next_period_months' => [
@@ -158,30 +163,38 @@ class OccupancyManagementController extends Controller
                 Rule::in(['pending', 'received']),
             ],
             'deposit_note' => ['nullable', 'string'],
+            'photo' => [
+                'sometimes',
+                'file',
+                'max:'.(int) config('kostkuy.upload.max_kilobytes'),
+                'mimes:'.implode(',', config('kostkuy.upload.image_mimes')),
+            ],
         ]);
 
-        $occupancy = DB::transaction(function () use ($validated, $invoices) {
-            // Kunci data tenant agar tidak ditempatkan dua kali bersamaan.
-            $tenant = User::tenants()
-                ->whereKey($validated['user_id'])
-                ->lockForUpdate()
-                ->firstOrFail();
+        $temporaryPassword = null;
 
-            if (!$tenant->is_active) {
-                return null;
-            }
-
-            if ($tenant->activeOccupancy()->exists()) {
-                return null;
-            }
-
-            // Kunci kamar agar tidak ditempati dua tenant bersamaan.
+        $occupancy = DB::transaction(function () use ($validated, $invoices, $newTenant, &$temporaryPassword) {
+            // Kunci kamar lebih dulu agar konflik kamar tidak meninggalkan akun yatim.
             $room = Room::whereKey($validated['room_id'])
                 ->lockForUpdate()
                 ->firstOrFail();
 
             if ($room->status !== Room::STATUS_VACANT) {
                 return null;
+            }
+
+            if ($newTenant) {
+                [$tenant, $temporaryPassword] = User::createTenant($validated);
+            } else {
+                // Kunci data tenant agar tidak ditempatkan dua kali bersamaan.
+                $tenant = User::tenants()
+                    ->whereKey($validated['user_id'])
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                if (!$tenant->is_active || $tenant->activeOccupancy()->exists()) {
+                    return null;
+                }
             }
 
             $occupancy = Occupancy::create([
@@ -214,14 +227,29 @@ class OccupancyManagementController extends Controller
             );
         }
 
+        // Foto disimpan setelah transaksi berhasil agar tidak ada berkas yatim.
+        if ($request->hasFile('photo')) {
+            $occupancy->user->update([
+                'photo_path' => $storage->storeImage($request->file('photo'), 'tenants'),
+            ]);
+        }
+
         $occupancy->load([
             'user:id,name,phone',
             'room:id,number,floor,status',
+            'invoices',
         ]);
 
+        $data = $occupancy->toArray();
+
+        // Password sementara hanya ditampilkan sekali, saat pemilik tidak mengisinya sendiri.
+        if ($newTenant && ! isset($validated['password'])) {
+            $data['temporary_password'] = $temporaryPassword;
+        }
+
         return ApiResponse::success(
-            $occupancy,
-            'Tenant berhasil ditempatkan ke kamar.',
+            $data,
+            'Tenant berhasil ditempatkan ke kamar dan tagihan pertama diterbitkan.',
             201
         );
     }

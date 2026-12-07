@@ -6,114 +6,102 @@ use App\Exceptions\ApiException;
 use App\Models\Invoice;
 use App\Models\Occupancy;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 
 /**
  * Penerbitan tagihan (PRD bagian 6, API Specification 5.5 dan 4.9).
  *
  * Aturan yang diterapkan:
- * - Periode dimulai pada tanggal masuk dan berulang setiap N bulan (1/6/12).
+ * - Siklus dihitung dari anchor date: tanggal masuk hunian pertama dalam
+ *   rantai pindah kamar. Pindah kamar tidak memulai siklus baru.
+ * - Periode berikutnya mulai pada anchor + total bulan yang sudah ditagih,
+ *   sehingga pergantian periode 1/6/12 bulan tetap bersambung.
  * - Jatuh tempo = tanggal mulai periode.
  * - Nominal disalin dari harga tipe kamar saat tagihan diterbitkan.
- * - Tanggal 29-31 dipangkas ke akhir bulan bila bulan tujuan lebih pendek.
- * - Satu tagihan hanya terbit sekali untuk hunian dan periode yang sama.
+ * - Tanggal 29-31 dipangkas ke akhir bulan bila bulan tujuan lebih pendek,
+ *   tanpa bergeser permanen (selalu dihitung ulang dari anchor).
+ * - Satu tagihan hanya terbit sekali untuk rantai hunian dan periode yang sama.
  */
 class InvoiceService
 {
+    public function __construct(private readonly Notifier $notifier) {}
+
     /**
-     * Tanggal mulai periode ke-$index, dihitung ulang dari tanggal masuk agar
-     * tanggal tidak bergeser setelah melewati bulan pendek.
+     * Hunian dalam satu rantai: hunian ini + hunian "moved" sebelumnya yang
+     * bersambung, urut dari yang paling awal.
+     */
+    public function chain(Occupancy $occupancy): Collection
+    {
+        $chain = collect([$occupancy]);
+        $current = $occupancy;
+
+        while ($previous = Occupancy::query()
+            ->where('user_id', $current->user_id)
+            ->where('status', Occupancy::STATUS_MOVED)
+            ->whereDate('end_date', $current->start_date)
+            ->whereKeyNot($current->id)
+            ->first()) {
+            $chain->prepend($previous);
+            $current = $previous;
+        }
+
+        return $chain;
+    }
+
+    /** Tagihan non-batal dalam rantai, urut periode. */
+    public function chainInvoices(Occupancy $occupancy): Collection
+    {
+        return Invoice::query()
+            ->whereIn('occupancy_id', $this->chain($occupancy)->pluck('id'))
+            ->where('status', '!=', Invoice::STATUS_CANCELLED)
+            ->orderBy('period_start')
+            ->get();
+    }
+
+    /** Tanggal masuk pertama dalam rantai hunian. */
+    public function anchor(Occupancy $occupancy): CarbonImmutable
+    {
+        return CarbonImmutable::instance($this->chain($occupancy)->first()->start_date)->startOfDay();
+    }
+
+    /**
+     * Tanggal mulai periode ke-$index bila seluruh periode memakai
+     * next_period_months saat ini.
      */
     public function periodStart(Occupancy $occupancy, int $index): CarbonImmutable
     {
-        $months = (int) $occupancy->next_period_months;
-
-        return CarbonImmutable::instance($occupancy->start_date)
-            ->startOfDay()
-            ->addMonthsNoOverflow($months * $index);
+        return $this->anchor($occupancy)->addMonthsNoOverflow((int) $occupancy->next_period_months * $index);
     }
 
-    /** Hari terakhir periode ke-$index (inklusif). */
-    public function periodEnd(Occupancy $occupancy, int $index): CarbonImmutable
+    /** Tanggal mulai periode berikutnya yang belum ditagihkan. */
+    public function nextPeriodStart(Occupancy $occupancy): CarbonImmutable
     {
-        return $this->periodStart($occupancy, $index + 1)->subDay();
-    }
+        $billedMonths = (int) $this->chainInvoices($occupancy)->sum('period_months');
 
-    /**
-     * Indeks periode berikutnya yang belum ditagihkan.
-     *
-     * Tagihan yang dibatalkan tidak dihitung, karena penerbitan ulangnya
-     * memakai periode yang sama.
-     */
-    public function nextPeriodIndex(Occupancy $occupancy): int
-    {
-        $last = $occupancy->invoices()
-            ->where('status', '!=', Invoice::STATUS_CANCELLED)
-            ->orderByDesc('period_start')
-            ->first();
-
-        if ($last === null) {
-            return 0;
-        }
-
-        return $this->indexOf($occupancy, $last->period_start) + 1;
-    }
-
-    /**
-     * Menerbitkan tagihan untuk satu periode tertentu.
-     *
-     * Aman dipanggil berulang: bila tagihan periode tersebut sudah ada,
-     * tagihan lama yang dikembalikan sehingga scheduler tetap idempotent.
-     */
-    public function issue(Occupancy $occupancy, int $index): Invoice
-    {
-        $occupancy->loadMissing('room.roomType');
-
-        $periodStart = $this->periodStart($occupancy, $index);
-
-        $existing = $occupancy->invoices()
-            ->whereDate('period_start', $periodStart->toDateString())
-            ->where('status', '!=', Invoice::STATUS_CANCELLED)
-            ->first();
-
-        if ($existing !== null) {
-            return $existing;
-        }
-
-        $months = (int) $occupancy->next_period_months;
-        $amount = $occupancy->room?->roomType?->priceFor($months);
-
-        if ($amount === null) {
-            throw ApiException::unprocessable(
-                'Harga sewa untuk periode '.$months.' bulan belum diatur pada tipe kamar.',
-                'ROOM_TYPE_PRICE_MISSING',
-            );
-        }
-
-        return Invoice::create([
-            'number' => $this->generateNumber($periodStart),
-            'occupancy_id' => $occupancy->id,
-            'period_start' => $periodStart,
-            'period_end' => $this->periodEnd($occupancy, $index),
-            'period_months' => $months,
-            'amount' => $amount,
-            'due_date' => $periodStart,
-            'status' => Invoice::STATUS_UNPAID,
-        ]);
+        return $this->anchor($occupancy)->addMonthsNoOverflow($billedMonths);
     }
 
     /**
      * Tagihan pertama saat penyewa ditempatkan (API Specification 5.5).
-     * Dipanggil di dalam transaksi penempatan.
+     * Dipanggil di dalam transaksi penempatan. Aman dipanggil berulang.
      */
     public function issueFirst(Occupancy $occupancy): Invoice
     {
-        return $this->issue($occupancy, 0);
+        return $this->issueAt($occupancy, $this->anchor($occupancy));
     }
 
     /** Tagihan untuk periode berikutnya, dipakai scheduler H-14. */
     public function issueNext(Occupancy $occupancy): Invoice
     {
-        return $this->issue($occupancy, $this->nextPeriodIndex($occupancy));
+        return $this->issueAt($occupancy, $this->nextPeriodStart($occupancy));
+    }
+
+    /** Masa sewa aktif sampai: akhir periode terakhir yang sudah lunas. */
+    public function activeUntil(Occupancy $occupancy): ?string
+    {
+        return $this->chainInvoices($occupancy)
+            ->where('status', Invoice::STATUS_PAID)
+            ->max(fn (Invoice $invoice) => $invoice->period_end->toDateString());
     }
 
     /**
@@ -140,23 +128,59 @@ class InvoiceService
         return $number;
     }
 
-    /** Indeks periode dari tanggal mulai tertentu. */
-    private function indexOf(Occupancy $occupancy, mixed $periodStart): int
+    /**
+     * Menerbitkan tagihan yang mulai pada $start. Bila periode itu sudah
+     * ditagih dalam rantai, tagihan lama dikembalikan (idempotent).
+     */
+    private function issueAt(Occupancy $occupancy, CarbonImmutable $start): Invoice
     {
-        $target = CarbonImmutable::instance($periodStart)->startOfDay();
-        $months = (int) $occupancy->next_period_months;
-        $anchor = CarbonImmutable::instance($occupancy->start_date)->startOfDay();
+        $existing = Invoice::query()
+            ->whereIn('occupancy_id', $this->chain($occupancy)->pluck('id'))
+            ->whereDate('period_start', $start->toDateString())
+            ->where('status', '!=', Invoice::STATUS_CANCELLED)
+            ->first();
 
-        // Perkiraan awal dari selisih bulan, lalu dikoreksi karena tanggal
-        // hasil perhitungan bisa berbeda setelah bulan pendek.
-        $index = max(0, (int) floor($anchor->diffInMonths($target) / $months));
-
-        foreach ([$index - 1, $index, $index + 1, $index + 2] as $candidate) {
-            if ($candidate >= 0 && $this->periodStart($occupancy, $candidate)->equalTo($target)) {
-                return $candidate;
-            }
+        if ($existing !== null) {
+            return $existing;
         }
 
-        return $index;
+        $occupancy->loadMissing('room.roomType');
+        $months = (int) $occupancy->next_period_months;
+        $amount = $occupancy->room?->roomType?->priceFor($months);
+
+        if ($amount === null) {
+            throw ApiException::unprocessable(
+                'Harga sewa untuk periode '.$months.' bulan belum diatur pada tipe kamar.',
+                'ROOM_TYPE_PRICE_MISSING',
+            );
+        }
+
+        // Akhir periode juga dihitung dari anchor agar tanggal 31 tidak bergeser.
+        $billedMonths = (int) $this->chainInvoices($occupancy)
+            ->filter(fn (Invoice $invoice) => $invoice->period_start->lt($start))
+            ->sum('period_months');
+        $end = $this->anchor($occupancy)->addMonthsNoOverflow($billedMonths + $months)->subDay();
+
+        $invoice = Invoice::create([
+            'number' => $this->generateNumber($start),
+            'occupancy_id' => $occupancy->id,
+            'period_start' => $start,
+            'period_end' => $end,
+            'period_months' => $months,
+            'amount' => $amount,
+            'due_date' => $start,
+            'status' => Invoice::STATUS_UNPAID,
+        ]);
+
+        $this->notifier->send(
+            $occupancy->user_id,
+            'invoice_issued',
+            'Tagihan baru terbit',
+            "Tagihan {$invoice->number} periode {$start->format('d/m/Y')} - {$end->format('d/m/Y')} sebesar "
+                .Notifier::rupiah($amount).', jatuh tempo '.$start->format('d/m/Y').'.',
+            "invoice-issued:{$invoice->id}"
+        );
+
+        return $invoice;
     }
 }

@@ -59,11 +59,14 @@ class FileController extends Controller
 
     private function roomFacilityPhoto(Request $request, int $id): ?string
     {
-        if (! $request->user()->isOwner()) {
-            return null;
-        }
+        $roomFacility = RoomFacility::query()->find($id);
+        $user = $request->user();
 
-        return RoomFacility::query()->find($id)?->photo_path;
+        // Penyewa hanya boleh melihat foto fasilitas kamar yang sedang ia huni.
+        $isOwnRoom = $roomFacility !== null
+            && $user->activeOccupancy()->where('room_id', $roomFacility->room_id)->exists();
+
+        return ($user->isOwner() || $isOwnRoom) ? $roomFacility?->photo_path : null;
     }
 
     private function tenantPhoto(Request $request, int $id): ?string

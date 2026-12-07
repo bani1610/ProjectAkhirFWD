@@ -25,4 +25,5 @@ Route::prefix('v1')->name('v1.')->group(function (): void {
     require __DIR__.'/api/v1/owner.php';
     require __DIR__.'/api/v1/tenant.php';
     require __DIR__.'/api/v1/files.php';
+    require __DIR__.'/api/v1/notifications.php';
 });

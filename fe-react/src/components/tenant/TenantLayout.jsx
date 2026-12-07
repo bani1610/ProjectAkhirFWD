@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Outlet, useNavigate } from 'react-router-dom';
 import { api } from '../../lib/api';
+import { useNotifications } from '../../lib/useNotifications';
 import { isAuthenticated, getCurrentUser } from '../../services/auth';
 import TenantNavbar from './TenantNavbar';
 import TenantFooter from './TenantFooter';
@@ -13,8 +14,8 @@ export default function TenantLayout() {
   const [shellData, setShellData] = useState({
     user: currentUser || { name: 'Penghuni' },
     occupancy: null,
-    notifications: [],
   });
+  const { notifications, markAllRead } = useNotifications();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -29,11 +30,11 @@ export default function TenantLayout() {
     api
       .get('/tenant/dashboard')
       .then((res) => {
-        if (res.data) {
+        const data = res.data?.data;
+        if (data) {
           setShellData({
-            user: res.data.user || currentUser || { name: 'Penghuni' },
-            occupancy: res.data.occupancy || null,
-            notifications: res.data.notifications || [],
+            user: data.user || currentUser || { name: 'Penghuni' },
+            occupancy: data.occupancy || null,
           });
         }
       })
@@ -47,21 +48,6 @@ export default function TenantLayout() {
       })
       .finally(() => setLoading(false));
   }, [navigate, currentUser]);
-
-  const handleMarkAllRead = async () => {
-    try {
-      await api.post('/tenant/notifications/read-all');
-      setShellData((prev) => ({
-        ...prev,
-        notifications: prev.notifications.map((n) => ({
-          ...n,
-          read_at: n.read_at || new Date().toISOString(),
-        })),
-      }));
-    } catch {
-      // optimistic fallback
-    }
-  };
 
   // Loading state
   if (loading) {
@@ -79,8 +65,8 @@ export default function TenantLayout() {
     <div className="min-h-screen bg-[#F8F6F1] text-[#112A1C] font-['Plus_Jakarta_Sans',sans-serif] antialiased pb-24 flex flex-col">
       <TenantNavbar
         occupancy={shellData.occupancy}
-        notifications={shellData.notifications}
-        onMarkAllRead={handleMarkAllRead}
+        notifications={notifications}
+        onMarkAllRead={markAllRead}
       />
       <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8">
         {/* Error banner jika API gagal (bukan data dummy) */}

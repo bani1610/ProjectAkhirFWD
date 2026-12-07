@@ -48,3 +48,11 @@ Schedule::command('billing:mark-overdue')
     ->withoutOverlapping()
     ->onOneServer()
     ->description('Penandaan tagihan terlambat');
+
+// Pengingat H-21, H-7/H-3/H-0, dan terlambat. Dijalankan setelah mark-overdue.
+Schedule::command('billing:send-reminders')
+    ->dailyAt(config('kostkuy.scheduler.daily_at'))
+    ->timezone(config('kostkuy.scheduler.timezone'))
+    ->withoutOverlapping()
+    ->onOneServer()
+    ->description('Pengingat tagihan');

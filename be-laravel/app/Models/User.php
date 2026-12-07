@@ -45,6 +45,46 @@ class User extends Authenticatable
         ];
     }
 
+    /** Aturan validasi akun + profil penyewa baru (API Specification 5.2). */
+    public const NEW_TENANT_RULES = [
+        'name' => ['required', 'string', 'max:100'],
+        'phone' => ['required', 'string', 'max:20', 'unique:users,phone'],
+        'password' => ['sometimes', 'string', 'min:8'],
+        'occupation' => ['required', 'string', 'max:100'],
+        'emergency_name' => ['required', 'string', 'max:100'],
+        'emergency_relation' => ['required', 'string', 'max:50'],
+        'emergency_phone' => ['required', 'string', 'max:20'],
+    ];
+
+    /**
+     * Membuat akun penyewa beserta profilnya. Bila pemilik tidak mengisi
+     * password, password sementara dibuat backend dan dikembalikan sekali.
+     *
+     * @return array{0: self, 1: string} [akun, password sementara]
+     */
+    public static function createTenant(array $data): array
+    {
+        $password = $data['password'] ?? \Illuminate\Support\Str::password(12, symbols: false);
+
+        $tenant = static::create([
+            'role' => self::ROLE_TENANT,
+            'name' => $data['name'],
+            'phone' => $data['phone'],
+            'password' => $password,
+            'is_active' => true,
+            'must_change_password' => true,
+        ]);
+
+        $tenant->tenantProfile()->create([
+            'occupation' => $data['occupation'],
+            'emergency_name' => $data['emergency_name'],
+            'emergency_relation' => $data['emergency_relation'],
+            'emergency_phone' => $data['emergency_phone'],
+        ]);
+
+        return [$tenant, $password];
+    }
+
     public function isOwner(): bool
     {
         return $this->role === self::ROLE_OWNER;
