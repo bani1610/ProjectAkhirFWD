@@ -7,6 +7,7 @@ use App\Http\Responses\ApiResponse;
 use App\Models\Occupancy;
 use App\Models\Room;
 use App\Models\User;
+use App\Services\InvoiceService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -140,7 +141,7 @@ class OccupancyManagementController extends Controller
     /**
      * Menempatkan tenant ke kamar.
      */
-    public function store(Request $request): JsonResponse
+    public function store(Request $request, InvoiceService $invoices): JsonResponse
     {
         $validated = $request->validate([
             'user_id' => ['required', 'integer', 'exists:users,id'],
@@ -159,7 +160,7 @@ class OccupancyManagementController extends Controller
             'deposit_note' => ['nullable', 'string'],
         ]);
 
-        $occupancy = DB::transaction(function () use ($validated) {
+        $occupancy = DB::transaction(function () use ($validated, $invoices) {
             // Kunci data tenant agar tidak ditempatkan dua kali bersamaan.
             $tenant = User::tenants()
                 ->whereKey($validated['user_id'])
@@ -197,6 +198,10 @@ class OccupancyManagementController extends Controller
             $room->update([
                 'status' => Room::STATUS_OCCUPIED,
             ]);
+
+            // Tagihan pertama terbit bersamaan dengan penempatan, di dalam
+            // transaksi yang sama (API Specification 5.5).
+            $invoices->issueFirst($occupancy);
 
             return $occupancy;
         });
