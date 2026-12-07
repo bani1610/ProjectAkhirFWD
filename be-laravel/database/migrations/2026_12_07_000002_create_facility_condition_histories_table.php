@@ -19,7 +19,8 @@ return new class extends Migration
             $table->timestamp('recorded_at');
             $table->timestamps();
 
-            $table->index(['facility_id', 'room_id', 'recorded_at']);
+            // Nama eksplisit: nama otomatis 66 karakter, melebihi batas MySQL (64).
+            $table->index(['facility_id', 'room_id', 'recorded_at'], 'fch_facility_room_recorded_idx');
         });
     }
 
