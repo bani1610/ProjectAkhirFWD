@@ -62,4 +62,9 @@ class Complaint extends Model
     {
         return $this->hasMany(ComplaintComment::class);
     }
+
+    public function statusHistories(): HasMany
+    {
+        return $this->hasMany(ComplaintStatusHistory::class);
+    }
 }
