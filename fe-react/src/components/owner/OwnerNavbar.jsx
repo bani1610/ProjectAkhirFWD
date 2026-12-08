@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { logout, getCurrentUser } from '../../services/auth';
+import { getNotificationPath } from '../../lib/notificationNavigation';
 
 const OWNER_NAV_ITEMS = [
   { to: '/owner/dashboard', label: 'Ringkasan' },
@@ -134,13 +135,18 @@ export default function OwnerNavbar({
                     <p className="py-6 text-center text-xs text-[#7A867E]">Belum ada notifikasi.</p>
                   ) : (
                     notifications.map((n) => (
-                      <div
+                      <button
+                        type="button"
                         key={n.id}
-                        className={`py-2.5 px-2 rounded-lg text-xs ${!n.read_at ? 'bg-[#E5F1EA]/50' : ''}`}
+                        onClick={() => {
+                          navigate(getNotificationPath(n.type, 'owner'));
+                          setNotifOpen(false);
+                        }}
+                        className={`block w-full text-left py-2.5 px-2 rounded-lg text-xs transition hover:bg-[#F1EDE3] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#1B6B3A] ${!n.read_at ? 'bg-[#E5F1EA]/50' : ''}`}
                       >
                         <div className="font-bold text-[#112A1C]">{n.title}</div>
                         <p className="text-[#4B5850] mt-0.5 leading-relaxed">{n.body}</p>
-                      </div>
+                      </button>
                     ))
                   )}
                 </div>
