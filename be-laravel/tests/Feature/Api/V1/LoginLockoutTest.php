@@ -10,6 +10,15 @@ class LoginLockoutTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_login_menolak_kredensial_yang_tidak_lengkap(): void
+    {
+        $this->postJson('/api/v1/auth/login', [])
+            ->assertUnprocessable()
+            ->assertJsonPath('success', false)
+            ->assertJsonPath('code', 'VALIDATION_ERROR')
+            ->assertJsonValidationErrors(['phone', 'password']);
+    }
+
     public function test_akun_terkunci_setelah_lima_kali_login_gagal(): void
     {
         $user = User::create([

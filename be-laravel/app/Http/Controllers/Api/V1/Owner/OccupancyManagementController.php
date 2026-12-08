@@ -30,6 +30,7 @@ class OccupancyManagementController extends Controller
 
         $query = Occupancy::with([
             'user:id,name,phone',
+            'user.tenantProfile:id,user_id,occupation,emergency_name,emergency_relation,emergency_phone',
             'room:id,number,floor,status',
         ])->latest('start_date');
 

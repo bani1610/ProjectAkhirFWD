@@ -97,6 +97,7 @@ class ConditionHistoryController extends Controller
     private function histories(Facility $facility, ?int $roomId)
     {
         return FacilityConditionHistory::query()
+            ->with('recorder:id,name')
             ->where('facility_id', $facility->id)
             ->where('room_id', $roomId)
             ->latest('recorded_at')

@@ -1,6 +1,21 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { api } from '../../lib/api';
+import ActionMenu from '../../components/owner/ActionMenu';
+import TenantDetailModal from '../../components/owner/TenantDetailModal';
+import Modal from '../../components/owner/Modal';
+import { btn, field } from '../../components/owner/modalStyles';
+
+const radioCls = (checked) =>
+  `flex-1 flex items-center justify-center h-10 px-3 rounded-lg border text-[13.5px] font-semibold cursor-pointer has-focus-visible:outline-2 has-focus-visible:outline-[#1B6B3A] ${
+    checked ? 'border-[#14532D] bg-[#EEF5F0] text-[#14532D]' : 'border-[#D9D4C7] text-[#3F4A43] hover:bg-[#F6F4EE]'
+  }`;
+
+const formatDate = (val) => {
+  if (!val) return '';
+  const d = new Date(val);
+  return Number.isNaN(d.getTime()) ? val : d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+};
 
 export default function OwnerTenantsPage() {
   const outlet = useOutletContext() || {};
@@ -12,9 +27,17 @@ export default function OwnerTenantsPage() {
   const [saving, setSaving] = useState(false);
 
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState('active');
   const [drawerOpen, setDrawerOpen] = useState(null); // 'onboarding' | 'move' | 'checkout'
   const [selectedOcc, setSelectedOcc] = useState(null);
+  const [detail, setDetail] = useState(null); // { tenantId }
+  const [resetTarget, setResetTarget] = useState(null); // { id, name, password? }
+  // Aksi dari modal detail: pakai baris tabel (berisi user & room) bila ada.
+  const openAction = (mode, occ) => {
+    setSelectedOcc(occupancies.find((o) => o.id === occ.id) || occ);
+    setDetail(null);
+    setDrawerOpen(mode);
+  };
 
   const [onboardForm, setOnboardForm] = useState({
     name: '',
@@ -176,19 +199,21 @@ export default function OwnerTenantsPage() {
     }
   };
 
-  const handleResetPassword = async (occ) => {
-    const tenantId = occ.user?.id || occ.user_id;
-    if (!tenantId) return;
+  const confirmResetPassword = async () => {
+    setSaving(true);
     try {
-      const res = await api.post(`/owner/tenants/${tenantId}/reset-password`);
-      const tempPw = res.data?.temporary_password || res.data?.data?.temporary_password;
-      notify(
-        tempPw
-          ? `Password sementara baru untuk ${occ.user?.name || 'penyewa'}: ${tempPw}`
-          : `Password sementara baru telah dibuat untuk ${occ.user?.name || 'penyewa'}.`
-      );
+      const res = await api.post(`/owner/tenants/${resetTarget.id}/reset-password`);
+      const password = res.data?.data?.temporary_password || res.data?.temporary_password;
+      if (password) {
+        setResetTarget({ ...resetTarget, password });
+      } else {
+        setResetTarget(null);
+        notify(`Sandi ${resetTarget.name} sudah direset.`);
+      }
     } catch (err) {
-      notify(err?.response?.data?.message || 'Gagal mereset password penyewa.');
+      notify(err?.response?.data?.message || 'Sandi gagal direset.');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -218,10 +243,6 @@ export default function OwnerTenantsPage() {
     <>
       <div className="flex items-end justify-between flex-wrap gap-5 pb-6.5 mb-7 border-b border-[#E5E1D8]">
         <div>
-          <div className="inline-flex items-center gap-2 text-[11px] font-bold tracking-widest uppercase text-[#1B6B3A] mb-2">
-            <span className="w-4.5 h-0.5 bg-[#F5A623] rounded-xs" />
-            TENANTS & OCCUPANCY LIFECYCLE
-          </div>
           <h1 className="font-['Fraunces',Georgia,serif] text-[32px] font-bold text-[#112A1C] leading-[1.15] tracking-tight">
             Penyewa & Manajemen Hunian
           </h1>
@@ -233,17 +254,17 @@ export default function OwnerTenantsPage() {
           <button
             type="button"
             onClick={() => setDrawerOpen('onboarding')}
-            className="px-4.5 py-2.5 rounded-full text-[13px] font-bold bg-[#14532D] text-white shadow-[0_4px_12px_rgba(20,83,45,0.18)] hover:bg-[#0B331C] cursor-pointer"
+            className={btn.primary}
           >
-            + Onboarding Penyewa Baru
+            Tambah penyewa
           </button>
         </div>
       </div>
 
-      <div className="bg-white border border-[#E5E1D8] rounded-3xl shadow-[0_1px_2px_rgba(17,42,28,0.04),0_6px_16px_rgba(17,42,28,0.03)] overflow-hidden">
+      <div className="bg-white border border-[#E5E1D8] rounded-2xl overflow-hidden">
         <div className="px-6.5 py-5 border-b border-[#E5E1D8] flex items-center justify-between flex-wrap gap-3.5">
           <h2 className="font-['Fraunces',Georgia,serif] text-[19px] font-bold text-[#112A1C]">
-            Direktori Penghuni & Riwayat Hunian
+            Daftar Penyewa
           </h2>
           <div className="flex items-center gap-2.5 flex-wrap">
             <input
@@ -251,12 +272,12 @@ export default function OwnerTenantsPage() {
               placeholder="Cari nama, nomor HP, atau kamar..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="bg-[#F8F6F1] border border-[#E5E1D8] rounded-full px-4 py-2 text-[13px] text-[#112A1C] outline-none focus:border-[#1B6B3A] focus:bg-white"
+              className="bg-white border border-[#D9D4C7] rounded-lg px-3 h-10 text-[13px] text-[#112A1C] outline-none focus:border-[#1B6B3A] focus:bg-white"
             />
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="bg-[#F8F6F1] border border-[#E5E1D8] rounded-full px-4 py-2 text-[13px] text-[#112A1C] outline-none"
+              className="bg-white border border-[#D9D4C7] rounded-lg px-3 h-10 text-[13px] text-[#112A1C] outline-none"
             >
               <option value="all">Semua Status</option>
               <option value="active">Aktif</option>
@@ -266,27 +287,27 @@ export default function OwnerTenantsPage() {
           </div>
         </div>
 
-        <div className="w-full overflow-x-auto">
+        <div className="relative w-full overflow-x-auto">
           <table className="w-full border-collapse">
             <thead>
               <tr>
-                <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-3.25 px-5.5 border-b border-[#E5E1D8] text-left">
-                  Penghuni & No. HP
+                <th className="bg-[#FDFCF9] text-[#7A867E] text-[12.5px] font-semibold py-3 px-5.5 border-b border-[#E5E1D8] text-left">
+                  Penyewa
                 </th>
-                <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-3.25 px-5.5 border-b border-[#E5E1D8] text-left">
-                  Pekerjaan & Kontak Darurat
+                <th className="bg-[#FDFCF9] text-[#7A867E] text-[12.5px] font-semibold py-3 px-5.5 border-b border-[#E5E1D8] text-left">
+                  Pekerjaan / Kontak Darurat
                 </th>
-                <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-3.25 px-5.5 border-b border-[#E5E1D8] text-left">
-                  Unit & Siklus Bayar
+                <th className="bg-[#FDFCF9] text-[#7A867E] text-[12.5px] font-semibold py-3 px-5.5 border-b border-[#E5E1D8] text-left">
+                  Kamar
                 </th>
-                <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-3.25 px-5.5 border-b border-[#E5E1D8] text-left">
+                <th className="bg-[#FDFCF9] text-[#7A867E] text-[12.5px] font-semibold py-3 px-5.5 border-b border-[#E5E1D8] text-left">
                   Deposit
                 </th>
-                <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-3.25 px-5.5 border-b border-[#E5E1D8] text-left">
+                <th className="bg-[#FDFCF9] text-[#7A867E] text-[12.5px] font-semibold py-3 px-5.5 border-b border-[#E5E1D8] text-left">
                   Status
                 </th>
-                <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-3.25 px-5.5 border-b border-[#E5E1D8] text-left">
-                  Tindakan Hunian
+                <th className="bg-[#FDFCF9] text-[#7A867E] text-[12.5px] font-semibold py-3 px-5.5 border-b border-[#E5E1D8] text-left">
+                  <span className="sr-only">Aksi</span>
                 </th>
               </tr>
             </thead>
@@ -310,39 +331,51 @@ export default function OwnerTenantsPage() {
                   const roomNum = occ.room?.number || occ.room_number || '-';
 
                   return (
-                    <tr key={occ.id} className="hover:bg-[#FDFCF9] border-b border-[#E5E1D8] last:border-b-0">
+                    <tr
+                      key={occ.id}
+                      onClick={() => setDetail({ tenantId: user.id || occ.user_id })}
+                      className="hover:bg-[#FBFAF7] border-b border-[#E5E1D8] last:border-b-0 cursor-pointer"
+                    >
                       <td className="py-4 px-5.5 text-[13.5px]">
-                        <span className="font-bold text-[#112A1C] block">{user.name || occ.tenant_name}</span>
-                        <span className="text-[12px] text-[#7A867E] font-['JetBrains_Mono',monospace] block mt-0.5">
+                        <button
+                          type="button"
+                          onClick={() => setDetail({ tenantId: user.id || occ.user_id })}
+                          className="font-semibold text-[#112A1C] block text-left hover:text-[#1B6B3A] hover:underline cursor-pointer"
+                        >
+                          {user.name || occ.tenant_name}
+                        </button>
+                        <span className="text-[12px] text-[#7A867E] tabular-nums block mt-0.5">
                           {user.phone || occ.tenant_phone}
                         </span>
                       </td>
                       <td className="py-4 px-5.5 text-[13.5px]">
-                        <span>{profile.occupation || '—'}</span>
+                        <span className={profile.occupation ? '' : 'text-[#7A867E]'}>
+                          {profile.occupation || 'Belum diisi'}
+                        </span>
                         {profile.emergency_name && (
                           <span className="text-[12px] text-[#7A867E] block mt-0.5">
-                            Darurat: {profile.emergency_name} ({profile.emergency_relation} · {profile.emergency_phone})
+                            {profile.emergency_name} ({profile.emergency_relation}) · {profile.emergency_phone}
                           </span>
                         )}
                       </td>
                       <td className="py-4 px-5.5 text-[13.5px]">
                         <span
-                          className={`inline-flex items-center px-2.75 py-1 rounded-full text-[11.5px] font-bold font-['JetBrains_Mono',monospace] ${
+                          className={`inline-flex items-center px-2.75 py-1 rounded-full text-[11.5px] font-bold tabular-nums ${
                             occ.status === 'active'
                               ? 'bg-[#E5F1EA] text-[#14532D]'
                               : 'bg-[#F1EDE3] text-[#4B5850]'
                           }`}
                         >
-                          {occ.status === 'active' ? `Kamar ${roomNum}` : `Ex ${roomNum}`}
+                          Kamar {roomNum}
                         </span>
                         <span className="text-[12px] text-[#7A867E] block mt-0.5">
                           {occ.status === 'active'
-                            ? `Masuk ${occ.start_date} · Siklus ${occ.next_period_months} bln`
-                            : `${occ.start_date} – ${occ.end_date || 'Selesai'}`}
+                            ? `Sejak ${formatDate(occ.start_date)}`
+                            : `${formatDate(occ.start_date)} – ${formatDate(occ.end_date) || 'selesai'}`}
                         </span>
                       </td>
                       <td className="py-4 px-5.5 text-[13.5px]">
-                        <span className="font-['JetBrains_Mono',monospace] font-bold text-[#112A1C] block">
+                        <span className="tabular-nums font-bold text-[#112A1C] block">
                           {formatRp(occ.deposit_amount)}
                         </span>
                         <span className="text-[12px] text-[#7A867E] block mt-0.5">{depositStatusLabel(occ)}</span>
@@ -364,40 +397,20 @@ export default function OwnerTenantsPage() {
                           </span>
                         )}
                       </td>
-                      <td className="py-4 px-5.5 text-[13.5px]">
-                        {occ.status === 'active' ? (
-                          <div className="flex gap-1.5 flex-wrap">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setSelectedOcc(occ);
-                                setDrawerOpen('move');
-                              }}
-                              className="px-3.25 py-1.5 rounded-full text-[12px] font-bold bg-white text-[#112A1C] border border-[#D3CEC2] hover:border-[#14532D] cursor-pointer"
-                            >
-                              Pindah Kamar
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setSelectedOcc(occ);
-                                setDrawerOpen('checkout');
-                              }}
-                              className="px-3.25 py-1.5 rounded-full text-[12px] font-bold bg-[#FEE2E2] text-[#B91C1C] cursor-pointer"
-                            >
-                              Akhiri Sewa
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleResetPassword(occ)}
-                              className="px-3.25 py-1.5 rounded-full text-[12px] font-bold bg-white text-[#112A1C] border border-[#D3CEC2] hover:border-[#14532D] cursor-pointer"
-                            >
-                              Reset PW
-                            </button>
-                          </div>
-                        ) : (
-                          <span className="text-[12px] text-[#7A867E]">Riwayat Terarsip</span>
-                        )}
+                      <td className="py-4 pl-2 pr-4 text-right" onClick={(e) => e.stopPropagation()}>
+                        <ActionMenu
+                          label={`Aksi untuk ${user.name || occ.tenant_name}`}
+                          items={[
+                            { label: 'Lihat detail', onSelect: () => setDetail({ tenantId: user.id || occ.user_id }) },
+                            { label: 'Pindah kamar', hidden: occ.status !== 'active', onSelect: () => openAction('move', occ) },
+                            {
+                              label: 'Reset sandi',
+                              hidden: occ.status !== 'active',
+                              onSelect: () => setResetTarget({ id: user.id || occ.user_id, name: user.name || occ.tenant_name }),
+                            },
+                            { label: 'Akhiri sewa', danger: true, hidden: occ.status !== 'active', onSelect: () => openAction('checkout', occ) },
+                          ]}
+                        />
                       </td>
                     </tr>
                   );
@@ -408,363 +421,324 @@ export default function OwnerTenantsPage() {
         </div>
       </div>
 
-      {/* Drawer Onboarding Penyewa */}
       {drawerOpen === 'onboarding' && (
-        <div className="fixed inset-0 z-200 bg-[#0B331C]/40 backdrop-blur-xs flex justify-end">
-          <div className="w-full max-w-135 bg-white h-full overflow-y-auto shadow-[0_18px_40px_-10px_rgba(11,51,28,0.16)] flex flex-col">
-            <div className="px-6.5 py-5.5 border-b border-[#E5E1D8] flex items-center justify-between bg-[#FDFCF9]">
-              <h3 className="font-['Fraunces',Georgia,serif] text-[20px] font-bold text-[#112A1C]">
-                Onboarding & Penempatan Penyewa
-              </h3>
-              <button
-                type="button"
-                onClick={() => setDrawerOpen(null)}
-                className="w-8.5 h-8.5 rounded-full border border-[#E5E1D8] bg-white text-[#112A1C] text-[18px] cursor-pointer"
-              >
-                &times;
+        <Modal
+          title="Tambah penyewa"
+          subtitle="Akun login dibuat dan tagihan pertama langsung terbit."
+          size="lg"
+          dismissible={false}
+          onClose={() => setDrawerOpen(null)}
+          footer={
+            <>
+              <button type="button" className={btn.secondary + ' ml-auto'} onClick={() => setDrawerOpen(null)}>
+                Batal
               </button>
-            </div>
-            <form onSubmit={handleOnboarding} className="flex-1 flex flex-col">
-              <div className="p-6 sm:px-6.5 flex-1 flex flex-col gap-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                  <div className="flex flex-col gap-1.5">
-                    <label className="text-[12.5px] font-bold text-[#112A1C]">Nama Lengkap</label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="Nama penyewa"
-                      value={onboardForm.name}
-                      onChange={(e) => setOnboardForm({ ...onboardForm, name: e.target.value })}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
-                    />
-                  </div>
-                  <div className="flex flex-col gap-1.5">
-                    <label className="text-[12.5px] font-bold text-[#112A1C]">Nomor HP (Login)</label>
-                    <input
-                      type="tel"
-                      required
-                      placeholder="0813xxxxxxxx"
-                      value={onboardForm.phone}
-                      onChange={(e) => setOnboardForm({ ...onboardForm, phone: e.target.value })}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] font-['JetBrains_Mono',monospace] text-[13.5px] text-[#112A1C]"
-                    />
-                  </div>
+              <button type="submit" form="onboard-form" className={btn.primary} disabled={saving || vacantRooms.length === 0}>
+                {saving ? 'Menyimpan…' : 'Simpan & terbitkan tagihan'}
+              </button>
+            </>
+          }
+        >
+          <form id="onboard-form" onSubmit={handleOnboarding} className="space-y-7">
+            <fieldset className="space-y-4">
+              <legend className="text-[14px] font-semibold text-[#112A1C] mb-3">Data penyewa</legend>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="sm:col-span-2">
+                  <label htmlFor="ob-name" className={field.label}>Nama lengkap</label>
+                  <input id="ob-name" type="text" required autoComplete="off" value={onboardForm.name}
+                    onChange={(e) => setOnboardForm({ ...onboardForm, name: e.target.value })} className={field.input} />
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                  <div className="flex flex-col gap-1.5">
-                    <label className="text-[12.5px] font-bold text-[#112A1C]">Pekerjaan</label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="Mahasiswa / Karyawan"
-                      value={onboardForm.occupation}
-                      onChange={(e) => setOnboardForm({ ...onboardForm, occupation: e.target.value })}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
-                    />
-                  </div>
-                  <div className="flex flex-col gap-1.5">
-                    <label className="text-[12.5px] font-bold text-[#112A1C]">Password Sementara</label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="Minimal 8 karakter"
-                      value={onboardForm.temp_password}
-                      onChange={(e) => setOnboardForm({ ...onboardForm, temp_password: e.target.value })}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] font-['JetBrains_Mono',monospace] text-[13.5px] text-[#112A1C]"
-                    />
-                  </div>
+                <div>
+                  <label htmlFor="ob-phone" className={field.label}>Nomor HP</label>
+                  <input id="ob-phone" type="tel" inputMode="numeric" required placeholder="08xxxxxxxxxx" value={onboardForm.phone}
+                    onChange={(e) => setOnboardForm({ ...onboardForm, phone: e.target.value })} className={field.input} />
+                  <p className={field.hint}>Dipakai penyewa untuk masuk.</p>
                 </div>
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-[12.5px] font-bold text-[#112A1C]">Foto Diri Penyewa</label>
-                  <input
-                    type="file"
-                    accept="image/*"
+                <div>
+                  <label htmlFor="ob-pw" className={field.label}>Sandi sementara</label>
+                  <input id="ob-pw" type="text" required minLength={8} autoComplete="new-password" value={onboardForm.temp_password}
+                    onChange={(e) => setOnboardForm({ ...onboardForm, temp_password: e.target.value })} className={field.input} />
+                  <p className={field.hint}>Minimal 8 karakter. Penyewa wajib menggantinya saat masuk pertama.</p>
+                </div>
+                <div>
+                  <label htmlFor="ob-job" className={field.label}>Pekerjaan</label>
+                  <input id="ob-job" type="text" required value={onboardForm.occupation}
+                    onChange={(e) => setOnboardForm({ ...onboardForm, occupation: e.target.value })} className={field.input} />
+                </div>
+                <div>
+                  <label htmlFor="ob-photo" className={field.label}>
+                    Foto penyewa <span className="font-normal text-[#6B766F]">(opsional)</span>
+                  </label>
+                  <input id="ob-photo" type="file" accept="image/*"
                     onChange={(e) => setOnboardForm({ ...onboardForm, photo: e.target.files?.[0] || null })}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] text-[13px] text-[#112A1C]"
-                  />
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-                  <div className="flex flex-col gap-1.5">
-                    <label className="text-[12.5px] font-bold text-[#112A1C]">Kontak Darurat</label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="Nama wali"
-                      value={onboardForm.emergency_name}
-                      onChange={(e) => setOnboardForm({ ...onboardForm, emergency_name: e.target.value })}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
-                    />
-                  </div>
-                  <div className="flex flex-col gap-1.5">
-                    <label className="text-[12.5px] font-bold text-[#112A1C]">Hubungan</label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="Ibu / Ayah / Kakak"
-                      value={onboardForm.emergency_relation}
-                      onChange={(e) => setOnboardForm({ ...onboardForm, emergency_relation: e.target.value })}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
-                    />
-                  </div>
-                  <div className="flex flex-col gap-1.5">
-                    <label className="text-[12.5px] font-bold text-[#112A1C]">No. HP Darurat</label>
-                    <input
-                      type="tel"
-                      required
-                      placeholder="0813xxxx"
-                      value={onboardForm.emergency_phone}
-                      onChange={(e) => setOnboardForm({ ...onboardForm, emergency_phone: e.target.value })}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] font-['JetBrains_Mono',monospace] text-[13.5px] text-[#112A1C]"
-                    />
-                  </div>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-                  <div className="flex flex-col gap-1.5">
-                    <label className="text-[12.5px] font-bold text-[#112A1C]">Kamar Kosong</label>
-                    <select
-                      required
-                      value={onboardForm.room_id}
-                      onChange={(e) => setOnboardForm({ ...onboardForm, room_id: e.target.value })}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
-                    >
-                      {vacantRooms.length === 0 ? (
-                        <option value="">Tidak ada kamar kosong</option>
-                      ) : (
-                        vacantRooms.map((r) => (
-                          <option key={r.id} value={r.id}>
-                            Kamar {r.number} ({r.room_type?.name || 'Unit'})
-                          </option>
-                        ))
-                      )}
-                    </select>
-                  </div>
-                  <div className="flex flex-col gap-1.5">
-                    <label className="text-[12.5px] font-bold text-[#112A1C]">Tanggal Masuk</label>
-                    <input
-                      type="date"
-                      required
-                      value={onboardForm.start_date}
-                      onChange={(e) => setOnboardForm({ ...onboardForm, start_date: e.target.value })}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
-                    />
-                  </div>
-                  <div className="flex flex-col gap-1.5">
-                    <label className="text-[12.5px] font-bold text-[#112A1C]">Periode Awal</label>
-                    <select
-                      value={onboardForm.period_months}
-                      onChange={(e) => setOnboardForm({ ...onboardForm, period_months: Number(e.target.value) })}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
-                    >
-                      <option value={1}>1 Bulan</option>
-                      <option value={6}>6 Bulan</option>
-                      <option value={12}>12 Bulan</option>
-                    </select>
-                  </div>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                  <div className="flex flex-col gap-1.5">
-                    <label className="text-[12.5px] font-bold text-[#112A1C]">Nominal Deposit (Rp)</label>
-                    <input
-                      type="number"
-                      required
-                      min={0}
-                      value={onboardForm.deposit_amount}
-                      onChange={(e) => setOnboardForm({ ...onboardForm, deposit_amount: e.target.value })}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] font-['JetBrains_Mono',monospace] text-[13.5px] text-[#112A1C]"
-                    />
-                  </div>
-                  <div className="flex flex-col gap-1.5">
-                    <label className="text-[12.5px] font-bold text-[#112A1C]">Status Deposit</label>
-                    <select
-                      value={onboardForm.deposit_status}
-                      onChange={(e) => setOnboardForm({ ...onboardForm, deposit_status: e.target.value })}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
-                    >
-                      <option value="received">Diterima</option>
-                      <option value="pending">Belum Diterima</option>
-                    </select>
-                  </div>
+                    className="block w-full text-[13px] text-[#3F4A43] file:mr-3 file:h-10 file:px-3 file:rounded-lg file:border file:border-[#D9D4C7] file:bg-white file:text-[13px] file:font-semibold file:text-[#112A1C] hover:file:bg-[#F6F4EE] file:cursor-pointer" />
                 </div>
               </div>
-              <div className="px-6.5 py-4.5 border-t border-[#E5E1D8] bg-[#FDFCF9] flex justify-end gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setDrawerOpen(null)}
-                  className="px-4.5 py-2.5 rounded-full text-[13px] font-bold bg-white text-[#112A1C] border border-[#D3CEC2] cursor-pointer"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  disabled={saving || vacantRooms.length === 0}
-                  className="px-4.5 py-2.5 rounded-full text-[13px] font-bold bg-[#14532D] text-white disabled:opacity-60 cursor-pointer"
-                >
-                  {saving ? 'Menyimpan...' : 'Simpan & Terbitkan Tagihan'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+            </fieldset>
 
-      {/* Drawer Pindah Kamar */}
-      {drawerOpen === 'move' && selectedOcc && (
-        <div className="fixed inset-0 z-200 bg-[#0B331C]/40 backdrop-blur-xs flex justify-end">
-          <div className="w-full max-w-135 bg-white h-full overflow-y-auto shadow-[0_18px_40px_-10px_rgba(11,51,28,0.16)] flex flex-col">
-            <div className="px-6.5 py-5.5 border-b border-[#E5E1D8] flex items-center justify-between bg-[#FDFCF9]">
-              <h3 className="font-['Fraunces',Georgia,serif] text-[20px] font-bold text-[#112A1C]">
-                Pindah Kamar — {selectedOcc.user?.name || selectedOcc.tenant_name}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setDrawerOpen(null)}
-                className="w-8.5 h-8.5 rounded-full border border-[#E5E1D8] bg-white text-[#112A1C] text-[18px] cursor-pointer"
-              >
-                &times;
-              </button>
-            </div>
-            <form onSubmit={handleMoveRoom} className="flex-1 flex flex-col">
-              <div className="p-6 sm:px-6.5 flex-1 flex flex-col gap-4">
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-[12.5px] font-bold text-[#112A1C]">
-                    Kamar Tujuan (Hanya Kamar Kosong)
-                  </label>
-                  <select
-                    required
-                    value={moveForm.target_room_id}
-                    onChange={(e) => setMoveForm({ ...moveForm, target_room_id: e.target.value })}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
-                  >
-                    {vacantRooms.length === 0 ? (
-                      <option value="">Tidak ada kamar kosong</option>
-                    ) : (
-                      vacantRooms.map((r) => (
+            <fieldset>
+              <legend className="text-[14px] font-semibold text-[#112A1C] mb-3">Kontak darurat</legend>
+              <div className="grid grid-cols-1 sm:grid-cols-[2fr_1fr] gap-4">
+                <div>
+                  <label htmlFor="ob-ename" className={field.label}>Nama</label>
+                  <input id="ob-ename" type="text" required value={onboardForm.emergency_name}
+                    onChange={(e) => setOnboardForm({ ...onboardForm, emergency_name: e.target.value })} className={field.input} />
+                </div>
+                <div>
+                  <label htmlFor="ob-erel" className={field.label}>Hubungan</label>
+                  <input id="ob-erel" type="text" required list="ob-erel-list" value={onboardForm.emergency_relation}
+                    onChange={(e) => setOnboardForm({ ...onboardForm, emergency_relation: e.target.value })} className={field.input} />
+                  <datalist id="ob-erel-list">
+                    {['Ibu', 'Ayah', 'Kakak', 'Adik', 'Suami', 'Istri', 'Wali'].map((r) => <option key={r} value={r} />)}
+                  </datalist>
+                </div>
+                <div className="sm:col-span-2">
+                  <label htmlFor="ob-ephone" className={field.label}>Nomor HP</label>
+                  <input id="ob-ephone" type="tel" inputMode="numeric" required placeholder="08xxxxxxxxxx" value={onboardForm.emergency_phone}
+                    onChange={(e) => setOnboardForm({ ...onboardForm, emergency_phone: e.target.value })} className={field.input + ' sm:max-w-[50%]'} />
+                </div>
+              </div>
+            </fieldset>
+
+            <fieldset>
+              <legend className="text-[14px] font-semibold text-[#112A1C] mb-3">Kamar & deposit</legend>
+              {vacantRooms.length === 0 ? (
+                <p className="rounded-lg bg-[#FEF6E7] text-[#8A5300] text-[13.5px] px-4 py-3">
+                  Semua kamar sedang terisi. Kosongkan kamar dulu sebelum menambah penyewa.
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div>
+                    <label htmlFor="ob-room" className={field.label}>Kamar</label>
+                    <select id="ob-room" required value={onboardForm.room_id}
+                      onChange={(e) => setOnboardForm({ ...onboardForm, room_id: e.target.value })} className={field.input}>
+                      {vacantRooms.map((r) => (
                         <option key={r.id} value={r.id}>
-                          Kamar {r.number} ({r.room_type?.name || 'Unit'})
+                          {r.number}{r.room_type?.name ? ` · ${r.room_type.name}` : ''}
                         </option>
-                      ))
-                    )}
-                  </select>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label htmlFor="ob-start" className={field.label}>Tanggal masuk</label>
+                    <input id="ob-start" type="date" required value={onboardForm.start_date}
+                      onChange={(e) => setOnboardForm({ ...onboardForm, start_date: e.target.value })} className={field.input} />
+                  </div>
+                  <div>
+                    <label htmlFor="ob-period" className={field.label}>Bayar per</label>
+                    <select id="ob-period" value={onboardForm.period_months}
+                      onChange={(e) => setOnboardForm({ ...onboardForm, period_months: Number(e.target.value) })} className={field.input}>
+                      <option value={1}>1 bulan</option>
+                      <option value={6}>6 bulan</option>
+                      <option value={12}>12 bulan</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label htmlFor="ob-dep" className={field.label}>Deposit</label>
+                    <div className="relative">
+                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[14px] text-[#6B766F]">Rp</span>
+                      <input id="ob-dep" type="number" inputMode="numeric" required min={0} value={onboardForm.deposit_amount}
+                        onChange={(e) => setOnboardForm({ ...onboardForm, deposit_amount: e.target.value })} className={field.input + ' pl-10 tabular-nums'} />
+                    </div>
+                  </div>
+                  <div className="sm:col-span-2">
+                    <span className={field.label}>Deposit sudah diterima?</span>
+                    <div className="flex gap-2" role="radiogroup" aria-label="Status deposit">
+                      {[['received', 'Sudah'], ['pending', 'Belum']].map(([v, l]) => (
+                        <label key={v} className={radioCls(onboardForm.deposit_status === v)}>
+                          <input type="radio" name="ob-dep-status" className="sr-only" checked={onboardForm.deposit_status === v}
+                            onChange={() => setOnboardForm({ ...onboardForm, deposit_status: v })} />
+                          {l}
+                        </label>
+                      ))}
+                    </div>
+                  </div>
                 </div>
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-[12.5px] font-bold text-[#112A1C]">Tanggal Efektif Pindah</label>
-                  <input
-                    type="date"
-                    required
-                    value={moveForm.move_date}
-                    onChange={(e) => setMoveForm({ ...moveForm, move_date: e.target.value })}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
-                  />
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-[12.5px] font-bold text-[#112A1C]">
-                    Catatan Selisih Harga / Penyesuaian
-                  </label>
-                  <textarea
-                    rows={3}
-                    placeholder="Catat bila ada selisih tarif antar tipe kamar..."
-                    value={moveForm.note}
-                    onChange={(e) => setMoveForm({ ...moveForm, note: e.target.value })}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
-                  />
-                </div>
-              </div>
-              <div className="px-6.5 py-4.5 border-t border-[#E5E1D8] bg-[#FDFCF9] flex justify-end gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setDrawerOpen(null)}
-                  className="px-4.5 py-2.5 rounded-full text-[13px] font-bold bg-white text-[#112A1C] border border-[#D3CEC2] cursor-pointer"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  disabled={saving || vacantRooms.length === 0}
-                  className="px-4.5 py-2.5 rounded-full text-[13px] font-bold bg-[#14532D] text-white disabled:opacity-60 cursor-pointer"
-                >
-                  {saving ? 'Memproses...' : 'Proses Pindah Kamar'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+              )}
+            </fieldset>
+          </form>
+        </Modal>
       )}
 
-      {/* Drawer Akhiri Sewa */}
-      {drawerOpen === 'checkout' && selectedOcc && (
-        <div className="fixed inset-0 z-200 bg-[#0B331C]/40 backdrop-blur-xs flex justify-end">
-          <div className="w-full max-w-135 bg-white h-full overflow-y-auto shadow-[0_18px_40px_-10px_rgba(11,51,28,0.16)] flex flex-col">
-            <div className="px-6.5 py-5.5 border-b border-[#E5E1D8] flex items-center justify-between bg-[#FDFCF9]">
-              <h3 className="font-['Fraunces',Georgia,serif] text-[20px] font-bold text-[#112A1C]">
-                Akhiri Sewa — {selectedOcc.user?.name || selectedOcc.tenant_name}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setDrawerOpen(null)}
-                className="w-8.5 h-8.5 rounded-full border border-[#E5E1D8] bg-white text-[#112A1C] text-[18px] cursor-pointer"
-              >
-                &times;
+      {drawerOpen === 'move' && selectedOcc && (
+        <Modal
+          title="Pindah kamar"
+          subtitle={`${selectedOcc.user?.name || selectedOcc.tenant_name} · sekarang di kamar ${selectedOcc.room?.number || '-'}`}
+          dismissible={false}
+          onClose={() => setDrawerOpen(null)}
+          footer={
+            <>
+              <button type="button" className={btn.secondary + ' ml-auto'} onClick={() => setDrawerOpen(null)}>
+                Batal
               </button>
-            </div>
-            <form onSubmit={handleCheckout} className="flex-1 flex flex-col">
-              <div className="p-6 sm:px-6.5 flex-1 flex flex-col gap-4">
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-[12.5px] font-bold text-[#112A1C]">Tanggal Keluar</label>
-                  <input
-                    type="date"
-                    required
-                    value={checkoutForm.end_date}
-                    onChange={(e) => setCheckoutForm({ ...checkoutForm, end_date: e.target.value })}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
-                  />
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-[12.5px] font-bold text-[#112A1C]">
-                    Status Penyelesaian Deposit
-                  </label>
-                  <select
-                    value={checkoutForm.deposit_status}
-                    onChange={(e) => setCheckoutForm({ ...checkoutForm, deposit_status: e.target.value })}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
-                  >
-                    <option value="refunded">Dikembalikan Penuh (100%)</option>
-                    <option value="deducted">Dipotong dengan Alasan</option>
-                    <option value="forfeited">Hangus</option>
+              <button type="submit" form="move-form" className={btn.primary} disabled={saving || vacantRooms.length === 0}>
+                {saving ? 'Memproses…' : 'Pindahkan'}
+              </button>
+            </>
+          }
+        >
+          {vacantRooms.length === 0 ? (
+            <p className="rounded-lg bg-[#FEF6E7] text-[#8A5300] text-[13.5px] px-4 py-3">
+              Tidak ada kamar kosong untuk tujuan pindah.
+            </p>
+          ) : (
+            <form id="move-form" onSubmit={handleMoveRoom} className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label htmlFor="mv-room" className={field.label}>Kamar tujuan</label>
+                  <select id="mv-room" required value={moveForm.target_room_id}
+                    onChange={(e) => setMoveForm({ ...moveForm, target_room_id: e.target.value })} className={field.input}>
+                    {vacantRooms.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.number}{r.room_type?.name ? ` · ${r.room_type.name}` : ''}
+                      </option>
+                    ))}
                   </select>
+                  <p className={field.hint}>Hanya kamar kosong.</p>
                 </div>
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-[12.5px] font-bold text-[#112A1C]">
-                    Alasan / Rincian Deposit
-                  </label>
-                  <textarea
-                    rows={3}
-                    required={checkoutForm.deposit_status !== 'refunded'}
-                    placeholder="Wajib diisi jika deposit dipotong atau hangus..."
-                    value={checkoutForm.deposit_note}
-                    onChange={(e) => setCheckoutForm({ ...checkoutForm, deposit_note: e.target.value })}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
-                  />
+                <div>
+                  <label htmlFor="mv-date" className={field.label}>Tanggal pindah</label>
+                  <input id="mv-date" type="date" required value={moveForm.move_date}
+                    onChange={(e) => setMoveForm({ ...moveForm, move_date: e.target.value })} className={field.input} />
                 </div>
               </div>
-              <div className="px-6.5 py-4.5 border-t border-[#E5E1D8] bg-[#FDFCF9] flex justify-end gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setDrawerOpen(null)}
-                  className="px-4.5 py-2.5 rounded-full text-[13px] font-bold bg-white text-[#112A1C] border border-[#D3CEC2] cursor-pointer"
-                >
+              <div>
+                <label htmlFor="mv-note" className={field.label}>
+                  Catatan <span className="font-normal text-[#6B766F]">(opsional)</span>
+                </label>
+                <textarea id="mv-note" rows={2} placeholder="Misalnya: selisih harga dibayar di tagihan berikutnya" value={moveForm.note}
+                  onChange={(e) => setMoveForm({ ...moveForm, note: e.target.value })} className={field.textarea} />
+              </div>
+              <p className="text-[12.5px] text-[#6B766F]">Harga kamar baru berlaku mulai periode tagihan berikutnya.</p>
+            </form>
+          )}
+        </Modal>
+      )}
+
+      {drawerOpen === 'checkout' && selectedOcc && (
+        <Modal
+          title="Akhiri sewa"
+          subtitle={`${selectedOcc.user?.name || selectedOcc.tenant_name} · kamar ${selectedOcc.room?.number || '-'}`}
+          dismissible={false}
+          onClose={() => setDrawerOpen(null)}
+          footer={
+            <>
+              <button type="button" className={btn.secondary + ' ml-auto'} onClick={() => setDrawerOpen(null)}>
+                Batal
+              </button>
+              <button
+                type="submit"
+                form="checkout-form"
+                disabled={saving}
+                className={btn.primary.replace('bg-[#14532D]', 'bg-[#B42318]').replace('hover:bg-[#0F3F22]', 'hover:bg-[#912018]')}
+              >
+                {saving ? 'Memproses…' : 'Akhiri sewa'}
+              </button>
+            </>
+          }
+        >
+          <form id="checkout-form" onSubmit={handleCheckout} className="space-y-4">
+            <div className="rounded-lg bg-[#FEF3F2] text-[#912018] text-[13.5px] px-4 py-3">
+              Kamar kembali kosong dan akun penyewa dinonaktifkan. Tindakan ini tidak bisa dibatalkan dari aplikasi.
+            </div>
+            <div>
+              <label htmlFor="co-date" className={field.label}>Tanggal keluar</label>
+              <input id="co-date" type="date" required value={checkoutForm.end_date}
+                onChange={(e) => setCheckoutForm({ ...checkoutForm, end_date: e.target.value })} className={field.input + ' sm:max-w-[50%]'} />
+            </div>
+            <fieldset>
+              <legend className={field.label}>
+                Deposit {formatRp(selectedOcc.deposit_amount)}
+              </legend>
+              <div className="grid grid-cols-3 gap-2">
+                {[['refunded', 'Dikembalikan'], ['deducted', 'Dipotong'], ['forfeited', 'Hangus']].map(([v, l]) => (
+                  <label key={v} className={radioCls(checkoutForm.deposit_status === v)}>
+                    <input type="radio" name="co-dep" className="sr-only" checked={checkoutForm.deposit_status === v}
+                      onChange={() => setCheckoutForm({ ...checkoutForm, deposit_status: v })} />
+                    {l}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <div>
+              <label htmlFor="co-note" className={field.label}>
+                Alasan {checkoutForm.deposit_status === 'refunded' && <span className="font-normal text-[#6B766F]">(opsional)</span>}
+              </label>
+              <textarea id="co-note" rows={2} required={checkoutForm.deposit_status !== 'refunded'}
+                placeholder={checkoutForm.deposit_status === 'refunded' ? '' : 'Wajib diisi, misalnya: potong Rp150.000 untuk kasur rusak'}
+                value={checkoutForm.deposit_note}
+                onChange={(e) => setCheckoutForm({ ...checkoutForm, deposit_note: e.target.value })} className={field.textarea} />
+            </div>
+          </form>
+        </Modal>
+      )}
+
+      {resetTarget && (
+        <Modal
+          title={resetTarget.password ? 'Sandi sementara' : 'Reset sandi?'}
+          subtitle={resetTarget.name}
+          size="sm"
+          onClose={() => setResetTarget(null)}
+          footer={
+            resetTarget.password ? (
+              <button type="button" className={btn.primary + ' ml-auto'} onClick={() => setResetTarget(null)}>
+                Selesai
+              </button>
+            ) : (
+              <>
+                <button type="button" className={btn.secondary + ' ml-auto'} onClick={() => setResetTarget(null)}>
                   Batal
                 </button>
+                <button type="button" className={btn.primary} onClick={confirmResetPassword} disabled={saving}>
+                  {saving ? 'Memproses…' : 'Reset sandi'}
+                </button>
+              </>
+            )
+          }
+        >
+          {resetTarget.password ? (
+            <div className="space-y-3">
+              <p className="text-[13.5px] text-[#3F4A43]">
+                Berikan sandi ini ke penyewa. Sandi hanya ditampilkan sekali dan wajib diganti saat masuk.
+              </p>
+              <div className="flex items-center gap-2 rounded-lg border border-[#D9D4C7] bg-[#FBFAF7] pl-3 pr-1 py-1">
+                <code className="flex-1 font-mono text-[15px] tracking-wide text-[#112A1C] select-all break-all">{resetTarget.password}</code>
                 <button
-                  type="submit"
-                  disabled={saving}
-                  className="px-4.5 py-2.5 rounded-full text-[13px] font-bold bg-[#FEE2E2] text-[#B91C1C] disabled:opacity-60 cursor-pointer"
+                  type="button"
+                  className={btn.ghost + ' h-8'}
+                  onClick={() =>
+                    navigator.clipboard?.writeText(resetTarget.password).then(
+                      () => notify('Sandi disalin.'),
+                      () => notify('Gagal menyalin, salin manual.')
+                    )
+                  }
                 >
-                  {saving ? 'Memproses...' : 'Akhiri Sewa & Nonaktifkan'}
+                  Salin
                 </button>
               </div>
-            </form>
-          </div>
-        </div>
+            </div>
+          ) : (
+            <p className="text-[13.5px] text-[#3F4A43]">
+              Sandi lama langsung tidak berlaku. Penyewa harus masuk dengan sandi sementara yang dibuat setelah ini.
+            </p>
+          )}
+        </Modal>
+      )}
+
+      {detail && (
+        <TenantDetailModal
+          tenantId={detail.tenantId}
+          notify={notify}
+          onClose={() => setDetail(null)}
+          // Status deposit & data profil tampil di tabel, jadi dimuat ulang setelah ada perubahan.
+          onChanged={fetchData}
+          onMove={(occ) => openAction('move', occ)}
+          onCheckout={(occ) => openAction('checkout', occ)}
+          onResetPassword={(t) => {
+            setDetail(null);
+            setResetTarget({ id: t.id, name: t.name });
+          }}
+        />
       )}
     </>
   );
