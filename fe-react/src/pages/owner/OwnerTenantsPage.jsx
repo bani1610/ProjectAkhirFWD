@@ -6,11 +6,6 @@ import TenantDetailModal from '../../components/owner/TenantDetailModal';
 import Modal from '../../components/owner/Modal';
 import { btn, field } from '../../components/owner/modalStyles';
 
-const radioCls = (checked) =>
-  `flex-1 flex items-center justify-center h-10 px-3 rounded-lg border text-[13.5px] font-semibold cursor-pointer has-focus-visible:outline-2 has-focus-visible:outline-[#1B6B3A] ${
-    checked ? 'border-[#14532D] bg-[#EEF5F0] text-[#14532D]' : 'border-[#D9D4C7] text-[#3F4A43] hover:bg-[#F6F4EE]'
-  }`;
-
 const formatDate = (val) => {
   if (!val) return '';
   const d = new Date(val);
@@ -22,6 +17,7 @@ export default function OwnerTenantsPage() {
   const notify = outlet.notify || ((m) => alert(m));
 
   const [occupancies, setOccupancies] = useState([]);
+  const [reservations, setReservations] = useState([]);
   const [vacantRooms, setVacantRooms] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -29,6 +25,7 @@ export default function OwnerTenantsPage() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('active');
   const [drawerOpen, setDrawerOpen] = useState(null); // 'onboarding' | 'move' | 'checkout'
+  const [selectedReservation, setSelectedReservation] = useState(null);
   const [selectedOcc, setSelectedOcc] = useState(null);
   const [detail, setDetail] = useState(null); // { tenantId }
   const [resetTarget, setResetTarget] = useState(null); // { id, name, password? }
@@ -50,8 +47,7 @@ export default function OwnerTenantsPage() {
     room_id: '',
     start_date: new Date().toISOString().slice(0, 10),
     period_months: 1,
-    deposit_amount: 500000,
-    deposit_status: 'received',
+    reservation_id: '',
     photo: null,
   });
 
@@ -63,15 +59,14 @@ export default function OwnerTenantsPage() {
 
   const [checkoutForm, setCheckoutForm] = useState({
     end_date: new Date().toISOString().slice(0, 10),
-    deposit_status: 'refunded',
-    deposit_note: '',
   });
 
   const fetchData = useCallback(async () => {
     try {
-      const [occRes, roomsRes] = await Promise.all([
+      const [occRes, roomsRes, reservationsRes] = await Promise.all([
         api.get('/owner/occupancies'),
         api.get('/owner/rooms'),
+        api.get('/owner/reservations'),
       ]);
 
       // Backend mengembalikan paginator: daftar ada di data.data.
@@ -85,6 +80,7 @@ export default function OwnerTenantsPage() {
 
       setOccupancies(safeOcc);
       setVacantRooms(safeVacant);
+      setReservations(reservationsRes.data?.data || []);
 
       if (safeVacant.length > 0) {
         setOnboardForm((prev) => ({
@@ -126,8 +122,7 @@ export default function OwnerTenantsPage() {
       fd.append('room_id', onboardForm.room_id);
       fd.append('start_date', onboardForm.start_date);
       fd.append('next_period_months', onboardForm.period_months);
-      fd.append('deposit_amount', onboardForm.deposit_amount);
-      fd.append('deposit_status', onboardForm.deposit_status);
+      if (onboardForm.reservation_id) fd.append('reservation_id', onboardForm.reservation_id);
       if (onboardForm.photo) fd.append('photo', onboardForm.photo);
 
       await api.post('/owner/occupancies', fd, {
@@ -145,10 +140,10 @@ export default function OwnerTenantsPage() {
         room_id: vacantRooms[0]?.id || '',
         start_date: new Date().toISOString().slice(0, 10),
         period_months: 1,
-        deposit_amount: 500000,
-        deposit_status: 'received',
+        reservation_id: '',
         photo: null,
       });
+      setSelectedReservation(null);
       await fetchData();
       setDrawerOpen(null);
       notify('Akun penyewa dibuat (wajib ganti password saat login pertama) & tagihan pertama langsung diterbitkan!');
@@ -186,8 +181,6 @@ export default function OwnerTenantsPage() {
     try {
       await api.post(`/owner/occupancies/${selectedOcc.id}/checkout`, {
         end_date: checkoutForm.end_date,
-        deposit_status: checkoutForm.deposit_status,
-        deposit_note: checkoutForm.deposit_note,
       });
       await fetchData();
       setDrawerOpen(null);
@@ -217,16 +210,29 @@ export default function OwnerTenantsPage() {
     }
   };
 
-  const depositStatusLabel = (occ) => {
-    const map = {
-      pending: 'Belum Diterima',
-      received: 'Diterima',
-      refunded: 'Dikembalikan Penuh',
-      deducted: 'Dipotong',
-      forfeited: 'Hangus',
-    };
-    const base = map[occ.deposit_status] || occ.deposit_status || '-';
-    return occ.deposit_note ? `${base} (${occ.deposit_note})` : base;
+  const openReservation = (reservation) => {
+    setSelectedReservation(reservation);
+    setOnboardForm((prev) => ({
+      ...prev,
+      name: reservation.guest_name,
+      phone: reservation.guest_phone,
+      room_id: String(reservation.room_id),
+      start_date: reservation.start_date?.slice(0, 10) || new Date().toISOString().slice(0, 10),
+      period_months: reservation.period_months,
+      reservation_id: String(reservation.id),
+    }));
+    setDrawerOpen('onboarding');
+  };
+
+  const cancelReservation = async (reservation) => {
+    if (!window.confirm(`Batalkan reservasi Kamar ${reservation.room?.number}? DP yang dibayar akan hangus.`)) return;
+    try {
+      await api.post(`/owner/reservations/${reservation.id}/cancel`);
+      await fetchData();
+      notify('Reservasi dibatalkan dan kamar kembali tersedia. DP hangus.');
+    } catch (err) {
+      notify(err?.response?.data?.message || 'Gagal membatalkan reservasi.');
+    }
   };
 
   const filteredOccupancies = occupancies.filter((occ) => {
@@ -247,19 +253,69 @@ export default function OwnerTenantsPage() {
             Penyewa & Manajemen Hunian
           </h1>
           <p className="text-[14.5px] text-[#4B5850] mt-1.5 max-w-155">
-            Daftarkan akun penyewa baru ke kamar kosong, proses pindah kamar, atau selesaikan masa sewa beserta depositnya.
+            Tinjau reservasi DP, tempatkan penyewa, proses pindah kamar, dan pantau saldo kredit sewa.
           </p>
         </div>
         <div className="flex items-center gap-2.5">
           <button
             type="button"
-            onClick={() => setDrawerOpen('onboarding')}
+            onClick={() => {
+              setSelectedReservation(null);
+              setOnboardForm((prev) => ({ ...prev, reservation_id: '' }));
+              setDrawerOpen('onboarding');
+            }}
             className={btn.primary}
           >
             Tambah penyewa
           </button>
         </div>
       </div>
+
+      {reservations.length > 0 && (
+        <section className="mb-7 rounded-2xl border border-[#E5E1D8] bg-white p-5 sm:p-6">
+          <div className="mb-4">
+            <h2 className="font-['Fraunces',Georgia,serif] text-[19px] font-bold text-[#112A1C]">Reservasi kamar</h2>
+            <p className="mt-1 text-[13px] text-[#6B766F]">DP yang sudah dibayar akan menjadi kredit pada tagihan sewa.</p>
+          </div>
+          <div className="grid gap-3 md:grid-cols-2">
+            {reservations.map((reservation) => (
+              <article key={reservation.id} className="rounded-xl border border-[#E5E1D8] bg-[#FDFCF9] p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p className="font-semibold text-[#112A1C]">{reservation.guest_name}</p>
+                    <p className="text-[12.5px] text-[#6B766F]">{reservation.guest_phone}</p>
+                  </div>
+                  <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${
+                    reservation.status === 'paid' ? 'bg-[#E5F1EA] text-[#14532D]' : reservation.status === 'payment_conflict' ? 'bg-[#FEE2E2] text-[#B42318]' : 'bg-[#FEF3C7] text-[#92400E]'
+                  }`}>
+                    {reservation.status === 'paid' ? 'DP dibayar' : reservation.status === 'payment_conflict' ? 'Perlu tindak lanjut' : 'Menunggu pembayaran'}
+                  </span>
+                </div>
+                <p className="mt-3 text-[13px] text-[#3F4A43]">
+                  Kamar {reservation.room?.number} · {reservation.period_months} bulan · masuk {formatDate(reservation.start_date)}
+                </p>
+                <p className="mt-1 text-[12px] text-[#6B766F]">DP Rp500.000</p>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  {reservation.status === 'paid' ? (
+                    <>
+                      <button type="button" onClick={() => openReservation(reservation)} className={btn.primary}>
+                        Buat akun & tempatkan
+                      </button>
+                      <button type="button" onClick={() => cancelReservation(reservation)} className={btn.secondary}>
+                        Batalkan (DP hangus)
+                      </button>
+                    </>
+                  ) : reservation.status === 'payment_conflict' ? (
+                    <span className="text-[12px] font-semibold text-[#B42318]">Pembayaran diterima setelah reservasi berakhir; periksa dan tindak lanjuti secara manual.</span>
+                  ) : (
+                    <span className="text-[12px] text-[#92400E]">Kamar ditahan sampai {formatDate(reservation.expires_at)}</span>
+                  )}
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
 
       <div className="bg-white border border-[#E5E1D8] rounded-2xl overflow-hidden">
         <div className="px-6.5 py-5 border-b border-[#E5E1D8] flex items-center justify-between flex-wrap gap-3.5">
@@ -301,7 +357,7 @@ export default function OwnerTenantsPage() {
                   Kamar
                 </th>
                 <th className="bg-[#FDFCF9] text-[#7A867E] text-[12.5px] font-semibold py-3 px-5.5 border-b border-[#E5E1D8] text-left">
-                  Deposit
+                  Kredit Sewa
                 </th>
                 <th className="bg-[#FDFCF9] text-[#7A867E] text-[12.5px] font-semibold py-3 px-5.5 border-b border-[#E5E1D8] text-left">
                   Status
@@ -376,9 +432,9 @@ export default function OwnerTenantsPage() {
                       </td>
                       <td className="py-4 px-5.5 text-[13.5px]">
                         <span className="tabular-nums font-bold text-[#112A1C] block">
-                          {formatRp(occ.deposit_amount)}
+                          {formatRp(occ.rent_credit_balance)}
                         </span>
-                        <span className="text-[12px] text-[#7A867E] block mt-0.5">{depositStatusLabel(occ)}</span>
+                        <span className="text-[12px] text-[#7A867E] block mt-0.5">Sisa DP/deposit yang siap mengurangi tagihan</span>
                       </td>
                       <td className="py-4 px-5.5 text-[13.5px]">
                         {occ.status === 'active' && (
@@ -423,18 +479,22 @@ export default function OwnerTenantsPage() {
 
       {drawerOpen === 'onboarding' && (
         <Modal
-          title="Tambah penyewa"
-          subtitle="Akun login dibuat dan tagihan pertama langsung terbit."
+          title={selectedReservation ? 'Tempatkan penyewa reservasi' : 'Tambah penyewa'}
+          subtitle={selectedReservation ? 'DP reservasi akan otomatis mengurangi tagihan sewa.' : 'Akun login dibuat dan tagihan pertama langsung terbit.'}
           size="lg"
           dismissible={false}
           onClose={() => setDrawerOpen(null)}
           footer={
             <>
-              <button type="button" className={btn.secondary + ' ml-auto'} onClick={() => setDrawerOpen(null)}>
+              <button type="button" className={btn.secondary + ' ml-auto'} onClick={() => {
+                setSelectedReservation(null);
+                setOnboardForm((prev) => ({ ...prev, reservation_id: '' }));
+                setDrawerOpen(null);
+              }}>
                 Batal
               </button>
-              <button type="submit" form="onboard-form" className={btn.primary} disabled={saving || vacantRooms.length === 0}>
-                {saving ? 'Menyimpan…' : 'Simpan & terbitkan tagihan'}
+              <button type="submit" form="onboard-form" className={btn.primary} disabled={saving || (!selectedReservation && vacantRooms.length === 0)}>
+                {saving ? 'Menyimpan…' : 'Buat akun & terbitkan tagihan'}
               </button>
             </>
           }
@@ -446,11 +506,13 @@ export default function OwnerTenantsPage() {
                 <div className="sm:col-span-2">
                   <label htmlFor="ob-name" className={field.label}>Nama lengkap</label>
                   <input id="ob-name" type="text" required autoComplete="off" value={onboardForm.name}
+                    readOnly={Boolean(selectedReservation)}
                     onChange={(e) => setOnboardForm({ ...onboardForm, name: e.target.value })} className={field.input} />
                 </div>
                 <div>
                   <label htmlFor="ob-phone" className={field.label}>Nomor HP</label>
                   <input id="ob-phone" type="tel" inputMode="numeric" required placeholder="08xxxxxxxxxx" value={onboardForm.phone}
+                    readOnly={Boolean(selectedReservation)}
                     onChange={(e) => setOnboardForm({ ...onboardForm, phone: e.target.value })} className={field.input} />
                   <p className={field.hint}>Dipakai penyewa untuk masuk.</p>
                 </div>
@@ -501,8 +563,14 @@ export default function OwnerTenantsPage() {
             </fieldset>
 
             <fieldset>
-              <legend className="text-[14px] font-semibold text-[#112A1C] mb-3">Kamar & deposit</legend>
-              {vacantRooms.length === 0 ? (
+              <legend className="text-[14px] font-semibold text-[#112A1C] mb-3">Kamar & skema sewa</legend>
+              {selectedReservation ? (
+                <div className="rounded-xl border border-[#CFE0D4] bg-[#F0F7F2] p-4 text-[13px] text-[#14532D]">
+                  <p className="font-semibold">Kamar {selectedReservation.room?.number} · {selectedReservation.period_months} bulan</p>
+                  <p className="mt-1">Tanggal masuk: {formatDate(selectedReservation.start_date)} · Kredit DP: Rp500.000</p>
+                  <p className="mt-1 text-[12px]">DP akan digunakan untuk tagihan pertama dan saldo berlebih menjadi kredit sewa berikutnya.</p>
+                </div>
+              ) : vacantRooms.length === 0 ? (
                 <p className="rounded-lg bg-[#FEF6E7] text-[#8A5300] text-[13.5px] px-4 py-3">
                   Semua kamar sedang terisi. Kosongkan kamar dulu sebelum menambah penyewa.
                 </p>
@@ -533,28 +601,9 @@ export default function OwnerTenantsPage() {
                       <option value={12}>12 bulan</option>
                     </select>
                   </div>
-                  <div>
-                    <label htmlFor="ob-dep" className={field.label}>Deposit</label>
-                    <div className="relative">
-                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[14px] text-[#6B766F]">Rp</span>
-                      <input id="ob-dep" type="number" inputMode="numeric" required min={0} value={onboardForm.deposit_amount}
-                        onChange={(e) => setOnboardForm({ ...onboardForm, deposit_amount: e.target.value })} className={field.input + ' pl-10 tabular-nums'} />
-                    </div>
-                  </div>
-                  <div className="sm:col-span-2">
-                    <span className={field.label}>Deposit sudah diterima?</span>
-                    <div className="flex gap-2" role="radiogroup" aria-label="Status deposit">
-                      {[['received', 'Sudah'], ['pending', 'Belum']].map(([v, l]) => (
-                        <label key={v} className={radioCls(onboardForm.deposit_status === v)}>
-                          <input type="radio" name="ob-dep-status" className="sr-only" checked={onboardForm.deposit_status === v}
-                            onChange={() => setOnboardForm({ ...onboardForm, deposit_status: v })} />
-                          {l}
-                        </label>
-                      ))}
-                    </div>
-                  </div>
                 </div>
               )}
+              {!selectedReservation && <p className="mt-3 text-[12px] text-[#6B766F]">DP Rp500.000 dibayar calon penyewa saat reservasi dan menjadi kredit sewa.</p>}
             </fieldset>
           </form>
         </Modal>
@@ -646,29 +695,11 @@ export default function OwnerTenantsPage() {
               <input id="co-date" type="date" required value={checkoutForm.end_date}
                 onChange={(e) => setCheckoutForm({ ...checkoutForm, end_date: e.target.value })} className={field.input + ' sm:max-w-[50%]'} />
             </div>
-            <fieldset>
-              <legend className={field.label}>
-                Deposit {formatRp(selectedOcc.deposit_amount)}
-              </legend>
-              <div className="grid grid-cols-3 gap-2">
-                {[['refunded', 'Dikembalikan'], ['deducted', 'Dipotong'], ['forfeited', 'Hangus']].map(([v, l]) => (
-                  <label key={v} className={radioCls(checkoutForm.deposit_status === v)}>
-                    <input type="radio" name="co-dep" className="sr-only" checked={checkoutForm.deposit_status === v}
-                      onChange={() => setCheckoutForm({ ...checkoutForm, deposit_status: v })} />
-                    {l}
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-            <div>
-              <label htmlFor="co-note" className={field.label}>
-                Alasan {checkoutForm.deposit_status === 'refunded' && <span className="font-normal text-[#6B766F]">(opsional)</span>}
-              </label>
-              <textarea id="co-note" rows={2} required={checkoutForm.deposit_status !== 'refunded'}
-                placeholder={checkoutForm.deposit_status === 'refunded' ? '' : 'Wajib diisi, misalnya: potong Rp150.000 untuk kasur rusak'}
-                value={checkoutForm.deposit_note}
-                onChange={(e) => setCheckoutForm({ ...checkoutForm, deposit_note: e.target.value })} className={field.textarea} />
-            </div>
+            {Number(selectedOcc.rent_credit_balance) > 0 && (
+              <p className="rounded-lg bg-[#FEF6E7] px-4 py-3 text-[13px] text-[#8A5300]">
+                Masih ada kredit sewa {formatRp(selectedOcc.rent_credit_balance)}. Kredit tidak hangus otomatis saat sewa diakhiri; selesaikan dengan penyewa secara terpisah.
+              </p>
+            )}
           </form>
         </Modal>
       )}

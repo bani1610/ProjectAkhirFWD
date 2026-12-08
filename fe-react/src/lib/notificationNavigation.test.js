@@ -6,6 +6,7 @@ describe('getNotificationPath', () => {
     expect(getNotificationPath('complaint_created', 'owner')).toBe('/owner/keluhan');
     expect(getNotificationPath('payment_submitted', 'owner')).toBe('/owner/tagihan');
     expect(getNotificationPath('invoice_overdue', 'owner')).toBe('/owner/tagihan');
+    expect(getNotificationPath('reservation_paid', 'owner')).toBe('/owner/penghuni');
   });
 
   it('routes tenant notifications and falls back to the role dashboard', () => {

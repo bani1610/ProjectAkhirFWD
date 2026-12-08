@@ -118,24 +118,18 @@ class OwnerOperationsTest extends TestCase
         $this->assertSame('123-456', Setting::get('bank_account_number'));
     }
 
-    public function test_transaksi_deposit_dan_detail_hunian(): void
+    public function test_legacy_deposit_writes_are_disabled_and_history_remains_readable(): void
     {
         $url = "/api/v1/owner/occupancies/{$this->occupancy->id}/deposits";
 
         $this->postJson($url, ['type' => 'received', 'amount' => 500_000, 'transaction_date' => '2027-02-01'])
-            ->assertCreated();
-        // Potongan wajib menyertakan alasan.
-        $this->postJson($url, ['type' => 'deducted', 'amount' => 100_000, 'transaction_date' => '2027-03-01'])
-            ->assertStatus(422)->assertJsonValidationErrors('note');
-        $this->postJson($url, ['type' => 'deducted', 'amount' => 100_000, 'transaction_date' => '2027-03-01', 'note' => 'Kunci hilang'])
-            ->assertCreated();
+            ->assertStatus(405);
 
-        $this->getJson($url)->assertOk()->assertJsonCount(2, 'data')->assertJsonPath('data.0.type', 'deducted');
-        $this->assertSame('deducted', $this->occupancy->fresh()->deposit_status);
+        $this->getJson($url)->assertOk()->assertJsonCount(0, 'data');
 
         $this->getJson("/api/v1/owner/occupancies/{$this->occupancy->id}")->assertOk()
             ->assertJsonPath('data.room.room_type.name', 'AC')
-            ->assertJsonCount(2, 'data.deposit_transactions');
+            ->assertJsonCount(0, 'data.deposit_transactions');
     }
 
     public function test_riwayat_kondisi_fasilitas_kamar_dan_bersama(): void

@@ -1,0 +1,224 @@
+<?php
+
+namespace Tests\Feature\Reservation;
+
+use App\Models\Reservation;
+use App\Models\Room;
+use App\Services\InvoiceService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
+use Laravel\Sanctum\Sanctum;
+use Tests\Concerns\BuildsBillingData;
+use Tests\TestCase;
+
+class ReservationFlowTest extends TestCase
+{
+    use BuildsBillingData;
+    use RefreshDatabase;
+
+    private const SECRET = 'reservation-signature-secret';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        config()->set('midtrans.enabled', true);
+        config()->set('midtrans.is_production', false);
+        config()->set('midtrans.server_key', 'SB-Mid-server-test');
+        config()->set('midtrans.client_key', 'SB-Mid-client-test');
+        config()->set('midtrans.signature_key', self::SECRET);
+    }
+
+    public function test_public_can_reserve_vacant_room_with_fixed_dp_and_lock_room(): void
+    {
+        $type = $this->makeRoomType();
+        $room = $this->makeRoom('201', $type);
+        Http::fake([
+            'app.sandbox.midtrans.com/snap/v1/transactions' => Http::response([
+                'token' => 'reservation-snap-token',
+                'redirect_url' => 'https://app.sandbox.midtrans.com/snap/redirect',
+            ], 201),
+        ]);
+
+        $this->postJson('/api/v1/reservations', [
+            'room_id' => $room->id,
+            'guest_name' => 'Ayu',
+            'guest_phone' => '081234567890',
+            'period_months' => 6,
+            'start_date' => now()->addDays(3)->toDateString(),
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.dp_amount', Reservation::DP_AMOUNT)
+            ->assertJsonPath('data.token', 'reservation-snap-token');
+
+        $this->assertDatabaseHas('rooms', ['id' => $room->id, 'status' => Room::STATUS_RESERVED]);
+        $this->assertDatabaseHas('reservations', [
+            'room_id' => $room->id,
+            'guest_phone' => '081234567890',
+            'status' => Reservation::STATUS_PENDING_PAYMENT,
+            'dp_amount' => Reservation::DP_AMOUNT,
+        ]);
+    }
+
+    public function test_gateway_failure_releases_room_and_expires_reservation(): void
+    {
+        $type = $this->makeRoomType();
+        $room = $this->makeRoom('202', $type);
+        Http::fake([
+            'app.sandbox.midtrans.com/snap/v1/transactions' => Http::response(['message' => 'unavailable'], 500),
+        ]);
+
+        $this->postJson('/api/v1/reservations', [
+            'room_id' => $room->id,
+            'guest_name' => 'Ayu',
+            'guest_phone' => '081234567891',
+            'period_months' => 1,
+            'start_date' => now()->addDays(3)->toDateString(),
+        ])->assertStatus(409);
+
+        $this->assertDatabaseHas('rooms', ['id' => $room->id, 'status' => Room::STATUS_VACANT]);
+        $this->assertDatabaseHas('reservations', [
+            'room_id' => $room->id,
+            'status' => Reservation::STATUS_EXPIRED,
+        ]);
+    }
+
+    public function test_owner_placement_applies_dp_as_rent_credit_to_first_invoice(): void
+    {
+        $owner = $this->makeOwner();
+        $type = $this->makeRoomType();
+        $room = $this->makeRoom('203', $type);
+        $room->update(['status' => Room::STATUS_RESERVED]);
+        $reservation = Reservation::create([
+            'booking_code' => (string) \Illuminate\Support\Str::uuid(),
+            'room_id' => $room->id,
+            'guest_name' => 'Ayu',
+            'guest_phone' => '081234567892',
+            'period_months' => 1,
+            'start_date' => now()->toDateString(),
+            'dp_amount' => Reservation::DP_AMOUNT,
+            'gateway_reference' => 'RSV-'.\Illuminate\Support\Str::upper(\Illuminate\Support\Str::uuid()),
+            'status' => Reservation::STATUS_PAID,
+            'expires_at' => now()->addDay(),
+            'paid_at' => now(),
+        ]);
+
+        Sanctum::actingAs($owner, ['owner']);
+        $response = $this->postJson('/api/v1/owner/occupancies', [
+            'reservation_id' => $reservation->id,
+            'name' => 'Ayu',
+            'phone' => '081234567892',
+            'occupation' => 'Mahasiswa',
+            'emergency_name' => 'Ibu Ayu',
+            'emergency_relation' => 'Ibu',
+            'emergency_phone' => '081234567893',
+            'room_id' => $room->id,
+            'start_date' => now()->toDateString(),
+            'next_period_months' => 1,
+        ])->assertCreated();
+
+        $occupancyId = $response->json('data.id');
+        $this->assertDatabaseHas('reservations', [
+            'id' => $reservation->id,
+            'status' => Reservation::STATUS_PLACED,
+            'occupancy_id' => $occupancyId,
+        ]);
+        $this->assertDatabaseHas('payments', [
+            'method' => 'rent_credit',
+            'amount' => Reservation::DP_AMOUNT,
+            'status' => 'approved',
+        ]);
+        $this->assertDatabaseHas('invoices', [
+            'occupancy_id' => $occupancyId,
+            'amount' => 900000,
+            'status' => 'unpaid',
+        ]);
+        $this->assertDatabaseHas('occupancies', [
+            'id' => $occupancyId,
+            'rent_credit_balance' => 0,
+            'deposit_amount' => 0,
+        ]);
+    }
+
+    public function test_failed_dp_webhook_releases_room(): void
+    {
+        $type = $this->makeRoomType();
+        $room = $this->makeRoom('204', $type);
+        $room->update(['status' => Room::STATUS_RESERVED]);
+        $reservation = Reservation::create([
+            'booking_code' => (string) \Illuminate\Support\Str::uuid(),
+            'room_id' => $room->id,
+            'guest_name' => 'Ayu',
+            'guest_phone' => '081234567894',
+            'period_months' => 1,
+            'start_date' => now()->toDateString(),
+            'dp_amount' => Reservation::DP_AMOUNT,
+            'gateway_reference' => 'RSV-'.\Illuminate\Support\Str::upper(\Illuminate\Support\Str::uuid()),
+            'status' => Reservation::STATUS_PENDING_PAYMENT,
+            'expires_at' => now()->addDay(),
+        ]);
+        $grossAmount = number_format(Reservation::DP_AMOUNT, 2, '.', '');
+
+        $this->postJson('/api/v1/webhooks/midtrans', [
+            'order_id' => $reservation->gateway_reference,
+            'status_code' => '202',
+            'gross_amount' => $grossAmount,
+            'signature_key' => hash('sha512', $reservation->gateway_reference.'202'.$grossAmount.self::SECRET),
+            'transaction_status' => 'expire',
+        ])->assertOk();
+
+        $this->assertDatabaseHas('reservations', ['id' => $reservation->id, 'status' => Reservation::STATUS_EXPIRED]);
+        $this->assertDatabaseHas('rooms', ['id' => $room->id, 'status' => Room::STATUS_VACANT]);
+    }
+
+    public function test_dp_left_after_first_invoice_is_applied_to_the_next_invoice(): void
+    {
+        $owner = $this->makeOwner();
+        $type = $this->makeRoomType('Basic', [1 => 300000, 6 => 1600000, 12 => 3000000]);
+        $room = $this->makeRoom('205', $type);
+        $room->update(['status' => Room::STATUS_RESERVED]);
+        $reservation = Reservation::create([
+            'booking_code' => (string) \Illuminate\Support\Str::uuid(),
+            'room_id' => $room->id,
+            'guest_name' => 'Ayu',
+            'guest_phone' => '081234567895',
+            'period_months' => 1,
+            'start_date' => now()->toDateString(),
+            'dp_amount' => Reservation::DP_AMOUNT,
+            'gateway_reference' => 'RSV-'.\Illuminate\Support\Str::upper(\Illuminate\Support\Str::uuid()),
+            'status' => Reservation::STATUS_PAID,
+            'expires_at' => now()->addDay(),
+            'paid_at' => now(),
+        ]);
+
+        Sanctum::actingAs($owner, ['owner']);
+        $response = $this->postJson('/api/v1/owner/occupancies', [
+            'reservation_id' => $reservation->id,
+            'name' => 'Ayu',
+            'phone' => '081234567895',
+            'occupation' => 'Mahasiswa',
+            'emergency_name' => 'Ibu Ayu',
+            'emergency_relation' => 'Ibu',
+            'emergency_phone' => '081234567896',
+            'room_id' => $room->id,
+            'start_date' => now()->toDateString(),
+            'next_period_months' => 1,
+        ])->assertCreated();
+        $occupancy = \App\Models\Occupancy::findOrFail($response->json('data.id'));
+
+        $firstInvoice = $occupancy->invoices()->firstOrFail();
+        $this->assertSame('paid', $firstInvoice->fresh()->status);
+        $this->assertSame(200000, $occupancy->fresh()->rent_credit_balance);
+
+        $nextInvoice = app(InvoiceService::class)->issueNext($occupancy);
+
+        $this->assertSame('unpaid', $nextInvoice->fresh()->status);
+        $this->assertSame(0, $occupancy->fresh()->rent_credit_balance);
+        $this->assertDatabaseHas('payments', [
+            'invoice_id' => $nextInvoice->id,
+            'method' => 'rent_credit',
+            'amount' => 200000,
+            'status' => 'approved',
+        ]);
+    }
+}

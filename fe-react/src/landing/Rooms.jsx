@@ -1,10 +1,13 @@
 import { Info, MessageCircle } from 'lucide-react'
+import { useState } from 'react'
 import { IMAGES, rupiah, savingPercent, waLink } from './content'
 import { SectionHeading, Toggle } from './ui'
+import RoomReservationModal from './RoomReservationModal'
 
 const PERIODS = [1, 6, 12]
 
-export function RoomList({ rooms, types, filter, setFilter, priceOf, error }) {
+export function RoomList({ rooms, types, filter, setFilter, priceOf, error, onReserved }) {
+  const [selectedRoom, setSelectedRoom] = useState(null)
   const shown = rooms?.filter((r) => filter.type === 'all' || r.room_type_id === filter.type)
 
   return (
@@ -65,20 +68,36 @@ export function RoomList({ rooms, types, filter, setFilter, priceOf, error }) {
                     <p className="text-lg font-extrabold text-brand-800">{price ? rupiah(price) : '–'}</p>
                     <p className="text-xs text-gray-500">per {filter.months} bulan</p>
                   </div>
-                  <a
-                    href={waLink(`Halo, apakah Kamar ${room.number} (${room.room_type?.name}) masih kosong?`)}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="flex items-center gap-1.5 rounded-full bg-brand-700 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-800"
-                  >
-                    <MessageCircle size={16} /> Tanya
-                  </a>
+                  <div className="flex items-center gap-2">
+                    <a
+                      href={waLink(`Halo, apakah Kamar ${room.number} (${room.room_type?.name}) masih kosong?`)}
+                      target="_blank"
+                      rel="noreferrer"
+                      aria-label={`Tanya tentang Kamar ${room.number}`}
+                      className="rounded-full border border-brand-700 p-2 text-brand-700 hover:bg-brand-50"
+                    >
+                      <MessageCircle size={16} />
+                    </a>
+                    <button type="button" onClick={() => setSelectedRoom(room)} className="rounded-full bg-brand-700 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-800">
+                      Pesan
+                    </button>
+                  </div>
                 </div>
               </div>
             </article>
           )
         })}
       </div>
+      {selectedRoom && (
+        <RoomReservationModal
+          room={selectedRoom}
+          periodMonths={filter.months}
+          onClose={() => setSelectedRoom(null)}
+          onReserved={(roomId) => {
+            onReserved?.(roomId)
+          }}
+        />
+      )}
     </section>
   )
 }
@@ -132,7 +151,7 @@ export function Pricing({ types, vacantByType, onSelectType }) {
 
       <p className="mt-6 flex items-start gap-2 rounded-xl border border-accent/30 bg-accent/10 p-4 text-sm text-gray-700">
         <Info size={18} className="mt-0.5 shrink-0 text-accent" />
-        <span><b>Info deposit:</b> Deposit sebesar 1 bulan sewa dibayar saat masuk dan dikembalikan saat keluar, dipotong jika ada kerusakan.</span>
+        <span><b>Info DP:</b> DP reservasi Rp500.000 mengurangi tagihan sewa pertama. Jika DP lebih besar dari tagihan, sisanya menjadi kredit untuk tagihan berikutnya.</span>
       </p>
     </section>
   )

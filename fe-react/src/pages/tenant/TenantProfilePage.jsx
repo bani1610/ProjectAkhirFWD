@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { api } from '../../lib/api';
+import { getSafeApiError } from '../../lib/format';
 import { getCurrentUser, changePassword } from '../../services/auth';
 
 export default function TenantProfilePage() {
@@ -31,7 +32,7 @@ export default function TenantProfilePage() {
       })
       .catch((err) => {
         // Tampilkan error jika gagal load profil
-        setMsg(err?.response?.data?.message || 'Gagal memuat profil.');
+        setMsg(getSafeApiError(err, 'Profil belum dapat dimuat. Silakan coba lagi.'));
         setMsgType('error');
       });
   }, []);
@@ -52,8 +53,7 @@ export default function TenantProfilePage() {
       setMsgType('success');
     } catch (err) {
       setMsg(
-        err?.response?.data?.message ||
-        'Gagal menyimpan perubahan profil. Silakan coba lagi.'
+        getSafeApiError(err, 'Perubahan profil belum dapat disimpan. Silakan coba lagi.')
       );
       setMsgType('error');
     } finally {
@@ -84,8 +84,7 @@ export default function TenantProfilePage() {
       setPasswords({ current_password: '', password: '', password_confirmation: '' });
     } catch (err) {
       setMsg(
-        err?.response?.data?.message ||
-        'Gagal mengubah password. Periksa password lama Anda.'
+        getSafeApiError(err, 'Kata sandi belum dapat diubah. Periksa kata sandi lama Anda.')
       );
       setMsgType('error');
     } finally {
@@ -104,7 +103,7 @@ export default function TenantProfilePage() {
           Profil & Keamanan Akun
         </h1>
         <p className="text-xs sm:text-sm text-[#4B5850] mt-1">
-          Sesuai kebijakan KostKuy, perubahan Nama Lengkap dan Nomor HP hanya dapat dilakukan oleh Pemilik Kost.
+          Untuk memperbarui nama atau nomor telepon, silakan hubungi pemilik kost.
         </p>
       </section>
 
@@ -132,7 +131,7 @@ export default function TenantProfilePage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
               <label className="block text-xs font-bold text-[#7A867E] mb-1">
-                Nama Lengkap (Terkunci)
+                Nama Lengkap
               </label>
               <input
                 type="text"
@@ -143,7 +142,7 @@ export default function TenantProfilePage() {
             </div>
             <div>
               <label className="block text-xs font-bold text-[#7A867E] mb-1">
-                Nomor HP Login (Terkunci)
+                Nomor Telepon
               </label>
               <input
                 type="text"
@@ -218,10 +217,10 @@ export default function TenantProfilePage() {
             Ganti Kata Sandi
           </h2>
           <p className="text-xs text-[#4B5850]">
-            Wajib mengganti kata sandi sementara saat login pertama kali demi keamanan akun Anda.
+            Gunakan kata sandi yang kuat dan tidak digunakan pada akun lain.
           </p>
           <div>
-            <label className="block text-xs font-bold text-[#112A1C] mb-1">Password Saat Ini</label>
+            <label className="block text-xs font-bold text-[#112A1C] mb-1">Kata Sandi Saat Ini</label>
             <input
               type="password"
               required
@@ -231,7 +230,7 @@ export default function TenantProfilePage() {
             />
           </div>
           <div>
-            <label className="block text-xs font-bold text-[#112A1C] mb-1">Password Baru</label>
+            <label className="block text-xs font-bold text-[#112A1C] mb-1">Kata Sandi Baru</label>
             <input
               type="password"
               required
@@ -243,7 +242,7 @@ export default function TenantProfilePage() {
           </div>
           <div>
             <label className="block text-xs font-bold text-[#112A1C] mb-1">
-              Konfirmasi Password Baru
+              Konfirmasi Kata Sandi Baru
             </label>
             <input
               type="password"

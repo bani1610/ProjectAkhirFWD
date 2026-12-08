@@ -81,6 +81,7 @@ Nilai enum disimpan dalam bahasa Inggris. Label bahasa Indonesia diatur di front
 | `room_facilities.condition_status` | `good`, `fair`, `damaged` | Baik, Kurang baik, Rusak |
 | `occupancies.status` | `active`, `moved`, `ended` | Aktif, Pindah, Selesai |
 | `occupancies.deposit_status` | `pending`, `received`, `refunded`, `deducted`, `forfeited` | Belum diterima, Diterima, Dikembalikan, Dipotong, Hangus |
+| `occupancies.rent_credit_balance` | integer (Rupiah) | Saldo DP/deposit lama yang akan mengurangi invoice sewa |
 | `invoices.status` | `unpaid`, `pending_verification`, `paid`, `overdue`, `cancelled` | Belum bayar, Menunggu verifikasi, Lunas, Terlambat, Batal |
 | `payments.status` | `pending`, `approved`, `rejected` | Menunggu, Diterima, Ditolak |
 | `complaints.category` | `facility_mismatch`, `damage`, `cleanliness`, `security`, `other` | Fasilitas tidak sesuai, Kerusakan, Kebersihan, Keamanan, Lainnya |

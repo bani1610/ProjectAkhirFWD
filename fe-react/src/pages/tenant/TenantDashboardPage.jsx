@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../../lib/api';
+import { formatDateOnly, getSafeApiError } from '../../lib/format';
 import { isAuthenticated } from '../../services/auth';
 import { LoadingState, ErrorState } from '../../components/states';
 
@@ -11,6 +12,7 @@ export default function TenantDashboardPage() {
   const [nextPeriod, setNextPeriod] = useState(6);
   const [savingPeriod, setSavingPeriod] = useState(false);
   const [periodFeedback, setPeriodFeedback] = useState('');
+  const [periodFeedbackType, setPeriodFeedbackType] = useState('success');
 
   useEffect(() => {
     // Guard: redirect ke login jika belum authenticated
@@ -33,7 +35,7 @@ export default function TenantDashboardPage() {
           navigate('/login', { replace: true });
           return;
         }
-        setError(err?.response?.data?.message || 'Gagal memuat dashboard.');
+        setError(getSafeApiError(err, 'Ringkasan belum dapat dimuat. Silakan coba lagi.'));
       });
   }, [navigate]);
 
@@ -42,10 +44,12 @@ export default function TenantDashboardPage() {
     setPeriodFeedback('');
     try {
       await api.patch('/tenant/occupancy/next-period', { next_period_months: nextPeriod });
+      setPeriodFeedbackType('success');
       setPeriodFeedback('Pilihan periode bayar berikutnya berhasil disimpan.');
     } catch (err) {
+      setPeriodFeedbackType('error');
       setPeriodFeedback(
-        err?.response?.data?.message || 'Gagal menyimpan pilihan periode.'
+        getSafeApiError(err, 'Pilihan periode belum dapat disimpan. Silakan coba lagi.')
       );
     } finally {
       setSavingPeriod(false);
@@ -90,13 +94,12 @@ export default function TenantDashboardPage() {
               Halo, {data.user?.name}
             </h1>
             <p className="text-xs sm:text-sm text-white/80 mt-1">
-              Masa sewa aktif s/d{' '}
+              Masa sewa aktif hingga{' '}
               <strong className="text-white font-['JetBrains_Mono',monospace]">
-                {data.occupancy?.active_until || '-'}
+                {formatDateOnly(data.occupancy?.active_until) || '-'}
               </strong>{' '}
-              · Deposit {formatRp(data.occupancy?.deposit_amount)} (
-              {data.occupancy?.deposit_status === 'received' ? 'Diterima' : data.occupancy?.deposit_status}
-              )
+              {Number(data.occupancy?.rent_credit_balance) > 0 &&
+                `· Kredit sewa tersisa ${formatRp(data.occupancy.rent_credit_balance)}`}
             </p>
           </div>
           <div className="flex flex-wrap gap-2.5">
@@ -123,11 +126,16 @@ export default function TenantDashboardPage() {
           <div className="flex items-center justify-between mb-4">
             <div>
               <span className="text-[11px] font-bold uppercase tracking-wider text-[#1B6B3A]">
-                Tagihan Berjalan
+                Tagihan Aktif
               </span>
               <h2 className="font-['Fraunces',Georgia,serif] text-xl font-bold text-[#112A1C]">
-                {data.active_invoice ? data.active_invoice.number : 'Tidak Ada Tagihan Tertunggak'}
+                {data.active_invoice ? 'Tagihan yang perlu dibayar' : 'Tidak ada tagihan aktif'}
               </h2>
+              {data.active_invoice && (
+                <p className="text-[11px] text-[#7A867E] mt-1">
+                  No. tagihan {data.active_invoice.number}
+                </p>
+              )}
             </div>
             {data.active_invoice && (
               <span
@@ -155,35 +163,40 @@ export default function TenantDashboardPage() {
                 <div className="text-xs text-[#4B5850]">
                   Periode Sewa ({data.active_invoice.period_months} Bulan):{' '}
                   <strong className="text-[#112A1C]">
-                    {data.active_invoice.period_start} s/d {data.active_invoice.period_end}
+                    {formatDateOnly(data.active_invoice.period_start)} s/d{' '}
+                    {formatDateOnly(data.active_invoice.period_end)}
                   </strong>
                 </div>
                 <div className="font-['JetBrains_Mono',monospace] text-2xl font-bold text-[#14532D]">
-                  {formatRp(data.active_invoice.amount)}
+                  {formatRp(data.active_invoice.outstanding_amount ?? data.active_invoice.amount)}
                 </div>
                 <div className="text-xs text-[#7A867E]">
                   Jatuh tempo:{' '}
-                  <strong className="text-[#112A1C]">{data.active_invoice.due_date}</strong>
+                  <strong className="text-[#112A1C]">
+                    {formatDateOnly(data.active_invoice.due_date)}
+                  </strong>
                 </div>
               </div>
               <Link
                 to="/penghuni/tagihan"
                 className="inline-flex items-center justify-center rounded-full bg-[#14532D] hover:bg-[#0B331C] text-white font-bold text-xs px-5 py-3 transition"
               >
-                Unggah Bukti Transfer
+                {data.active_invoice.status === 'pending_verification'
+                  ? 'Lihat Status Pembayaran'
+                  : 'Bayar Tagihan'}
               </Link>
             </div>
           ) : (
             <div className="rounded-2xl bg-[#E5F1EA] p-5 text-xs font-semibold text-[#14532D]">
-              Semua tagihan Anda sudah lunas. Kuitansi PDF tersedia di menu Tagihan.
+              Tidak ada tagihan yang perlu dibayar saat ini. Riwayat dan kuitansi tersedia di menu Tagihan.
             </div>
           )}
           {/* Pilihan Periode Bayar Berikutnya */}
           <div className="mt-6 pt-5 border-t border-[#E5E1D8]">
             <div className="mb-3">
-              <h3 className="text-sm font-bold text-[#112A1C]">Pilihan Periode Bayar Berikutnya</h3>
+              <h3 className="text-sm font-bold text-[#112A1C]">Lama Sewa Berikutnya</h3>
               <p className="text-xs text-[#4B5850]">
-                Pilih skema 1, 6, atau 12 bulan maksimal H-15 sebelum periode berjalan berakhir.
+                Pilih lama sewa yang Anda inginkan untuk tagihan berikutnya.
               </p>
             </div>
             <div className="grid grid-cols-3 gap-2.5">
@@ -207,7 +220,7 @@ export default function TenantDashboardPage() {
             </div>
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
               <span className="text-[11px] text-[#7A867E]">
-                *Otomatis terkunci pada H-14 saat tagihan baru diterbitkan sistem.
+                Pilihan ini digunakan saat tagihan berikutnya dibuat.
               </span>
               <button
                 type="button"
@@ -219,7 +232,14 @@ export default function TenantDashboardPage() {
               </button>
             </div>
             {periodFeedback && (
-              <p className="mt-2 text-xs font-semibold text-[#1B6B3A]">{periodFeedback}</p>
+              <p
+                role="status"
+                className={`mt-2 text-xs font-semibold ${
+                  periodFeedbackType === 'success' ? 'text-[#1B6B3A]' : 'text-[#B91C1C]'
+                }`}
+              >
+                {periodFeedback}
+              </p>
             )}
           </div>
         </div>
@@ -236,9 +256,9 @@ export default function TenantDashboardPage() {
               Laporkan kerusakan atau fasilitas tidak sesuai disertai foto bukti.
             </p>
             <div className="mt-4 rounded-2xl bg-[#F8F6F1] border border-[#E5E1D8] p-4">
-              <div className="text-xs text-[#4B5850]">Menunggu Konfirmasi / Diproses</div>
+              <div className="text-xs text-[#4B5850]">              Keluhan yang masih ditangani</div>
               <div className="font-['JetBrains_Mono',monospace] text-3xl font-bold text-[#112A1C] mt-1">
-                {data.open_complaints_count ?? 0} Tiket
+                {data.open_complaints_count ?? 0} Keluhan
               </div>
             </div>
           </div>
@@ -247,13 +267,13 @@ export default function TenantDashboardPage() {
               to="/penghuni/keluhan"
               className="block w-full text-center rounded-full bg-[#14532D] hover:bg-[#0B331C] text-white font-bold text-xs py-3 transition"
             >
-              Lihat & Konfirmasi Keluhan
+              Lihat Keluhan
             </Link>
             <Link
               to="/penghuni/kamar"
               className="block w-full text-center rounded-full bg-[#F1EDE3] hover:bg-[#E5E1D8] text-[#112A1C] font-bold text-xs py-3 transition"
             >
-              Cek Inventaris Kamar & Tata Tertib
+              Detail Kamar & Peraturan
             </Link>
           </div>
         </div>

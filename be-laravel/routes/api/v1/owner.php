@@ -18,6 +18,7 @@ use App\Http\Controllers\Api\V1\Owner\ConditionHistoryController;
 use App\Http\Controllers\Api\V1\Owner\DashboardController;
 use App\Http\Controllers\Api\V1\Owner\ReportController;
 use App\Http\Controllers\Api\V1\Owner\SettingController;
+use App\Http\Controllers\Api\V1\ReservationController;
 
 // Seluruh endpoint khusus Owner.
 Route::middleware([
@@ -40,6 +41,12 @@ Route::middleware([
     ])->name('tenants.deactivate');
 
     // Penempatan tenant ke kamar.
+    Route::get('/reservations', [ReservationController::class, 'ownerIndex'])
+        ->name('reservations.index');
+
+    Route::post('/reservations/{reservation}/cancel', [ReservationController::class, 'cancel'])
+        ->name('reservations.cancel');
+
     Route::post('/occupancies', [
         OccupancyManagementController::class,
         'store',
@@ -59,11 +66,6 @@ Route::middleware([
         OccupancyManagementController::class,
         'checkout',
     ])->name('occupancies.checkout');
-
-    Route::patch('/occupancies/{occupancy}/deposit', [
-        OccupancyManagementController::class,
-        'updateDeposit',
-    ])->name('occupancies.deposit.update');
 
         // CRUD tipe kamar beserta harga.
     Route::get('/room-types', [
@@ -195,7 +197,6 @@ Route::middleware([
     // Detail hunian dan transaksi deposit.
     Route::get('/occupancies/{occupancy}', [OccupancyManagementController::class, 'show'])->name('occupancies.show');
     Route::get('/occupancies/{occupancy}/deposits', [OccupancyManagementController::class, 'deposits'])->name('occupancies.deposits.index');
-    Route::post('/occupancies/{occupancy}/deposits', [OccupancyManagementController::class, 'storeDeposit'])->name('occupancies.deposits.store');
 
     // Riwayat kondisi fasilitas kamar dan fasilitas bersama.
     Route::get('/rooms/{room}/facilities/{facility}/condition-histories', [ConditionHistoryController::class, 'roomIndex'])

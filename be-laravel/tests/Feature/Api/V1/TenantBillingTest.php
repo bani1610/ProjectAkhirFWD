@@ -4,6 +4,7 @@ namespace Tests\Feature\Api\V1;
 
 use App\Models\Invoice;
 use App\Models\Occupancy;
+use App\Models\Payment;
 use App\Models\Room;
 use App\Models\RoomType;
 use App\Models\Setting;
@@ -191,13 +192,36 @@ class TenantBillingTest extends TestCase
             ->assertJsonPath('data.occupancy.room.number', '101')
             ->assertJsonPath('data.occupancy.room.type_name', 'AC')
             ->assertJsonPath('data.active_invoice.amount', 1_000_000)
+            ->assertJsonMissingPath('data.user.id')
+            ->assertJsonMissingPath('data.user.phone')
+            ->assertJsonMissingPath('data.occupancy.id')
+            ->assertJsonMissingPath('data.occupancy.room.id')
+            ->assertJsonMissingPath('data.occupancy.deposit_amount')
+            ->assertJsonMissingPath('data.occupancy.deposit_status')
             ->assertJsonPath('data.bank.bank_name', 'BCA');
 
         $this->getJson('/api/v1/tenant/room')->assertOk()
             ->assertJsonPath('data.kost_rules', 'Jam malam 22.00');
 
-        $this->getJson('/api/v1/tenant/invoices')->assertOk()
-            ->assertJsonCount(1, 'data');
+        $invoice = Invoice::sole();
+        $payment = Payment::create([
+            'invoice_id' => $invoice->id,
+            'method' => 'transfer',
+            'amount' => 1_000_000,
+            'paid_at' => '2027-01-10',
+            'proof_path' => 'payments/private-proof.pdf',
+            'gateway_reference' => 'private-gateway-reference',
+            'status' => Payment::STATUS_PENDING,
+            'verified_by' => null,
+        ]);
+        $invoiceResponse = $this->getJson('/api/v1/tenant/invoices')->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.payments.0.id', $payment->id)
+            ->assertJsonPath('data.0.payments.0.amount', 1_000_000);
+        $this->assertArrayNotHasKey('proof_path', $invoiceResponse->json('data.0.payments.0'));
+        $this->assertArrayNotHasKey('proof_url', $invoiceResponse->json('data.0.payments.0'));
+        $this->assertArrayNotHasKey('gateway_reference', $invoiceResponse->json('data.0.payments.0'));
+        $this->assertArrayNotHasKey('verified_by', $invoiceResponse->json('data.0.payments.0'));
 
         $this->putJson('/api/v1/tenant/profile', [
             'occupation' => 'Karyawan', 'emergency_name' => 'Ayah',

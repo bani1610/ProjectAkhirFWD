@@ -34,7 +34,18 @@ export default function Landing() {
       <Navbar />
       <main>
         <Hero vacantCount={vacant?.length} totalRooms={rooms?.length} minPrice={minPrice} />
-        <RoomList rooms={vacant} types={types} filter={filter} setFilter={setFilter} priceOf={priceOf} error={error} />
+        <RoomList
+          rooms={vacant}
+          types={types}
+          filter={filter}
+          setFilter={setFilter}
+          priceOf={priceOf}
+          error={error}
+          onReserved={(roomId) => setData((current) => ({
+            ...current,
+            rooms: current.rooms?.map((room) => room.id === roomId ? { ...room, status: 'reserved' } : room),
+          }))}
+        />
         <Pricing types={types} vacantByType={vacantCountByType} onSelectType={selectType} />
         <SharedFacilities facilities={facilities?.filter((f) => f.scope === 'shared')} />
         <Gallery />

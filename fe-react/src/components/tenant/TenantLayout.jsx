@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Outlet, useNavigate } from 'react-router-dom';
 import { api } from '../../lib/api';
+import { getSafeApiError } from '../../lib/format';
 import { useNotifications } from '../../lib/useNotifications';
 import { isAuthenticated, getCurrentUser } from '../../services/auth';
 import TenantNavbar from './TenantNavbar';
@@ -44,7 +45,7 @@ export default function TenantLayout() {
           return;
         }
         // Jika error lain, biarkan data kosong (TIDAK pakai dummy)
-        setError(err?.response?.data?.message || 'Gagal memuat data.');
+        setError(getSafeApiError(err, 'Data penghuni belum dapat dimuat. Silakan coba lagi.'));
       })
       .finally(() => setLoading(false));
   }, [navigate, currentUser]);

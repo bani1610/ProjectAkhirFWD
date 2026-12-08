@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { api, openFile } from '../../lib/api';
+import { formatDateOnly, getSafeApiError } from '../../lib/format';
 import { isAuthenticated } from '../../services/auth';
 import { useNavigate } from 'react-router-dom';
 import { LoadingState, ErrorState, EmptyState } from '../../components/states';
@@ -35,7 +36,7 @@ export default function TenantBillsPage() {
           navigate('/login', { replace: true });
           return;
         }
-        setError(err?.response?.data?.message || 'Gagal memuat daftar tagihan.');
+        setError(getSafeApiError(err, 'Daftar tagihan belum dapat dimuat. Silakan coba lagi.'));
       })
       .finally(() => setLoading(false));
   }, [navigate]);
@@ -65,7 +66,7 @@ export default function TenantBillsPage() {
     setFeedback('');
     try {
       const fd = new FormData();
-      fd.append('amount', selectedInvoice.amount);
+      fd.append('amount', selectedInvoice.balance);
       fd.append('paid_at', paidAt);
       fd.append('proof', proofFile);
       await api.post(`/tenant/invoices/${selectedInvoice.id}/payments`, fd, {
@@ -81,8 +82,10 @@ export default function TenantBillsPage() {
       setFeedback('Bukti transfer berhasil diunggah. Status berubah menjadi Menunggu Verifikasi.');
     } catch (err) {
       setFeedback(
-        err?.response?.data?.message ||
-          'Gagal mengunggah bukti transfer. Pastikan format JPG/PNG/PDF maks. 5 MB.'
+        getSafeApiError(
+          err,
+          'Bukti pembayaran belum dapat dikirim. Pastikan file JPG, PNG, atau PDF berukuran maksimal 5 MB.'
+        )
       );
     } finally {
       setSubmitting(false);
@@ -121,7 +124,7 @@ export default function TenantBillsPage() {
             Daftar Tagihan Sewa
           </h1>
           <p className="text-xs sm:text-sm text-[#4B5850] mt-1">
-            Pembayaran wajib penuh sesuai nominal tagihan. Unggah bukti transfer untuk diverifikasi pemilik.
+            Uang muka yang sudah dibayarkan otomatis mengurangi tagihan. Bayar sisanya dan kirim bukti transfer untuk diperiksa pemilik.
           </p>
         </div>
         {bankInfo && (
@@ -150,7 +153,11 @@ export default function TenantBillsPage() {
         <div className="space-y-4">
           {invoices.map((inv) => {
             const badge = statusPill(inv.status);
-            const canPay = inv.status === 'unpaid' || inv.status === 'overdue';
+            const paidAmount = (inv.payments || [])
+              .filter((payment) => payment.status === 'approved')
+              .reduce((total, payment) => total + Number(payment.amount || 0), 0);
+            const balance = Math.max(0, Number(inv.amount || 0) - paidAmount);
+            const canPay = (inv.status === 'unpaid' || inv.status === 'overdue') && balance > 0;
             return (
               <div
                 key={inv.id}
@@ -169,27 +176,39 @@ export default function TenantBillsPage() {
                     </span>
                   </div>
                   <div className="text-xs text-[#4B5850]">
-                    Periode: <strong className="text-[#112A1C]">{inv.period_start}</strong> s/d{' '}
-                    <strong className="text-[#112A1C]">{inv.period_end}</strong> · Jatuh tempo:{' '}
-                    <strong className="text-[#112A1C]">{inv.due_date}</strong>
+                    Periode: <strong className="text-[#112A1C]">{formatDateOnly(inv.period_start)}</strong> s/d{' '}
+                    <strong className="text-[#112A1C]">{formatDateOnly(inv.period_end)}</strong> · Jatuh tempo:{' '}
+                    <strong className="text-[#112A1C]">{formatDateOnly(inv.due_date)}</strong>
                   </div>
                   {inv.payments?.at(-1)?.status === 'rejected' && (
                     <div className="rounded-xl bg-[#FEE2E2] px-3 py-1.5 text-xs font-semibold text-[#B91C1C]">
                       Bukti ditolak: {inv.payments.at(-1).reject_reason}
                     </div>
                   )}
+                  {inv.payments?.some((payment) => payment.method === 'rent_credit' && payment.status === 'approved') && (
+                    <div className="text-xs font-semibold text-[#14532D]">
+                      Kredit DP digunakan: {formatRp(inv.payments
+                        .filter((payment) => payment.method === 'rent_credit' && payment.status === 'approved')
+                        .reduce((total, payment) => total + Number(payment.amount || 0), 0))}
+                    </div>
+                  )}
                 </div>
                 <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-                  <div className="font-['JetBrains_Mono',monospace] text-xl font-bold text-[#14532D]">
-                    {formatRp(inv.amount)}
+                  <div className="text-right">
+                    <div className="text-[11px] text-[#7A867E]">                    Total tagihan {formatRp(inv.amount)}</div>
+                    <div className="text-[11px] text-[#7A867E]">Sisa tagihan</div>
+                    <div className="font-['JetBrains_Mono',monospace] text-xl font-bold text-[#14532D]">
+                      {formatRp(balance)}
+                    </div>
                   </div>
                   {canPay && (
                     <button
                       type="button"
-                      onClick={() => setSelectedInvoice(inv)}
+                      onClick={() => setSelectedInvoice({ ...inv, balance })}
+                      aria-label="Upload Bukti Transfer"
                       className="rounded-full bg-[#14532D] hover:bg-[#0B331C] text-white font-bold text-xs px-5 py-2.5 transition cursor-pointer"
                     >
-                      Upload Bukti Transfer
+                      Bayar Sisa
                     </button>
                   )}
                   {inv.status === 'paid' && (
@@ -230,9 +249,9 @@ export default function TenantBillsPage() {
                   Tagihan: <strong>{selectedInvoice.number}</strong>
                 </div>
                 <div className="text-[#4B5850]">
-                  Nominal Wajib Penuh:{' '}
+                  Sisa yang perlu dibayar:{' '}
                   <strong className="font-['JetBrains_Mono',monospace] text-[#14532D]">
-                    {formatRp(selectedInvoice.amount)}
+                    {formatRp(selectedInvoice.balance)}
                   </strong>
                 </div>
               </div>

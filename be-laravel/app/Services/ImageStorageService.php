@@ -64,13 +64,13 @@ class ImageStorageService
     }
 
     /** True bila berkas yang diunggah berupa PDF. */
-    public function isPdf(UploadedFile $file): bool
+    private function isPdf(UploadedFile $file): bool
     {
         return strtolower($file->getClientOriginalExtension() ?: '') === 'pdf';
     }
 
     /** Menyimpan berkas non-gambar (misalnya bukti transfer PDF) tanpa kompresi. */
-    public function storeDocument(UploadedFile $file, string $folder): string
+    private function storeDocument(UploadedFile $file, string $folder): string
     {
         $extension = strtolower($file->getClientOriginalExtension() ?: 'bin');
         $path = $folder.'/'.Str::uuid()->toString().'.'.$extension;

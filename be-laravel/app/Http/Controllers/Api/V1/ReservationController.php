@@ -1,0 +1,144 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Exceptions\ApiException;
+use App\Http\Controllers\Controller;
+use App\Http\Responses\ApiResponse;
+use App\Models\Reservation;
+use App\Models\Room;
+use App\Services\Gateway\MidtransService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+
+class ReservationController extends Controller
+{
+    public function __construct(private readonly MidtransService $midtrans) {}
+
+    public function store(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'room_id' => ['required', 'integer', 'exists:rooms,id'],
+            'guest_name' => ['required', 'string', 'max:100'],
+            'guest_phone' => ['required', 'string', 'max:20'],
+            'period_months' => ['required', 'integer', Rule::in([1, 6, 12])],
+            'start_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
+        ]);
+
+        $reservation = DB::transaction(function () use ($validated) {
+            $room = Room::query()->whereKey($validated['room_id'])->lockForUpdate()->firstOrFail();
+
+            if ($room->status !== Room::STATUS_VACANT) {
+                return null;
+            }
+
+            $reservation = Reservation::create([
+                'booking_code' => (string) Str::uuid(),
+                'room_id' => $room->id,
+                'guest_name' => $validated['guest_name'],
+                'guest_phone' => $validated['guest_phone'],
+                'period_months' => $validated['period_months'],
+                'start_date' => $validated['start_date'],
+                'dp_amount' => Reservation::DP_AMOUNT,
+                'gateway_reference' => 'RSV-'.Str::upper(Str::uuid()->toString()),
+                'status' => Reservation::STATUS_PENDING_PAYMENT,
+                'expires_at' => now()->addMinutes((int) config('midtrans.expiry_minutes')),
+            ]);
+
+            $room->update(['status' => Room::STATUS_RESERVED]);
+
+            return $reservation;
+        });
+
+        if ($reservation === null) {
+            return ApiResponse::error(
+                'Kamar ini baru saja dipesan atau tidak tersedia.',
+                409,
+                'ROOM_NOT_AVAILABLE',
+            );
+        }
+
+        try {
+            $snap = $this->midtrans->createReservationTransaction($reservation);
+        } catch (ApiException $exception) {
+            DB::transaction(function () use ($reservation): void {
+                $locked = Reservation::query()->whereKey($reservation->id)->lockForUpdate()->first();
+                if ($locked === null || $locked->status !== Reservation::STATUS_PENDING_PAYMENT) {
+                    return;
+                }
+
+                $locked->update(['status' => Reservation::STATUS_EXPIRED]);
+                Room::query()
+                    ->whereKey($locked->room_id)
+                    ->where('status', Room::STATUS_RESERVED)
+                    ->update(['status' => Room::STATUS_VACANT]);
+            });
+
+            throw $exception;
+        }
+
+        return ApiResponse::success([
+            'booking_code' => $reservation->booking_code,
+            'dp_amount' => $reservation->dp_amount,
+            'expires_at' => $reservation->expires_at,
+            'token' => $snap['token'],
+            'redirect_url' => $snap['redirect_url'],
+            'client_key' => config('midtrans.client_key'),
+            'snap_js_url' => config('midtrans.snap_url'),
+        ], 'Reservasi dibuat. Selesaikan pembayaran DP untuk mengunci kamar.');
+    }
+
+    public function ownerIndex(): JsonResponse
+    {
+        $reservations = Reservation::query()
+            ->with(['room:id,number,floor,room_type_id', 'room.roomType:id,name'])
+            ->whereIn('status', [
+                Reservation::STATUS_PENDING_PAYMENT,
+                Reservation::STATUS_PAID,
+                Reservation::STATUS_PAYMENT_CONFLICT,
+            ])
+            ->orderByRaw("CASE WHEN status = 'paid' THEN 0 ELSE 1 END")
+            ->orderByDesc('created_at')
+            ->get();
+
+        return ApiResponse::success($reservations, 'Daftar reservasi berhasil diambil.');
+    }
+
+    public function cancel(Request $request, Reservation $reservation): JsonResponse
+    {
+        $cancelled = DB::transaction(function () use ($request, $reservation): bool {
+            $locked = Reservation::query()->whereKey($reservation->id)->lockForUpdate()->firstOrFail();
+
+            if ($locked->status !== Reservation::STATUS_PAID) {
+                return false;
+            }
+
+            $room = Room::query()->whereKey($locked->room_id)->lockForUpdate()->firstOrFail();
+            $locked->update([
+                'status' => Reservation::STATUS_CANCELLED,
+                'cancelled_by' => $request->user()->id,
+            ]);
+            if ($room->status === Room::STATUS_RESERVED) {
+                $room->update(['status' => Room::STATUS_VACANT]);
+            }
+
+            return true;
+        });
+
+        if (! $cancelled) {
+            return ApiResponse::error(
+                'Hanya reservasi DP yang sudah dibayar dan belum ditempatkan yang dapat dibatalkan.',
+                409,
+                'RESERVATION_NOT_CANCELLABLE',
+            );
+        }
+
+        return ApiResponse::success(
+            $reservation->fresh(),
+            'Reservasi dibatalkan. DP yang telah dibayar hangus sesuai kebijakan.',
+        );
+    }
+}

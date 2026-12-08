@@ -257,8 +257,8 @@ export default function OwnerRoomsPage() {
   };
 
   const handleDeleteRoom = async (room) => {
-    if (room.status === 'occupied') {
-      notify(`Kamar ${room.number} sedang terisi dan tidak dapat dihapus.`);
+    if (room.status === 'occupied' || room.status === 'reserved') {
+      notify(`Kamar ${room.number} sedang terisi atau dipesan dan tidak dapat dihapus.`);
       return;
     }
     if (!window.confirm(`Hapus unit Kamar ${room.number}? Kamar yang sudah punya riwayat hunian tidak bisa dihapus.`)) {
@@ -313,6 +313,7 @@ export default function OwnerRoomsPage() {
   });
 
   const countVacant = rooms.filter((r) => r.status === 'vacant').length;
+  const countReserved = rooms.filter((r) => r.status === 'reserved').length;
   const countOccupied = rooms.filter((r) => r.status === 'occupied').length;
   const countMaint = rooms.filter((r) => r.status === 'maintenance').length;
 
@@ -458,6 +459,7 @@ export default function OwnerRoomsPage() {
             >
               <option value="all">Semua Status ({rooms.length} Unit)</option>
               <option value="vacant">Kosong ({countVacant} Unit)</option>
+              <option value="reserved">Dipesan ({countReserved} Unit)</option>
               <option value="occupied">Terisi ({countOccupied} Unit)</option>
               <option value="maintenance">Perbaikan ({countMaint} Unit)</option>
             </select>
@@ -481,11 +483,13 @@ export default function OwnerRoomsPage() {
                 const primary =
                   room.status === 'occupied'
                     ? { label: 'Lihat penyewa', to: '/owner/penghuni' }
+                    : room.status === 'reserved'
+                    ? { label: 'Lihat reservasi', to: '/owner/penghuni' }
                     : room.status === 'vacant'
                     ? { label: 'Tempatkan penyewa', to: '/owner/penghuni' }
                     : { label: 'Tandai siap huni', onClick: () => handleMarkVacant(room) };
                 const primaryCls =
-                  room.status === 'occupied'
+                  room.status === 'occupied' || room.status === 'reserved'
                     ? 'bg-white text-[#112A1C] border border-[#D9D4C7] hover:bg-[#F6F4EE]'
                     : 'bg-[#14532D] text-white hover:bg-[#0F3F22]';
 
@@ -509,16 +513,18 @@ export default function OwnerRoomsPage() {
                             ? 'text-[#14532D]'
                             : room.status === 'occupied'
                             ? 'text-[#8A5300]'
+                            : room.status === 'reserved'
+                            ? 'text-[#1D4ED8]'
                             : 'text-[#B42318]'
                         }`}
                       >
                         <span
                           aria-hidden="true"
                           className={`w-2 h-2 rounded-full ${
-                            room.status === 'vacant' ? 'bg-[#14532D]' : room.status === 'occupied' ? 'bg-[#C27803]' : 'bg-[#B42318]'
+                            room.status === 'vacant' ? 'bg-[#14532D]' : room.status === 'occupied' ? 'bg-[#C27803]' : room.status === 'reserved' ? 'bg-[#2563EB]' : 'bg-[#B42318]'
                           }`}
                         />
-                        {room.status === 'vacant' ? 'Kosong' : room.status === 'occupied' ? 'Terisi' : 'Perbaikan'}
+                        {room.status === 'vacant' ? 'Kosong' : room.status === 'occupied' ? 'Terisi' : room.status === 'reserved' ? 'Dipesan' : 'Perbaikan'}
                       </span>
                     </div>
 
@@ -533,6 +539,8 @@ export default function OwnerRoomsPage() {
                           {formatRp(monthlyPrice)}
                           <span className="text-[#6B766F]"> / bulan</span>
                         </p>
+                      ) : room.status === 'reserved' ? (
+                        <p className="text-[#1D4ED8]">Menunggu penempatan dari reservasi DP.</p>
                       ) : (
                         <p className="text-[#6B766F]">Tidak bisa ditempati sampai perbaikan selesai.</p>
                       )}
@@ -557,7 +565,7 @@ export default function OwnerRoomsPage() {
                         items={[
                           { label: 'Fasilitas kamar', onSelect: () => navigate(`/owner/fasilitas?room=${room.number}`) },
                           { label: 'Ubah kamar', onSelect: () => openEditRoomDrawer(room) },
-                          { label: 'Hapus kamar', danger: true, hidden: room.status === 'occupied', onSelect: () => handleDeleteRoom(room) },
+                          { label: 'Hapus kamar', danger: true, hidden: room.status === 'occupied' || room.status === 'reserved', onSelect: () => handleDeleteRoom(room) },
                         ]}
                       />
                     </div>
@@ -697,6 +705,10 @@ export default function OwnerRoomsPage() {
                   {editRoomForm.status === 'occupied' ? (
                     <div className="px-3.5 py-2.5 rounded-xl border border-[#F5D08A] bg-[#FDF0D5] text-[12.5px] text-[#9A5B00]">
                       Kamar berstatus <strong>Terisi</strong>. Perubahan status menjadi Kosong dilakukan melalui menu Keluar (Check-out) atau Pindah Kamar di halaman Penyewa.
+                    </div>
+                  ) : editRoomForm.status === 'reserved' ? (
+                    <div className="px-3.5 py-2.5 rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] text-[12.5px] text-[#1D4ED8]">
+                      Kamar sedang ditahan oleh reservasi DP. Kelola penempatan atau pembatalan melalui halaman Penyewa.
                     </div>
                   ) : (
                     <select

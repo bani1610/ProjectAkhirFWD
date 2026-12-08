@@ -255,8 +255,8 @@ Keputusan berikut belum boleh dianggap final sebelum divalidasi dengan pemilik k
 |---:|---|---|
 | 1 | Apakah penyewa dengan tunggakan boleh memperpanjang sewa? | Tagihan periode baru tetap dicatat, tetapi tunggakan lama ditampilkan terpisah. Kebijakan perpanjangan harus disetujui pemilik |
 | 2 | Apakah pindah kamar dapat dilakukan saat ada tunggakan? | Pemilik dapat memproses dengan peringatan dan catatan, atau menolak sesuai kebijakan |
-| 3 | Bagaimana jika penyewa keluar sebelum periode berakhir? | Pemilik menetapkan perhitungan sisa sewa dan deposit secara manual pada MVP |
-| 4 | Apakah deposit dapat dipakai membayar tunggakan? | Tidak otomatis; harus ada keputusan dan catatan transaksi |
+| 3 | Bagaimana jika penyewa keluar sebelum periode berakhir? | Sisa kredit sewa yang belum terpakai perlu diselesaikan pemilik secara manual |
+| 4 | Apakah DP reservasi mengurangi tagihan sewa? | Ya. DP tetap Rp500.000, mengurangi invoice pertama, dan saldo berlebih menjadi kredit invoice berikutnya |
 | 5 | Apakah satu kamar dapat ditempati lebih dari satu orang? | Asumsi MVP: satu penyewa utama per kamar. Perlu konfirmasi apakah penghuni tambahan diperbolehkan |
 | 6 | Apakah pemilik dapat mengubah tagihan terbit? | Tidak mengubah nominal secara langsung; gunakan pembatalan dengan alasan dan penerbitan ulang |
 | 7 | Apakah tanggal masuk selalu menjadi tanggal siklus tagihan? | Asumsi awal: ya |
@@ -868,13 +868,14 @@ Usulan perilaku teknis:
 - Harga kamar baru berlaku pada periode berikutnya sesuai keputusan stakeholder.
 - Perhitungan prorata tidak dilakukan otomatis pada MVP kecuali aturan telah disetujui dan diimplementasikan.
 
-## 9.9 Keluar dan Deposit
+## 9.9 Keluar dan Kredit Sewa
 
-- Deposit dicatat sebagai kewajiban yang perlu diselesaikan saat penyewa keluar.
-- Setiap penerimaan, pengembalian, pemotongan, atau penghangusan deposit dicatat sebagai transaksi terpisah.
-- Pemotongan deposit wajib memiliki alasan dan nominal.
-- Penggunaan deposit untuk menutup tunggakan tidak otomatis; perlu keputusan pemilik dan catatan transaksi.
-- Detail penyelesaian deposit dapat dilihat pada riwayat occupancy.
+- Calon penyewa melakukan reservasi publik dan membayar DP tetap Rp500.000 melalui Midtrans.
+- Kamar ditahan selama 24 jam untuk pembayaran; reservasi berbayar menunggu tinjauan pemilik sebelum akun dan occupancy dibuat.
+- Bila penyewaan dilanjutkan, DP menjadi kredit sewa: diterapkan ke invoice pertama dan sisanya dibawa ke invoice berikutnya.
+- Bila reservasi berbayar dibatalkan dan penyewaan tidak dilanjutkan, DP hangus.
+- Deposit penghuni aktif lama dikonversi menjadi kredit sewa berdasarkan saldo transaksi yang belum diselesaikan.
+- Bila penyewa keluar sebelum kredit habis, pemilik menyelesaikan sisa kredit secara manual; kredit tidak dihapus otomatis.
 
 ## 9.10 Status Kamar
 

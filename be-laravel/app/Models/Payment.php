@@ -10,8 +10,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class Payment extends Model
 {
     public const STATUS_PENDING = 'pending';
+
     public const STATUS_APPROVED = 'approved';
+
     public const STATUS_REJECTED = 'rejected';
+
+    public const METHOD_GATEWAY = 'gateway';
+    public const METHOD_RENT_CREDIT = 'rent_credit';
 
     protected $fillable = [
         'invoice_id',
@@ -19,6 +24,7 @@ class Payment extends Model
         'amount',
         'paid_at',
         'proof_path',
+        'gateway_reference',
         'status',
         'reject_reason',
         'verified_by',

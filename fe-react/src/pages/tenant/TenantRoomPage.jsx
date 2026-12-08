@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { api, openFile } from '../../lib/api';
+import { formatDate, formatDateOnly, getSafeApiError } from '../../lib/format';
 import { isAuthenticated } from '../../services/auth';
 import { useNavigate } from 'react-router-dom';
 import { LoadingState, ErrorState } from '../../components/states';
@@ -24,7 +25,7 @@ export default function TenantRoomPage() {
           navigate('/login', { replace: true });
           return;
         }
-        setError(err?.response?.data?.message || 'Gagal memuat detail kamar.');
+        setError(getSafeApiError(err, 'Detail kamar belum dapat dimuat. Silakan coba lagi.'));
       })
       .finally(() => setLoading(false));
   }, [navigate]);
@@ -64,10 +65,10 @@ export default function TenantRoomPage() {
               Sewa Aktif Sampai
             </div>
             <div className="font-['JetBrains_Mono',monospace] text-lg font-bold text-[#0B331C]">
-              {roomData.occupancy?.active_until}
+              {formatDateOnly(roomData.occupancy?.active_until)}
             </div>
             <div className="text-[11px] text-[#4B5850]">
-              Masuk sejak {roomData.occupancy?.start_date} · Lantai {room?.floor}
+              Masuk sejak {formatDateOnly(roomData.occupancy?.start_date)} · Lantai {room?.floor}
             </div>
           </div>
         </div>
@@ -78,10 +79,10 @@ export default function TenantRoomPage() {
         <div className="lg:col-span-2 rounded-[22px] bg-white border border-[#E5E1D8] p-6 shadow-sm">
           <div className="mb-4">
             <h2 className="font-['Fraunces',Georgia,serif] text-xl font-bold text-[#112A1C]">
-              Inventaris & Kondisi Awal Kamar
+              Fasilitas Kamar
             </h2>
             <p className="text-xs text-[#4B5850] mt-0.5">
-              Catatan kondisi awal fasilitas saat check-in sebagai acuan bersama.
+              Kondisi fasilitas saat Anda mulai tinggal di kamar ini.
             </p>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -100,7 +101,7 @@ export default function TenantRoomPage() {
                   </div>
                   <p className="text-xs text-[#4B5850]">{item.note || 'Tidak ada catatan khusus.'}</p>
                   <div className="flex items-center justify-between text-[11px] text-[#7A867E] pt-1 border-t border-[#E5E1D8]">
-                    <span>Dicatat: {item.recorded_at || '-'}</span>
+                    <span>Dicatat: {formatDate(item.recorded_at) || '-'}</span>
                     {item.photo_url ? (
                       <button
  type="button"
@@ -110,7 +111,7 @@ export default function TenantRoomPage() {
                         Lihat Foto Awal
                       </button>
                     ) : (
-                      <span>Foto standar</span>
+                      <span>Belum ada foto</span>
                     )}
                   </div>
                 </div>

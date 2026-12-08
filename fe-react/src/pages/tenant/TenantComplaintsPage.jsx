@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { api } from '../../lib/api';
+import { formatDate, getSafeApiError } from '../../lib/format';
 import { isAuthenticated } from '../../services/auth';
 import { useNavigate } from 'react-router-dom';
 import { LoadingState, ErrorState, EmptyState } from '../../components/states';
@@ -19,6 +20,7 @@ export default function TenantComplaintsPage() {
   });
   const [commentText, setCommentText] = useState({});
   const [submitting, setSubmitting] = useState(false);
+  const [actionError, setActionError] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
 
@@ -39,7 +41,7 @@ export default function TenantComplaintsPage() {
           navigate('/login', { replace: true });
           return;
         }
-        setError(err?.response?.data?.message || 'Gagal memuat daftar keluhan.');
+        setError(getSafeApiError(err, 'Daftar keluhan belum dapat dimuat. Silakan coba lagi.'));
       })
       .finally(() => setLoading(false));
   }, [navigate]);
@@ -47,6 +49,7 @@ export default function TenantComplaintsPage() {
   const handleCreateComplaint = async (e) => {
     e.preventDefault();
     setSubmitting(true);
+    setActionError('');
     try {
       const fd = new FormData();
       fd.append('category', form.category);
@@ -65,8 +68,13 @@ export default function TenantComplaintsPage() {
       }
       setShowForm(false);
       setForm({ category: 'damage', facility_id: '', urgency: 'normal', title: '', description: '', photos: [] });
-    } catch {
-      alert('Pastikan minimal 1 foto (maks. 3 foto, 5 MB/foto) telah dilampirkan.');
+    } catch (err) {
+      setActionError(
+        getSafeApiError(
+          err,
+          'Keluhan belum dapat dikirim. Pastikan melampirkan 1–3 foto berukuran maksimal 5 MB per foto.'
+        )
+      );
     } finally {
       setSubmitting(false);
     }
@@ -79,7 +87,7 @@ export default function TenantComplaintsPage() {
       });
       setComplaints((prev) => prev.map((c) => (c.id === complaintId ? res.data.data : c)));
     } catch (err) {
-      alert(err?.response?.data?.message || 'Gagal memperbarui status keluhan.');
+      alert(getSafeApiError(err, 'Status keluhan belum dapat diperbarui. Silakan coba lagi.'));
     }
   };
 
@@ -95,7 +103,7 @@ export default function TenantComplaintsPage() {
       );
       setCommentText((prev) => ({ ...prev, [complaintId]: '' }));
     } catch (err) {
-      alert(err?.response?.data?.message || 'Gagal mengirim komentar.');
+      alert(getSafeApiError(err, 'Pesan belum dapat dikirim. Silakan coba lagi.'));
     }
   };
 
@@ -103,8 +111,8 @@ export default function TenantComplaintsPage() {
     submitted: { text: 'Dikirim', cls: 'bg-[#F3F4F6] text-[#374151]' },
     accepted: { text: 'Diterima', cls: 'bg-[#DBEAFE] text-[#1E40AF]' },
     in_progress: { text: 'Diproses', cls: 'bg-[#FEF3C7] text-[#92400E]' },
-    resolved: { text: 'Selesai (Perlu Konfirmasi)', cls: 'bg-[#FEF3C7] text-[#B45309]' },
-    confirmed: { text: 'Dikonfirmasi Beres', cls: 'bg-[#E5F1EA] text-[#14532D]' },
+    resolved: { text: 'Menunggu konfirmasi Anda', cls: 'bg-[#FEF3C7] text-[#B45309]' },
+    confirmed: { text: 'Selesai', cls: 'bg-[#E5F1EA] text-[#14532D]' },
   };
 
   if (loading) {
@@ -125,10 +133,10 @@ export default function TenantComplaintsPage() {
             PELAPORAN FASILITAS
           </span>
           <h1 className="font-['Fraunces',Georgia,serif] text-2xl sm:text-3xl font-bold text-[#112A1C] mt-1">
-            Keluhan & Perbaikan
+            Keluhan Saya
           </h1>
           <p className="text-xs sm:text-sm text-[#4B5850] mt-1">
-            Laporkan kerusakan atau kendala fasilitas kamar & area bersama dengan bukti foto.
+            Sampaikan kendala di kamar atau area bersama. Sertakan foto agar pemilik lebih mudah membantu.
           </p>
         </div>
         <button
@@ -136,9 +144,15 @@ export default function TenantComplaintsPage() {
           onClick={() => setShowForm(!showForm)}
           className="rounded-full bg-[#14532D] hover:bg-[#0B331C] text-white font-bold text-xs px-5 py-3 shadow transition cursor-pointer"
         >
-          {showForm ? 'Tutup Form Keluhan' : '+ Buat Keluhan Baru'}
+          {showForm ? 'Tutup Formulir' : '+ Laporkan Masalah'}
         </button>
       </section>
+
+      {actionError && (
+        <div className="mb-5 rounded-2xl bg-[#FEE2E2] border border-[#FCA5A5] px-4 py-3 text-xs font-bold text-[#B91C1C]">
+          {actionError}
+        </div>
+      )}
 
       {/* Form Buat Keluhan Baru */}
       {showForm && (
@@ -147,7 +161,7 @@ export default function TenantComplaintsPage() {
           className="rounded-3xl bg-white border border-[#E5E1D8] p-6 sm:p-7 shadow-sm mb-6 space-y-4"
         >
           <h2 className="font-['Fraunces',Georgia,serif] text-xl font-bold text-[#112A1C]">
-            Formulir Tiket Keluhan
+            Laporkan Masalah
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
@@ -182,7 +196,7 @@ export default function TenantComplaintsPage() {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-bold text-[#112A1C] mb-1.5">Tingkat Urgensi</label>
+              <label className="block text-xs font-bold text-[#112A1C] mb-1.5">Seberapa mendesak?</label>
               <select
                 value={form.urgency}
                 onChange={(e) => setForm({ ...form, urgency: e.target.value })}
@@ -218,7 +232,7 @@ export default function TenantComplaintsPage() {
           </div>
           <div>
             <label className="block text-xs font-bold text-[#112A1C] mb-1.5">
-              Unggah Foto Bukti (Wajib min. 1, maks. 3 foto · @ maks. 5 MB)
+            Tambahkan foto (1–3 foto, maksimal 5 MB per foto)
             </label>
             <input
               type="file"
@@ -234,7 +248,7 @@ export default function TenantComplaintsPage() {
             disabled={submitting}
             className="rounded-full bg-[#14532D] hover:bg-[#0B331C] text-white font-bold text-xs px-6 py-3 transition cursor-pointer"
           >
-            {submitting ? 'Mengirim Tiket...' : 'Kirim Laporan Keluhan'}
+            {submitting ? 'Mengirim...' : 'Kirim Laporan'}
           </button>
         </form>
       )}
@@ -267,7 +281,7 @@ export default function TenantComplaintsPage() {
                       </span>
                     )}
                   </div>
-                  <span className="text-[11px] text-[#7A867E]">{c.created_at}</span>
+                  <span className="text-[11px] text-[#7A867E]">{formatDate(c.created_at)}</span>
                 </div>
                 <div>
                   <h3 className="font-['Fraunces',Georgia,serif] text-lg font-bold text-[#112A1C]">

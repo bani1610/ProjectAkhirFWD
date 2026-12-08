@@ -119,7 +119,7 @@ export default function OwnerReportsPage() {
               <button
                 type="button"
                 onClick={() => handleExport('payments', 'Laporan_Pembayaran_KostKuy.csv')}
-                className="self-start px-3.25 py-1.5 rounded-lg text-[12px] font-semibold bg-[#14532D] text-white hover:bg-[#0B331C] cursor-pointer"
+                className="self-start px-3.25 py-1.5 rounded-full text-[12px] font-bold bg-[#14532D] text-white hover:bg-[#0B331C] cursor-pointer"
               >
                 Unduh CSV (Excel)
               </button>
@@ -144,7 +144,7 @@ export default function OwnerReportsPage() {
               <button
                 type="button"
                 onClick={() => handleExport('arrears', 'Laporan_Tunggakan_KostKuy.csv')}
-                className="self-start px-3.25 py-1.5 rounded-lg text-[12px] font-semibold bg-white text-[#112A1C] border border-[#D3CEC2] hover:border-[#14532D] cursor-pointer"
+                className="self-start px-3.25 py-1.5 rounded-full text-[12px] font-bold bg-white text-[#112A1C] border border-[#D3CEC2] hover:border-[#14532D] cursor-pointer"
               >
                 Unduh CSV (Excel)
               </button>
@@ -169,7 +169,7 @@ export default function OwnerReportsPage() {
               <button
                 type="button"
                 onClick={() => handleExport('repairs', 'Laporan_Biaya_Perbaikan_KostKuy.csv')}
-                className="self-start px-3.25 py-1.5 rounded-lg text-[12px] font-semibold bg-white text-[#112A1C] border border-[#D3CEC2] hover:border-[#14532D] cursor-pointer"
+                className="self-start px-3.25 py-1.5 rounded-full text-[12px] font-bold bg-white text-[#112A1C] border border-[#D3CEC2] hover:border-[#14532D] cursor-pointer"
               >
                 Unduh CSV (Excel)
               </button>
