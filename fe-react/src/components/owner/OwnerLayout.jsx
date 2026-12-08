@@ -1,11 +1,11 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Outlet } from 'react-router-dom';
 import { api } from '../../lib/api';
 import { useNotifications } from '../../lib/useNotifications';
 import OwnerNavbar from './OwnerNavbar';
 
 export default function OwnerLayout({ children }) {
-  const [counts, setCounts] = useState({ pendingPayments: 1, activeComplaints: 3 });
+  const [counts, setCounts] = useState({ pendingPayments: 0, activeComplaints: 0 });
   const [toast, setToast] = useState('');
   const { notifications, markAllRead } = useNotifications();
 
@@ -13,20 +13,20 @@ export default function OwnerLayout({ children }) {
     api
       .get('/owner/dashboard')
       .then((res) => {
-        if (res.data) {
-          setCounts({
-            pendingPayments: res.data.pending_verifications_count ?? 1,
-            activeComplaints: res.data.open_complaints_count ?? 3,
-          });
-        }
+        const summary = res.data?.data?.summary || {};
+        setCounts({
+          pendingPayments: summary.pending_verification_count ?? 0,
+          activeComplaints: summary.open_complaints ?? 0,
+        });
       })
       .catch(() => {});
   }, []);
 
-  const notify = (msg) => {
+  // Stabil antar-render: halaman memakai notify sebagai dependency useCallback pemuat data.
+  const notify = useCallback((msg) => {
     setToast(msg);
     setTimeout(() => setToast(''), 3400);
-  };
+  }, []);
 
   return (
     <div className="min-h-screen bg-[#F8F6F1] text-[#4B5850] font-['Plus_Jakarta_Sans',-apple-system,sans-serif] leading-[1.55] antialiased">

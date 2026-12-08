@@ -150,7 +150,8 @@ class OwnerOperationsTest extends TestCase
         $this->assertSame('damaged', $roomFacility->fresh()->condition_status);
 
         $this->getJson("/api/v1/owner/rooms/{$this->room->id}/facilities/{$ac->id}/condition-histories")
-            ->assertOk()->assertJsonCount(1, 'data');
+            ->assertOk()->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.recorder.name', $this->owner->name);
 
         // Fasilitas yang belum tercatat pada kamar ditolak.
         $this->postJson("/api/v1/owner/rooms/{$this->room->id}/facilities/{$dapur->id}/condition-histories", [

@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../lib/api';
+import { formatDate } from '../../lib/format';
 
 export default function OwnerDashboardPage() {
   const [rooms, setRooms] = useState([]);
@@ -42,9 +43,6 @@ export default function OwnerDashboardPage() {
   const formatRp = (n) =>
     'Rp' + new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 }).format(Number(n) || 0);
 
-  const periodLabel = new Date()
-    .toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })
-    .toUpperCase();
 
   // Map active occupancy by room_id
   const activeOccupancyByRoom = {};
@@ -90,7 +88,7 @@ export default function OwnerDashboardPage() {
       status_label:
         c.status === 'submitted' ? 'Dikirim' : c.status === 'accepted' ? 'Diterima' : 'Diproses',
       status_tone: 'amber',
-      cta_label: 'Tangani & Catat Akar Masalah',
+      cta_label: 'Tangani',
       cta_to: '/owner/keluhan',
       cta_primary: true,
     })),
@@ -118,13 +116,13 @@ export default function OwnerDashboardPage() {
       unit_tenant: `Kamar ${inv.occupancy?.room?.number || inv.room_number || '-'} · ${
         inv.occupancy?.user?.name || inv.tenant_name || 'Penghuni'
       }`,
-      sub: `${inv.number} · Jatuh tempo ${inv.due_date}`,
+      sub: `${inv.number} · jatuh tempo ${formatDate(inv.due_date)}`,
       desc: formatRp(inv.amount),
       desc_note: '(Terlambat)',
       is_money: true,
       status_label: 'Terlambat',
       status_tone: 'crimson',
-      cta_label: 'Catat Pembayaran Tunai',
+      cta_label: 'Catat bayar tunai',
       cta_to: '/owner/tagihan',
       cta_primary: false,
     })),
@@ -204,10 +202,6 @@ export default function OwnerDashboardPage() {
       {/* Editorial Page Header */}
       <div className="flex items-end justify-between flex-wrap gap-5 pb-6.5 mb-7 border-b border-[#E5E1D8]">
         <div>
-          <div className="inline-flex items-center gap-2 text-[11px] font-bold tracking-widest uppercase text-[#1B6B3A] mb-2">
-            <span className="w-4.5 h-0.5 bg-[#F5A623] rounded-xs" />
-            KONSOL PEMILIK · {periodLabel}
-          </div>
           <h1 className="font-['Fraunces',Georgia,serif] text-[32px] font-bold text-[#112A1C] leading-[1.15] tracking-tight">
             Selamat datang, {ownerName}
           </h1>
@@ -221,15 +215,15 @@ export default function OwnerDashboardPage() {
         <div className="flex items-center gap-2.5 flex-wrap">
           <Link
             to="/owner/laporan"
-            className="inline-flex items-center justify-center gap-2 px-4.5 py-2.5 rounded-full text-[13px] font-bold bg-white text-[#112A1C] border border-[#D3CEC2] hover:border-[#14532D] hover:bg-[#F2F8F4] transition-all"
+            className="inline-flex items-center justify-center gap-2 px-4.5 py-2.5 rounded-lg text-[13px] font-semibold bg-white text-[#112A1C] border border-[#D3CEC2] hover:border-[#14532D] hover:bg-[#F2F8F4] transition-all"
           >
             Ekspor Laporan Excel
           </Link>
           <Link
-            to="/owner/penyewa"
-            className="inline-flex items-center justify-center gap-2 px-4.5 py-2.5 rounded-full text-[13px] font-bold bg-[#14532D] text-white shadow-[0_4px_12px_rgba(20,83,45,0.18)] hover:bg-[#0B331C] hover:-translate-y-px transition-all"
+            to="/owner/penghuni"
+            className="inline-flex items-center justify-center gap-2 px-4.5 py-2.5 rounded-lg text-[13px] font-semibold bg-[#14532D] text-white hover:bg-[#0B331C] hover:-translate-y-px transition-all"
           >
-            + Tempatkan Penyewa Baru
+            Tambah penyewa
           </Link>
         </div>
       </div>
@@ -238,17 +232,13 @@ export default function OwnerDashboardPage() {
       <div className="grid grid-cols-1 xl:grid-cols-[1.35fr_1fr_1fr] gap-5 mb-6">
         {/* Botanical Hero Bento */}
         <div
-          className="rounded-3xl p-6 sm:px-6.5 text-white flex flex-col justify-between relative overflow-hidden"
-          style={{
-            background:
-              'radial-gradient(circle at top right, #1F7A43 0%, #14532D 58%, #0B331C 100%)',
-          }}
+          className="rounded-2xl p-6 sm:px-6.5 text-white flex flex-col justify-between relative overflow-hidden bg-[#14532D]"
         >
           <div>
-            <div className="text-[11.5px] font-bold uppercase tracking-[0.07em] text-white/75 flex items-center justify-between">
-              <span>PETA OKUPANSI {rooms.length} UNIT KAMAR</span>
-              <Link to="/owner/kamar" className="text-[#F5A623] underline">
-                Kelola Unit →
+            <div className="text-[13px] font-semibold text-white/75 flex items-center justify-between">
+              <span>Okupansi {rooms.length} kamar</span>
+              <Link to="/owner/kamar" className="text-white/80 hover:text-white hover:underline">
+                Kelola kamar
               </Link>
             </div>
             <div className="font-['Fraunces',Georgia,serif] text-[34px] font-bold text-white tracking-[-0.02em] mt-2.5 mb-1 leading-[1.1]">
@@ -270,11 +260,11 @@ export default function OwnerDashboardPage() {
                   const typeName = r.room_type?.name || r.type_name || '';
                   const tileStyle =
                     r.status === 'vacant'
-                      ? 'bg-[#F5A623] text-[#112A1C] border-[#F5A623]'
+                      ? 'bg-transparent text-white border-dashed border-white/45 hover:bg-white/10'
                       : r.status === 'maintenance'
                       ? 'bg-red-500/25 text-[#FECACA] border-[#FECACA]/40'
-                      : 'bg-white/15 text-white border-white/15';
-                  const target = r.status === 'vacant' ? '/owner/penyewa' : '/owner/kamar';
+                      : 'bg-white text-[#14532D] border-white';
+                  const target = r.status === 'vacant' ? '/owner/penghuni' : '/owner/kamar';
                   return (
                     <Link
                       key={r.id}
@@ -286,7 +276,7 @@ export default function OwnerDashboardPage() {
                           ? 'Kosong (Klik untuk tempatkan)'
                           : 'Perbaikan'
                       }`}
-                      className={`py-2 px-1.5 rounded-[10px] text-center font-['JetBrains_Mono',monospace] text-[11.5px] font-bold border hover:-translate-y-0.5 transition-transform ${tileStyle}`}
+                      className={`py-2 px-1.5 rounded-[10px] text-center tabular-nums text-[11.5px] font-bold border transition-transform ${tileStyle}`}
                     >
                       {r.number}
                     </Link>
@@ -297,15 +287,15 @@ export default function OwnerDashboardPage() {
 
             <div className="flex flex-wrap gap-3.5 mt-3 text-[11.5px] text-white/80">
               <span>
-                <i className="inline-block w-2 h-2 rounded-full bg-white/40 mr-1.5" />
+                <i className="inline-block w-2 h-2 rounded-xs bg-white mr-1.5" />
                 Terisi ({occupiedCount})
               </span>
               <span>
-                <i className="inline-block w-2 h-2 rounded-full bg-[#F5A623] mr-1.5" />
+                <i className="inline-block w-2 h-2 rounded-xs border border-dashed border-white/70 mr-1.5" />
                 Kosong ({vacantCount})
               </span>
               <span>
-                <i className="inline-block w-2 h-2 rounded-full bg-[#FCA5A5] mr-1.5" />
+                <i className="inline-block w-2 h-2 rounded-xs bg-[#FCA5A5] mr-1.5" />
                 Perbaikan ({maintenanceCount})
               </span>
             </div>
@@ -313,15 +303,15 @@ export default function OwnerDashboardPage() {
         </div>
 
         {/* Pemasukan Lunas Card */}
-        <div className="bg-white border border-[#E5E1D8] rounded-3xl p-6 sm:px-6.5 shadow-[0_1px_2px_rgba(17,42,28,0.04),0_6px_16px_rgba(17,42,28,0.03)] flex flex-col justify-between">
+        <div className="bg-white border border-[#E5E1D8] rounded-2xl p-6 sm:px-6.5 flex flex-col justify-between">
           <div>
-            <div className="text-[11.5px] font-bold uppercase tracking-[0.07em] text-[#7A867E] flex items-center justify-between">
-              <span>PEMASUKAN LUNAS (TERVERIFIKASI)</span>
+            <div className="text-[13px] font-semibold text-[#7A867E] flex items-center justify-between">
+              <span>Pemasukan lunas (terverifikasi)</span>
               <span className="inline-flex items-center px-2.75 py-1 rounded-full text-[11.5px] font-bold bg-[#E5F1EA] text-[#14532D]">
                 {summary.income_count || 0} Transaksi
               </span>
             </div>
-            <div className="font-['JetBrains_Mono',monospace] text-[32px] font-bold text-[#112A1C] tracking-[-0.02em] mt-2.5 mb-1 leading-[1.1]">
+            <div className="tabular-nums text-[32px] font-bold text-[#112A1C] tracking-[-0.02em] mt-2.5 mb-1 leading-[1.1]">
               {formatRp(incomeThisMonth)}
             </div>
             <p className="text-[13px] text-[#4B5850]">
@@ -334,21 +324,21 @@ export default function OwnerDashboardPage() {
               to="/owner/tagihan"
               className="inline-flex items-center px-2.75 py-1 rounded-full text-[11.5px] font-bold bg-[#FDF0D5] text-[#9A5B00]"
             >
-              {pendingVerifications.length} Bukti ({formatRp(pendingVerificationsAmount)}) →
+              {pendingVerifications.length} Bukti ({formatRp(pendingVerificationsAmount)})
             </Link>
           </div>
         </div>
 
         {/* Tunggakan & Keluhan Card */}
-        <div className="bg-white border border-[#E5E1D8] rounded-3xl p-6 sm:px-6.5 shadow-[0_1px_2px_rgba(17,42,28,0.04),0_6px_16px_rgba(17,42,28,0.03)] flex flex-col justify-between">
+        <div className="bg-white border border-[#E5E1D8] rounded-2xl p-6 sm:px-6.5 flex flex-col justify-between">
           <div>
-            <div className="text-[11.5px] font-bold uppercase tracking-[0.07em] text-[#7A867E] flex items-center justify-between">
-              <span>TUNGGAKAN & KELUHAN AKTIF</span>
+            <div className="text-[13px] font-semibold text-[#7A867E] flex items-center justify-between">
+              <span>Tunggakan & keluhan aktif</span>
               <span className="inline-flex items-center px-2.75 py-1 rounded-full text-[11.5px] font-bold bg-[#FEE2E2] text-[#B91C1C]">
                 Perlu Tindakan
               </span>
             </div>
-            <div className="font-['JetBrains_Mono',monospace] text-[32px] font-bold text-[#B91C1C] tracking-[-0.02em] mt-2.5 mb-1 leading-[1.1]">
+            <div className="tabular-nums text-[32px] font-bold text-[#B91C1C] tracking-[-0.02em] mt-2.5 mb-1 leading-[1.1]">
               {formatRp(totalOverdue)}
             </div>
             <p className="text-[13px] text-[#4B5850]">
@@ -362,14 +352,14 @@ export default function OwnerDashboardPage() {
               className="inline-flex items-center px-2.75 py-1 rounded-full text-[11.5px] font-bold bg-[#FEE2E2] text-[#B91C1C]"
             >
               {emergencyComplaints.length} Darurat ·{' '}
-              {Math.max(0, openComplaints.length - emergencyComplaints.length)} Biasa →
+              {Math.max(0, openComplaints.length - emergencyComplaints.length)} Biasa
             </Link>
           </div>
         </div>
       </div>
 
       {/* Operational Priority Queue */}
-      <div className="bg-white border border-[#E5E1D8] rounded-3xl shadow-[0_1px_2px_rgba(17,42,28,0.04),0_6px_16px_rgba(17,42,28,0.03)] overflow-hidden mb-6">
+      <div className="bg-white border border-[#E5E1D8] rounded-2xl overflow-hidden mb-6">
         <div className="px-6.5 py-5 border-b border-[#E5E1D8] flex items-center justify-between flex-wrap gap-3.5">
           <h2 className="font-['Fraunces',Georgia,serif] text-[19px] font-bold text-[#112A1C]">
             Antrean Prioritas Hari Ini
@@ -383,19 +373,19 @@ export default function OwnerDashboardPage() {
           <table className="w-full border-collapse">
             <thead>
               <tr>
-                <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-3.25 px-5.5 border-b border-[#E5E1D8] text-left">
+                <th className="bg-[#FDFCF9] text-[#7A867E] text-[12.5px] font-semibold py-3 px-5.5 border-b border-[#E5E1D8] text-left">
                   Kategori
                 </th>
-                <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-3.25 px-5.5 border-b border-[#E5E1D8] text-left">
+                <th className="bg-[#FDFCF9] text-[#7A867E] text-[12.5px] font-semibold py-3 px-5.5 border-b border-[#E5E1D8] text-left">
                   Unit & Penghuni
                 </th>
-                <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-3.25 px-5.5 border-b border-[#E5E1D8] text-left">
+                <th className="bg-[#FDFCF9] text-[#7A867E] text-[12.5px] font-semibold py-3 px-5.5 border-b border-[#E5E1D8] text-left">
                   Deskripsi / Nominal
                 </th>
-                <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-3.25 px-5.5 border-b border-[#E5E1D8] text-left">
+                <th className="bg-[#FDFCF9] text-[#7A867E] text-[12.5px] font-semibold py-3 px-5.5 border-b border-[#E5E1D8] text-left">
                   Status
                 </th>
-                <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-3.25 px-5.5 border-b border-[#E5E1D8] text-left">
+                <th className="bg-[#FDFCF9] text-[#7A867E] text-[12.5px] font-semibold py-3 px-5.5 border-b border-[#E5E1D8] text-left">
                   Tindakan
                 </th>
               </tr>
@@ -422,7 +412,7 @@ export default function OwnerDashboardPage() {
                     <td className="py-4 px-5.5 text-[13.5px]">
                       {item.is_money ? (
                         <>
-                          <span className="font-['JetBrains_Mono',monospace] font-bold text-[#112A1C]">
+                          <span className="tabular-nums font-bold text-[#112A1C]">
                             {item.desc}
                           </span>{' '}
                           {item.desc_note}
@@ -458,14 +448,14 @@ export default function OwnerDashboardPage() {
 
       {/* Bottom Split 2: Daftar Penunggak & Pola Kerusakan (F-DASH-02 & F-DASH-03) */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5.5">
-        <div className="bg-white border border-[#E5E1D8] rounded-3xl shadow-[0_1px_2px_rgba(17,42,28,0.04),0_6px_16px_rgba(17,42,28,0.03)] overflow-hidden">
+        <div className="bg-white border border-[#E5E1D8] rounded-2xl overflow-hidden">
           <div className="px-6.5 py-5 border-b border-[#E5E1D8] flex items-center justify-between">
             <h2 className="font-['Fraunces',Georgia,serif] text-[19px] font-bold text-[#112A1C]">
               Daftar Penunggak
             </h2>
             <Link
               to="/owner/tagihan"
-              className="px-3.25 py-1.5 rounded-full text-[12px] font-bold bg-white text-[#112A1C] border border-[#D3CEC2] hover:border-[#14532D]"
+              className="px-3.25 py-1.5 rounded-lg text-[12px] font-semibold bg-white text-[#112A1C] border border-[#D3CEC2] hover:border-[#14532D]"
             >
               Lihat Semua
             </Link>
@@ -474,16 +464,16 @@ export default function OwnerDashboardPage() {
             <table className="w-full border-collapse">
               <thead>
                 <tr>
-                  <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-3.25 px-5.5 border-b border-[#E5E1D8] text-left">
+                  <th className="bg-[#FDFCF9] text-[#7A867E] text-[12.5px] font-semibold py-3 px-5.5 border-b border-[#E5E1D8] text-left">
                     Penyewa
                   </th>
-                  <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-3.25 px-5.5 border-b border-[#E5E1D8] text-left">
+                  <th className="bg-[#FDFCF9] text-[#7A867E] text-[12.5px] font-semibold py-3 px-5.5 border-b border-[#E5E1D8] text-left">
                     Kamar
                   </th>
-                  <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-3.25 px-5.5 border-b border-[#E5E1D8] text-left">
+                  <th className="bg-[#FDFCF9] text-[#7A867E] text-[12.5px] font-semibold py-3 px-5.5 border-b border-[#E5E1D8] text-left">
                     Nominal
                   </th>
-                  <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-3.25 px-5.5 border-b border-[#E5E1D8] text-left">
+                  <th className="bg-[#FDFCF9] text-[#7A867E] text-[12.5px] font-semibold py-3 px-5.5 border-b border-[#E5E1D8] text-left">
                     Keterlambatan
                   </th>
                 </tr>
@@ -503,11 +493,11 @@ export default function OwnerDashboardPage() {
                         <span className="text-[12px] text-[#7A867E] block mt-0.5">{d.phone}</span>
                       </td>
                       <td className="py-4 px-5.5 text-[13.5px]">
-                        <span className="inline-flex items-center px-2.75 py-1 rounded-full text-[11.5px] font-bold font-['JetBrains_Mono',monospace] bg-[#F1EDE3] text-[#4B5850]">
+                        <span className="inline-flex items-center px-2.75 py-1 rounded-full text-[11.5px] font-bold tabular-nums bg-[#F1EDE3] text-[#4B5850]">
                           {d.room}
                         </span>
                       </td>
-                      <td className="py-4 px-5.5 text-[13.5px] font-['JetBrains_Mono',monospace] font-bold text-[#112A1C]">
+                      <td className="py-4 px-5.5 text-[13.5px] tabular-nums font-bold text-[#112A1C]">
                         {formatRp(d.amount)}
                       </td>
                       <td className="py-4 px-5.5 text-[13.5px]">
@@ -523,14 +513,14 @@ export default function OwnerDashboardPage() {
           </div>
         </div>
 
-        <div className="bg-white border border-[#E5E1D8] rounded-3xl shadow-[0_1px_2px_rgba(17,42,28,0.04),0_6px_16px_rgba(17,42,28,0.03)] overflow-hidden">
+        <div className="bg-white border border-[#E5E1D8] rounded-2xl overflow-hidden">
           <div className="px-6.5 py-5 border-b border-[#E5E1D8] flex items-center justify-between">
             <h2 className="font-['Fraunces',Georgia,serif] text-[19px] font-bold text-[#112A1C]">
               Pola Kerusakan (6 Bulan Terakhir)
             </h2>
             <Link
               to="/owner/keluhan"
-              className="px-3.25 py-1.5 rounded-full text-[12px] font-bold bg-white text-[#112A1C] border border-[#D3CEC2] hover:border-[#14532D]"
+              className="px-3.25 py-1.5 rounded-lg text-[12px] font-semibold bg-white text-[#112A1C] border border-[#D3CEC2] hover:border-[#14532D]"
             >
               Riwayat Keluhan
             </Link>
@@ -539,16 +529,16 @@ export default function OwnerDashboardPage() {
             <table className="w-full border-collapse">
               <thead>
                 <tr>
-                  <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-3.25 px-5.5 border-b border-[#E5E1D8] text-left">
+                  <th className="bg-[#FDFCF9] text-[#7A867E] text-[12.5px] font-semibold py-3 px-5.5 border-b border-[#E5E1D8] text-left">
                     Fasilitas / Unit
                   </th>
-                  <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-3.25 px-5.5 border-b border-[#E5E1D8] text-left">
+                  <th className="bg-[#FDFCF9] text-[#7A867E] text-[12.5px] font-semibold py-3 px-5.5 border-b border-[#E5E1D8] text-left">
                     Frekuensi
                   </th>
-                  <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-3.25 px-5.5 border-b border-[#E5E1D8] text-left">
+                  <th className="bg-[#FDFCF9] text-[#7A867E] text-[12.5px] font-semibold py-3 px-5.5 border-b border-[#E5E1D8] text-left">
                     Biaya Total
                   </th>
-                  <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-3.25 px-5.5 border-b border-[#E5E1D8] text-left">
+                  <th className="bg-[#FDFCF9] text-[#7A867E] text-[12.5px] font-semibold py-3 px-5.5 border-b border-[#E5E1D8] text-left">
                     Indikator
                   </th>
                 </tr>
@@ -567,10 +557,10 @@ export default function OwnerDashboardPage() {
                         <span className="font-bold text-[#112A1C] block">{fi.facility}</span>
                         <span className="text-[12px] text-[#7A867E] block mt-0.5">{fi.note}</span>
                       </td>
-                      <td className="py-4 px-5.5 text-[13.5px] font-['JetBrains_Mono',monospace] font-bold text-[#112A1C]">
+                      <td className="py-4 px-5.5 text-[13.5px] tabular-nums font-bold text-[#112A1C]">
                         {fi.frequency}
                       </td>
-                      <td className="py-4 px-5.5 text-[13.5px] font-['JetBrains_Mono',monospace]">
+                      <td className="py-4 px-5.5 text-[13.5px] tabular-nums">
                         {formatRp(fi.total_cost)}
                       </td>
                       <td className="py-4 px-5.5 text-[13.5px]">

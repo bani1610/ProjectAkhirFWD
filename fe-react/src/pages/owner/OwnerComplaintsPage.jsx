@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { api, openFile } from '../../lib/api';
+import Modal from '../../components/owner/Modal';
 
 export default function OwnerComplaintsPage() {
   const outlet = useOutletContext() || {};
@@ -133,10 +134,6 @@ export default function OwnerComplaintsPage() {
     <>
       <div className="flex items-end justify-between flex-wrap gap-5 pb-6.5 mb-7 border-b border-[#E5E1D8]">
         <div>
-          <div className="inline-flex items-center gap-2 text-[11px] font-bold tracking-widest uppercase text-[#1B6B3A] mb-2">
-            <span className="w-4.5 h-0.5 bg-[#F5A623] rounded-xs" />
-            COMPLAINTS & ROOT CAUSE LOG
-          </div>
           <h1 className="font-['Fraunces',Georgia,serif] text-[32px] font-bold text-[#112A1C] leading-[1.15] tracking-tight">
             Keluhan Penghuni & Akar Masalah
           </h1>
@@ -146,7 +143,7 @@ export default function OwnerComplaintsPage() {
         </div>
       </div>
 
-      <div className="bg-white border border-[#E5E1D8] rounded-3xl shadow-[0_1px_2px_rgba(17,42,28,0.04),0_6px_16px_rgba(17,42,28,0.03)] overflow-hidden">
+      <div className="bg-white border border-[#E5E1D8] rounded-2xl overflow-hidden">
         <div className="px-6.5 py-5 border-b border-[#E5E1D8] flex items-center justify-between flex-wrap gap-3.5">
           <h2 className="font-['Fraunces',Georgia,serif] text-[19px] font-bold text-[#112A1C]">
             Daftar Tiket Keluhan
@@ -154,7 +151,7 @@ export default function OwnerComplaintsPage() {
           <select
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
-            className="bg-[#F8F6F1] border border-[#E5E1D8] rounded-full px-4 py-2 text-[13px] text-[#112A1C] outline-none"
+            className="bg-white border border-[#D9D4C7] rounded-lg px-3 h-10 text-[13px] text-[#112A1C] outline-none"
           >
             <option value="all">Semua Tiket</option>
             <option value="emergency">Urgensi Darurat</option>
@@ -170,22 +167,22 @@ export default function OwnerComplaintsPage() {
           <table className="w-full border-collapse">
             <thead>
               <tr>
-                <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-3.25 px-5.5 border-b border-[#E5E1D8] text-left">
+                <th className="bg-[#FDFCF9] text-[#7A867E] text-[12.5px] font-semibold py-3 px-5.5 border-b border-[#E5E1D8] text-left">
                   Urgensi
                 </th>
-                <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-3.25 px-5.5 border-b border-[#E5E1D8] text-left">
+                <th className="bg-[#FDFCF9] text-[#7A867E] text-[12.5px] font-semibold py-3 px-5.5 border-b border-[#E5E1D8] text-left">
                   Unit & Pelapor
                 </th>
-                <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-3.25 px-5.5 border-b border-[#E5E1D8] text-left">
+                <th className="bg-[#FDFCF9] text-[#7A867E] text-[12.5px] font-semibold py-3 px-5.5 border-b border-[#E5E1D8] text-left">
                   Keluhan & Fasilitas
                 </th>
-                <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-3.25 px-5.5 border-b border-[#E5E1D8] text-left">
+                <th className="bg-[#FDFCF9] text-[#7A867E] text-[12.5px] font-semibold py-3 px-5.5 border-b border-[#E5E1D8] text-left">
                   Status
                 </th>
-                <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-3.25 px-5.5 border-b border-[#E5E1D8] text-left">
+                <th className="bg-[#FDFCF9] text-[#7A867E] text-[12.5px] font-semibold py-3 px-5.5 border-b border-[#E5E1D8] text-left">
                   Biaya
                 </th>
-                <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-3.25 px-5.5 border-b border-[#E5E1D8] text-left">
+                <th className="bg-[#FDFCF9] text-[#7A867E] text-[12.5px] font-semibold py-3 px-5.5 border-b border-[#E5E1D8] text-left">
                   Aksi
                 </th>
               </tr>
@@ -261,7 +258,7 @@ export default function OwnerComplaintsPage() {
                           </span>
                         )}
                       </td>
-                      <td className="py-4 px-5.5 text-[13.5px] font-['JetBrains_Mono',monospace] font-bold text-[#112A1C]">
+                      <td className="py-4 px-5.5 text-[13.5px] tabular-nums font-bold text-[#112A1C]">
                         {c.repair_cost === null || c.repair_cost === undefined
                           ? '—'
                           : formatRp(c.repair_cost)}
@@ -270,13 +267,13 @@ export default function OwnerComplaintsPage() {
                         <button
                           type="button"
                           onClick={() => openInspect(c)}
-                          className={`px-3.25 py-1.5 rounded-full text-[12px] font-bold cursor-pointer ${
+                          className={`px-3.25 py-1.5 rounded-lg text-[12px] font-semibold cursor-pointer ${
                             isOpen
-                              ? 'bg-[#14532D] text-white'
+                              ? 'bg-[#14532D] text-white hover:bg-[#0F3F22]'
                               : 'bg-white text-[#112A1C] border border-[#D3CEC2] hover:border-[#14532D]'
                           }`}
                         >
-                          {isOpen ? 'Bandingkan Foto & Selesaikan' : 'Detail Log'}
+                          {isOpen ? 'Tangani' : 'Lihat'}
                         </button>
                       </td>
                     </tr>
@@ -290,26 +287,13 @@ export default function OwnerComplaintsPage() {
 
       {/* Drawer Side-by-Side Photo Comparison & Root Cause */}
       {selected && (
-        <div className="fixed inset-0 z-200 bg-[#0B331C]/40 backdrop-blur-xs flex justify-end">
-          <div className="w-full max-w-155 bg-white h-full overflow-y-auto shadow-[0_18px_40px_-10px_rgba(11,51,28,0.16)] flex flex-col">
-            <div className="px-6.5 py-5.5 border-b border-[#E5E1D8] flex items-center justify-between bg-[#FDFCF9]">
-              <h3 className="font-['Fraunces',Georgia,serif] text-[20px] font-bold text-[#112A1C]">
-                Inspeksi & Penyelesaian Keluhan — Kamar {selected.room?.number || selected.room_number || '-'}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setSelected(null)}
-                className="w-8.5 h-8.5 rounded-full border border-[#E5E1D8] bg-white text-[#112A1C] text-[18px] cursor-pointer"
-              >
-                &times;
-              </button>
-            </div>
+        <Modal bare size="lg" title={<>Keluhan kamar {selected.room?.number || selected.room_number || '-'}</>} onClose={() => setSelected(null)} dismissible={false}>
             <form onSubmit={handleSaveInspection} className="flex-1 flex flex-col">
               <div className="p-6 sm:px-6.5 flex-1 flex flex-col gap-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="rounded-xl p-3.5 border border-[#E5E1D8] bg-[#FDFCF9]">
                     <div className="text-[11px] font-bold text-[#1B6B3A] mb-1">
-                      KONDISI AWAL ({formatDate(baselineFacility?.recorded_at)})
+                      Kondisi awal ({formatDate(baselineFacility?.recorded_at)})
                     </div>
                     <p className="text-[12.5px] text-[#4B5850]">
                       {baselineFacility?.note || 'Tidak ada catatan kondisi awal khusus untuk fasilitas ini.'}
@@ -326,7 +310,7 @@ export default function OwnerComplaintsPage() {
                   </div>
                   <div className="rounded-xl p-3.5 border border-[#FECACA] bg-[#FFF7F7]">
                     <div className="text-[11px] font-bold text-[#B91C1C] mb-1">
-                      BUKTI KELUHAN ({formatDate(selected.created_at)})
+                      Bukti keluhan ({formatDate(selected.created_at)})
                     </div>
                     <p className="text-[12.5px] text-[#4B5850]">{selected.description}</p>
                     {Array.isArray(selected.photos) && selected.photos.length > 0 && (
@@ -348,11 +332,11 @@ export default function OwnerComplaintsPage() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   <div className="flex flex-col gap-1.5">
-                    <label className="text-[12.5px] font-bold text-[#112A1C]">Status Penanganan</label>
+                    <label className="text-[13px] font-semibold text-[#112A1C]">Status Penanganan</label>
                     <select
                       value={form.status}
                       onChange={(e) => setForm({ ...form, status: e.target.value })}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
+                      className="w-full px-3 py-2.5 rounded-lg border border-[#D9D4C7] bg-white focus:outline-none focus:border-[#1B6B3A] focus:ring-3 focus:ring-[#1B6B3A]/15 text-[13.5px] text-[#112A1C]"
                     >
                       <option value="resolved">Selesai (Minta Konfirmasi Penyewa)</option>
                       <option value="in_progress">Diproses</option>
@@ -360,13 +344,13 @@ export default function OwnerComplaintsPage() {
                     </select>
                   </div>
                   <div className="flex flex-col gap-1.5">
-                    <label className="text-[12.5px] font-bold text-[#112A1C]">
-                      Kategori Penyebab (Root Cause)
+                    <label className="text-[13px] font-semibold text-[#112A1C]">
+                      Kategori Penyebab
                     </label>
                     <select
                       value={form.root_cause_category}
                       onChange={(e) => setForm({ ...form, root_cause_category: e.target.value })}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
+                      className="w-full px-3 py-2.5 rounded-lg border border-[#D9D4C7] bg-white focus:outline-none focus:border-[#1B6B3A] focus:ring-3 focus:ring-[#1B6B3A]/15 text-[13.5px] text-[#112A1C]"
                     >
                       <option value="normal_wear">Usia / pemakaian wajar</option>
                       <option value="tenant_misuse">Kesalahan pemakaian penyewa</option>
@@ -378,8 +362,8 @@ export default function OwnerComplaintsPage() {
                 </div>
 
                 <div className="flex flex-col gap-1.5">
-                  <label className="text-[12.5px] font-bold text-[#112A1C]">
-                    Catatan Penyebab (Root Cause Note)
+                  <label className="text-[13px] font-semibold text-[#112A1C]">
+                    Catatan Penyebab
                   </label>
                   <textarea
                     rows={2}
@@ -387,12 +371,12 @@ export default function OwnerComplaintsPage() {
                     placeholder="Contoh: Kapasitor kipas sudah lemah karena usia pemakaian."
                     value={form.root_cause_note}
                     onChange={(e) => setForm({ ...form, root_cause_note: e.target.value })}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
+                    className="w-full px-3 py-2.5 rounded-lg border border-[#D9D4C7] bg-white focus:outline-none focus:border-[#1B6B3A] focus:ring-3 focus:ring-[#1B6B3A]/15 text-[13.5px] text-[#112A1C]"
                   />
                 </div>
 
                 <div className="flex flex-col gap-1.5">
-                  <label className="text-[12.5px] font-bold text-[#112A1C]">
+                  <label className="text-[13px] font-semibold text-[#112A1C]">
                     Tindakan Perbaikan yang Dilakukan
                   </label>
                   <textarea
@@ -401,13 +385,13 @@ export default function OwnerComplaintsPage() {
                     placeholder="Contoh: Selang pembuangan AC dibersihkan & dites."
                     value={form.action_taken}
                     onChange={(e) => setForm({ ...form, action_taken: e.target.value })}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
+                    className="w-full px-3 py-2.5 rounded-lg border border-[#D9D4C7] bg-white focus:outline-none focus:border-[#1B6B3A] focus:ring-3 focus:ring-[#1B6B3A]/15 text-[13.5px] text-[#112A1C]"
                   />
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   <div className="flex flex-col gap-1.5">
-                    <label className="text-[12.5px] font-bold text-[#112A1C]">
+                    <label className="text-[13px] font-semibold text-[#112A1C]">
                       Biaya Perbaikan (Rp, boleh 0)
                     </label>
                     <input
@@ -416,11 +400,11 @@ export default function OwnerComplaintsPage() {
                       min={0}
                       value={form.repair_cost}
                       onChange={(e) => setForm({ ...form, repair_cost: e.target.value })}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] font-['JetBrains_Mono',monospace] text-[13.5px] text-[#112A1C]"
+                      className="w-full px-3 py-2.5 rounded-lg border border-[#D9D4C7] bg-white focus:outline-none focus:border-[#1B6B3A] focus:ring-3 focus:ring-[#1B6B3A]/15 tabular-nums text-[13.5px] text-[#112A1C]"
                     />
                   </div>
                   <div className="flex flex-col gap-1.5">
-                    <label className="text-[12.5px] font-bold text-[#112A1C]">
+                    <label className="text-[13px] font-semibold text-[#112A1C]">
                       Komentar untuk Penyewa
                     </label>
                     <input
@@ -428,30 +412,29 @@ export default function OwnerComplaintsPage() {
                       placeholder="Pesan konfirmasi ke penyewa..."
                       value={form.comment}
                       onChange={(e) => setForm({ ...form, comment: e.target.value })}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
+                      className="w-full px-3 py-2.5 rounded-lg border border-[#D9D4C7] bg-white focus:outline-none focus:border-[#1B6B3A] focus:ring-3 focus:ring-[#1B6B3A]/15 text-[13.5px] text-[#112A1C]"
                     />
                   </div>
                 </div>
               </div>
-              <div className="px-6.5 py-4.5 border-t border-[#E5E1D8] bg-[#FDFCF9] flex justify-end gap-2.5">
+              <div className="sticky bottom-0 mt-auto px-6.5 py-4 border-t border-[#E5E1D8] bg-[#FBFAF7] flex justify-end gap-2.5">
                 <button
                   type="button"
                   onClick={() => setSelected(null)}
-                  className="px-4.5 py-2.5 rounded-full text-[13px] font-bold bg-white text-[#112A1C] border border-[#D3CEC2] cursor-pointer"
+                  className="px-4.5 py-2.5 rounded-lg text-[13px] font-semibold bg-white text-[#112A1C] border border-[#D3CEC2] cursor-pointer"
                 >
                   Tutup
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
-                  className="px-4.5 py-2.5 rounded-full text-[13px] font-bold bg-[#14532D] text-white disabled:opacity-60 cursor-pointer"
+                  className="px-4.5 py-2.5 rounded-lg text-[13px] font-semibold bg-[#14532D] text-white disabled:opacity-60 cursor-pointer"
                 >
                   {saving ? 'Menyimpan...' : 'Simpan & Tandai Selesai'}
                 </button>
               </div>
             </form>
-          </div>
-        </div>
+        </Modal>
       )}
     </>
   );
