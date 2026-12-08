@@ -357,9 +357,9 @@ export default function OwnerBillsPage() {
                       <button
  type="button"
  onClick={() => openFile(pendingPayment.proof_url).catch(() => notify('Gagal membuka bukti transfer.'))}
- className="text-xs font-semibold text-[#1B6B3A] underline cursor-pointer"
+ className="text-xs font-bold text-[#1B6B3A] underline cursor-pointer"
  >
-                        Buka Lampiran Bukti Transfer
+                        Buka Lampiran Bukti Transfer →
                       </button>
                     </div>
                   )}

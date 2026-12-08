@@ -302,9 +302,9 @@ export default function OwnerComplaintsPage() {
                       <button
  type="button"
  onClick={() => openFile(baselineFacility.photo_url).catch(() => notify('Gagal membuka foto.'))}
- className="inline-block mt-2 text-xs font-semibold text-[#1B6B3A] underline cursor-pointer"
+ className="inline-block mt-2 text-xs font-bold text-[#1B6B3A] underline cursor-pointer"
  >
-                        Lihat Foto Awal
+                        Lihat Foto Awal →
                       </button>
                     )}
                   </div>
@@ -320,7 +320,7 @@ export default function OwnerComplaintsPage() {
                             key={p.id || idx}
                             type="button"
                             onClick={() => openFile(p.url).catch(() => notify('Gagal membuka foto.'))}
-                            className="text-xs font-semibold text-[#B91C1C] underline cursor-pointer"
+                            className="text-xs font-bold text-[#B91C1C] underline cursor-pointer"
                           >
                             Foto #{idx + 1}
                           </button>

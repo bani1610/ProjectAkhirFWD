@@ -1,4 +1,4 @@
-import { Fragment, useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useOutletContext, useSearchParams } from 'react-router-dom';
 import { api, openFile } from '../../lib/api';
 import Modal from '../../components/owner/Modal';
@@ -6,7 +6,6 @@ import ActionMenu from '../../components/owner/ActionMenu';
 import ConditionHistoryModal from '../../components/owner/ConditionHistoryModal';
 
 const CONDITION_LABEL = { good: 'Baik', fair: 'Kurang baik', damaged: 'Rusak' };
-const CONDITION_DOT = { good: 'bg-[#14532D]', fair: 'bg-[#C27803]', damaged: 'bg-[#B42318]' };
 
 export default function OwnerFacilitiesPage() {
   const outlet = useOutletContext() || {};
@@ -442,63 +441,98 @@ export default function OwnerFacilitiesPage() {
                       </td>
                     </tr>
                   ) : (
-                    filteredLogs.map((item, i) => {
+                    filteredLogs.map((item) => {
                       const openHistory = () =>
                         setHistory({
                           title: item.facility_name,
                           subtitle: `Kamar ${item.room_number}`,
                           url: `/owner/rooms/${item.room_id}/facilities/${item.facility_id}/condition-histories`,
                         });
-                      const newRoom = i === 0 || filteredLogs[i - 1].room_number !== item.room_number;
                       return (
-                        <Fragment key={item.id}>
-                          {newRoom && (
-                            <tr>
-                              <th colSpan={4} scope="colgroup" className="text-left bg-[#F6F4EE] px-5 py-2 text-[13px] font-semibold text-[#112A1C] border-b border-[#E5E1D8]">
-                                Kamar {item.room_number}
-                              </th>
-                            </tr>
-                          )}
-                          <tr onClick={openHistory} className="hover:bg-[#FBFAF7] border-b border-[#ECE8DF] last:border-b-0 cursor-pointer">
-                            <td className="py-3 px-5 text-[13.5px]">
-                              <span className="text-[#112A1C] block">{item.facility_name}</span>
-                              {item.note && item.note !== 'Kondisi awal saat pendataan.' && (
-                                <span className="text-[12.5px] text-[#6B766F] block mt-0.5">{item.note}</span>
-                              )}
-                            </td>
-                            <td className="py-3 px-5 text-[13.5px] whitespace-nowrap">
-                              <span className="inline-flex items-center gap-2">
-                                <span aria-hidden="true" className={`w-2 h-2 rounded-full ${CONDITION_DOT[item.condition_status] || 'bg-[#C9C3B5]'}`} />
-                                {CONDITION_LABEL[item.condition_status] || item.condition_status}
+                        <tr
+                          key={item.id}
+                          onClick={openHistory}
+                          className="hover:bg-[#FDFCF9] border-b border-[#E5E1D8] last:border-b-0 cursor-pointer"
+                        >
+                          <td className="py-4 px-5 text-[13.5px]">
+                            <span className="font-bold text-[#112A1C] block">
+                              Kamar {item.room_number} · {item.facility_name}
+                            </span>
+                            <span className="text-[12px] text-[#7A867E] block mt-0.5">{item.note || '—'}</span>
+                          </td>
+                          <td className="py-4 px-5 text-[13.5px] whitespace-nowrap">
+                            {item.condition_status === 'good' && (
+                              <span className="px-2.75 py-1 rounded-full text-[11.5px] font-bold bg-[#E5F1EA] text-[#14532D]">
+                                Baik
                               </span>
-                            </td>
-                            <td className="py-3 px-5 text-[13px] text-[#6B766F] whitespace-nowrap">
+                            )}
+                            {item.condition_status === 'fair' && (
+                              <span className="px-2.75 py-1 rounded-full text-[11.5px] font-bold bg-[#FDF0D5] text-[#9A5B00]">
+                                Kurang baik
+                              </span>
+                            )}
+                            {item.condition_status === 'damaged' && (
+                              <span className="px-2.75 py-1 rounded-full text-[11.5px] font-bold bg-[#FEE2E2] text-[#B91C1C]">
+                                Rusak
+                              </span>
+                            )}
+                            {!CONDITION_LABEL[item.condition_status] && item.condition_status}
+                          </td>
+                          <td className="py-4 px-5 text-[12.5px]">
+                            <span className="font-['JetBrains_Mono',monospace] text-[#112A1C] block">
                               {formatDate(item.recorded_at || item.created_at)}
-                              {item.photo_url && (
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    openFile(item.photo_url).catch(() => notify('Gagal membuka foto.'));
-                                  }}
-                                  className="ml-2 font-semibold text-[#14532D] hover:underline cursor-pointer"
-                                >
-                                  Foto
-                                </button>
-                              )}
-                            </td>
-                            <td className="py-2 pl-2 pr-3 text-right" onClick={(e) => e.stopPropagation()}>
-                              <ActionMenu
-                                label={`Aksi untuk ${item.facility_name} kamar ${item.room_number}`}
-                                items={[
-                                  { label: 'Riwayat kondisi', onSelect: openHistory },
-                                  { label: 'Ubah kondisi awal', onSelect: () => openEditBaselineDrawer(item) },
-                                  { label: 'Hapus', danger: true, onSelect: () => handleDeleteBaseline(item) },
-                                ]}
-                              />
-                            </td>
-                          </tr>
-                        </Fragment>
+                            </span>
+                            {item.photo_url ? (
+                              <button
+                                type="button"
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  openFile(item.photo_url).catch(() => notify('Gagal membuka foto.'));
+                                }}
+                                className="inline-block mt-1 text-[11.5px] font-bold text-[#1B6B3A] underline cursor-pointer"
+                              >
+                                Lihat Foto Pembanding →
+                              </button>
+                            ) : (
+                              <span className="text-[11.5px] text-[#7A867E]">Tanpa foto</span>
+                            )}
+                          </td>
+                          <td className="py-4 px-5 text-[13.5px] text-right whitespace-nowrap">
+                            <div className="inline-flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  openHistory();
+                                }}
+                                className="px-3 py-1 rounded-full text-[12px] font-bold bg-white text-[#112A1C] border border-[#D3CEC2] hover:border-[#14532D] cursor-pointer"
+                              >
+                                Riwayat
+                              </button>
+                              <button
+                                type="button"
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  openEditBaselineDrawer(item);
+                                }}
+                                className="px-3 py-1 rounded-full text-[12px] font-bold bg-white text-[#112A1C] border border-[#D3CEC2] hover:border-[#14532D] cursor-pointer"
+                              >
+                                Ubah
+                              </button>
+                              <button
+                                type="button"
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  handleDeleteBaseline(item);
+                                }}
+                                disabled={saving}
+                                className="px-3 py-1 rounded-full text-[12px] font-bold bg-white text-[#B91C1C] border border-[#FCA5A5] hover:bg-[#FEE2E2] cursor-pointer"
+                              >
+                                Hapus
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
                       );
                     })
                   )}

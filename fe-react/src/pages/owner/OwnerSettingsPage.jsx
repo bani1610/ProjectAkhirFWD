@@ -86,7 +86,11 @@ export default function OwnerSettingsPage() {
   return (
     <>
       <div className="flex items-end justify-between flex-wrap gap-5 pb-6.5 mb-7 border-b border-[#E5E1D8]">
-        <div>
+        <div>
+          <div className="inline-flex items-center gap-2 text-[11px] font-bold tracking-widest uppercase text-[#1B6B3A] mb-2">
+            <span className="w-4.5 h-0.5 bg-[#F5A623] rounded-xs" />
+            SYSTEM SETTINGS & SCHEDULER LOGS
+          </div>
           <h1 className="font-['Fraunces',Georgia,serif] text-[32px] font-bold text-[#112A1C] leading-[1.15] tracking-tight">
             Pengaturan Kost & Log Pengingat
           </h1>
@@ -101,7 +105,7 @@ export default function OwnerSettingsPage() {
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5.5">
           {/* Form Settings */}
-          <div className="bg-white border border-[#E5E1D8] rounded-2xl overflow-hidden">
+          <div className="bg-white border border-[#E5E1D8] rounded-3xl shadow-[0_1px_2px_rgba(17,42,28,0.04),0_6px_16px_rgba(17,42,28,0.03)] overflow-hidden">
             <div className="px-6.5 py-5 border-b border-[#E5E1D8]">
               <h2 className="font-['Fraunces',Georgia,serif] text-[19px] font-bold text-[#112A1C]">
                 Identitas, Rekening & Tata Tertib
@@ -111,57 +115,57 @@ export default function OwnerSettingsPage() {
               <div className="p-6 sm:px-6.5 flex flex-col gap-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   <div className="flex flex-col gap-1.5">
-                    <label className="text-[13px] font-semibold text-[#112A1C]">Nama Properti Kost</label>
+                    <label className="text-[12.5px] font-bold text-[#112A1C]">Nama Properti Kost</label>
                     <input
                       type="text"
                       value={settings.kost_name}
                       onChange={(e) => setSettings({ ...settings, kost_name: e.target.value })}
-                      className="w-full px-3 py-2.5 rounded-lg border border-[#D9D4C7] bg-white focus:outline-none focus:border-[#1B6B3A] focus:ring-3 focus:ring-[#1B6B3A]/15 text-[13.5px] text-[#112A1C]"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
                     />
                   </div>
                   <div className="flex flex-col gap-1.5">
-                    <label className="text-[13px] font-semibold text-[#112A1C]">Alamat Kost</label>
+                    <label className="text-[12.5px] font-bold text-[#112A1C]">Alamat Kost</label>
                     <input
                       type="text"
                       value={settings.kost_address}
                       onChange={(e) => setSettings({ ...settings, kost_address: e.target.value })}
-                      className="w-full px-3 py-2.5 rounded-lg border border-[#D9D4C7] bg-white focus:outline-none focus:border-[#1B6B3A] focus:ring-3 focus:ring-[#1B6B3A]/15 text-[13.5px] text-[#112A1C]"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                   <div className="flex flex-col gap-1.5">
-                    <label className="text-[13px] font-semibold text-[#112A1C]">Bank</label>
+                    <label className="text-[12.5px] font-bold text-[#112A1C]">Bank</label>
                     <input
                       type="text"
                       value={settings.bank_name}
                       onChange={(e) => setSettings({ ...settings, bank_name: e.target.value })}
-                      className="w-full px-3 py-2.5 rounded-lg border border-[#D9D4C7] bg-white focus:outline-none focus:border-[#1B6B3A] focus:ring-3 focus:ring-[#1B6B3A]/15 text-[13.5px] text-[#112A1C]"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
                     />
                   </div>
                   <div className="flex flex-col gap-1.5">
-                    <label className="text-[13px] font-semibold text-[#112A1C]">Nomor Rekening</label>
+                    <label className="text-[12.5px] font-bold text-[#112A1C]">Nomor Rekening</label>
                     <input
                       type="text"
                       value={settings.bank_account_number}
                       onChange={(e) => setSettings({ ...settings, bank_account_number: e.target.value })}
-                      className="w-full px-3 py-2.5 rounded-lg border border-[#D9D4C7] bg-white focus:outline-none focus:border-[#1B6B3A] focus:ring-3 focus:ring-[#1B6B3A]/15 tabular-nums text-[13.5px] text-[#112A1C]"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] font-['JetBrains_Mono',monospace] text-[13.5px] text-[#112A1C]"
                     />
                   </div>
                   <div className="flex flex-col gap-1.5">
-                    <label className="text-[13px] font-semibold text-[#112A1C]">Atas Nama</label>
+                    <label className="text-[12.5px] font-bold text-[#112A1C]">Atas Nama</label>
                     <input
                       type="text"
                       value={settings.bank_account_name}
                       onChange={(e) => setSettings({ ...settings, bank_account_name: e.target.value })}
-                      className="w-full px-3 py-2.5 rounded-lg border border-[#D9D4C7] bg-white focus:outline-none focus:border-[#1B6B3A] focus:ring-3 focus:ring-[#1B6B3A]/15 text-[13.5px] text-[#112A1C]"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
                     />
                   </div>
                 </div>
 
                 <div className="flex flex-col gap-1.5">
-                  <label className="text-[13px] font-semibold text-[#112A1C]">
+                  <label className="text-[12.5px] font-bold text-[#112A1C]">
                     Peraturan Kost (Tampil di Halaman Penyewa)
                   </label>
                   <textarea
@@ -170,7 +174,7 @@ export default function OwnerSettingsPage() {
                     maxLength={10000}
                     value={settings.kost_rules}
                     onChange={(e) => setSettings({ ...settings, kost_rules: e.target.value })}
-                    className="w-full px-3 py-2.5 rounded-lg border border-[#D9D4C7] bg-white focus:outline-none focus:border-[#1B6B3A] focus:ring-3 focus:ring-[#1B6B3A]/15 text-[13.5px] text-[#112A1C]"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
                   />
                 </div>
 
@@ -178,7 +182,7 @@ export default function OwnerSettingsPage() {
                   <button
                     type="submit"
                     disabled={saving}
-                    className="px-4.5 py-2.5 rounded-lg text-[13px] font-semibold bg-[#14532D] text-white hover:bg-[#0B331C] disabled:opacity-60 cursor-pointer"
+                    className="px-4.5 py-2.5 rounded-full text-[13px] font-bold bg-[#14532D] text-white shadow-[0_4px_12px_rgba(20,83,45,0.18)] hover:bg-[#0B331C] disabled:opacity-60 cursor-pointer"
                   >
                     {saving ? 'Menyimpan...' : 'Simpan Perubahan'}
                   </button>
@@ -188,7 +192,7 @@ export default function OwnerSettingsPage() {
           </div>
 
           {/* Log Pengingat Otomatis */}
-          <div className="bg-white border border-[#E5E1D8] rounded-2xl overflow-hidden">
+          <div className="bg-white border border-[#E5E1D8] rounded-3xl shadow-[0_1px_2px_rgba(17,42,28,0.04),0_6px_16px_rgba(17,42,28,0.03)] overflow-hidden">
             <div className="px-6.5 py-5 border-b border-[#E5E1D8]">
               <h2 className="font-['Fraunces',Georgia,serif] text-[19px] font-bold text-[#112A1C]">
                 Log Pengingat Otomatis (07.00 WIB)
@@ -198,13 +202,13 @@ export default function OwnerSettingsPage() {
               <table className="w-full border-collapse">
                 <thead>
                   <tr>
-                    <th className="bg-[#FDFCF9] text-[#7A867E] text-[12.5px] font-semibold py-3 px-5.5 border-b border-[#E5E1D8] text-left">
+                    <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-3.25 px-5.5 border-b border-[#E5E1D8] text-left">
                       Jadwal & Penerima
                     </th>
-                    <th className="bg-[#FDFCF9] text-[#7A867E] text-[12.5px] font-semibold py-3 px-5.5 border-b border-[#E5E1D8] text-left">
+                    <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-3.25 px-5.5 border-b border-[#E5E1D8] text-left">
                       Ringkasan Pesan
                     </th>
-                    <th className="bg-[#FDFCF9] text-[#7A867E] text-[12.5px] font-semibold py-3 px-5.5 border-b border-[#E5E1D8] text-left">
+                    <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-3.25 px-5.5 border-b border-[#E5E1D8] text-left">
                       Status
                     </th>
                   </tr>
