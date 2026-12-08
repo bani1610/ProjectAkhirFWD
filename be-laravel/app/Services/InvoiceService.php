@@ -25,7 +25,10 @@ use Illuminate\Support\Collection;
  */
 class InvoiceService
 {
-    public function __construct(private readonly Notifier $notifier) {}
+    public function __construct(
+        private readonly Notifier $notifier,
+        private readonly RentCreditService $rentCredits,
+    ) {}
 
     /**
      * Hunian dalam satu rantai: hunian ini + hunian "moved" sebelumnya yang
@@ -172,6 +175,9 @@ class InvoiceService
             'due_date' => $start,
             'status' => Invoice::STATUS_UNPAID,
         ]);
+
+        $this->rentCredits->applyToInvoice($occupancy, $invoice);
+        $invoice->refresh();
 
         $this->notifier->send(
             $occupancy->user_id,

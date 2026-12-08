@@ -113,12 +113,13 @@ class RoomOccupancyStatusTest extends TestCase
         ]);
     }
 
-    public function test_pindah_kamar_mempertahankan_data_deposit_tenant(): void
+    public function test_pindah_kamar_memindahkan_saldo_kredit_sewa(): void
     {
         $this->occupancy->update([
             'deposit_amount' => 500000,
             'deposit_status' => 'received',
             'deposit_note' => 'Deposit sudah diterima',
+            'rent_credit_balance' => 500000,
         ]);
 
         $newRoom = Room::create([
@@ -143,14 +144,15 @@ class RoomOccupancyStatusTest extends TestCase
             'deposit_amount' => 500000,
             'deposit_status' => 'received',
             'deposit_note' => 'Deposit sudah diterima',
+            'rent_credit_balance' => 0,
         ]);
 
         $this->assertDatabaseHas('occupancies', [
             'user_id' => $this->tenant->id,
             'room_id' => $newRoom->id,
-            'deposit_amount' => 500000,
-            'deposit_status' => 'received',
-            'deposit_note' => 'Deposit sudah diterima',
+            'deposit_amount' => 0,
+            'deposit_status' => 'pending',
+            'rent_credit_balance' => 500000,
             'status' => Occupancy::STATUS_ACTIVE,
         ]);
     }

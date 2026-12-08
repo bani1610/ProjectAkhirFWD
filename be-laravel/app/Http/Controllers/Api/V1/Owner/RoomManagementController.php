@@ -115,10 +115,10 @@ class RoomManagementController extends Controller
         if (
             isset($validated['status']) &&
             $validated['status'] !== $room->status &&
-            $room->activeOccupancy()->exists()
+            ($room->activeOccupancy()->exists() || $room->status === Room::STATUS_RESERVED)
         ) {
             return ApiResponse::error(
-                'Status kamar tidak dapat diubah karena masih memiliki penghuni aktif.',
+                'Status kamar tidak dapat diubah karena masih memiliki penghuni atau reservasi aktif.',
                 409,
                 'ROOM_HAS_ACTIVE_OCCUPANCY'
             );
@@ -138,6 +138,14 @@ class RoomManagementController extends Controller
      */
     public function destroy(Room $room): JsonResponse
     {
+        if ($room->reservations()->exists()) {
+            return ApiResponse::error(
+                'Kamar tidak dapat dihapus karena memiliki riwayat reservasi.',
+                409,
+                'ROOM_HAS_RESERVATIONS'
+            );
+        }
+
         if ($room->occupancies()->exists()) {
             return ApiResponse::error(
                 'Kamar tidak dapat dihapus karena sudah memiliki riwayat penghuni.',

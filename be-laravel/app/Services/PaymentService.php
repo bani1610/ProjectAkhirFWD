@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\DB;
  * Alur pembayaran tagihan (API Specification 5.9, 5.10, 5.11).
  *
  * Aturan yang diterapkan:
- * - Pembayaran harus penuh; pembayaran sebagian tidak didukung.
+ * - Pembayaran harus melunasi seluruh saldo tersisa pada tagihan.
  * - Bukti transfer disimpan pada penyimpanan privat.
  * - Verifikasi hanya oleh pemilik dan bersifat transaksional.
  * - Setiap percobaan pembayaran tetap tersimpan sebagai histori.
@@ -30,19 +30,28 @@ class PaymentService
     {
         $this->assertPayable($invoice);
 
-        if ((int) $data['amount'] !== (int) $invoice->amount) {
+        if ((int) $data['amount'] !== $this->outstandingAmount($invoice)) {
             throw ApiException::unprocessable(
-                'Pembayaran harus penuh sesuai nilai tagihan.',
+                'Nominal harus sama dengan sisa tagihan setelah kredit dan pembayaran sebelumnya.',
                 'PAYMENT_AMOUNT_MISMATCH',
-                ['amount' => ['Nominal harus sama dengan nilai tagihan.']],
+                ['amount' => ['Nominal harus sama dengan sisa tagihan.']],
             );
         }
 
         $path = $this->storage->storeImageOrDocument($proof, 'payments');
 
         return DB::transaction(function () use ($invoice, $data, $path): Payment {
+            $lockedInvoice = Invoice::query()->whereKey($invoice->id)->lockForUpdate()->firstOrFail();
+            $this->assertPayable($lockedInvoice);
+            if ((int) $data['amount'] !== $this->outstandingAmount($lockedInvoice)) {
+                throw ApiException::conflict(
+                    'Sisa tagihan berubah. Muat ulang sebelum mengirim pembayaran.',
+                    'INVOICE_BALANCE_CHANGED',
+                );
+            }
+
             $payment = Payment::create([
-                'invoice_id' => $invoice->id,
+                'invoice_id' => $lockedInvoice->id,
                 'method' => 'transfer',
                 'amount' => (int) $data['amount'],
                 'paid_at' => $data['paid_at'],
@@ -50,7 +59,7 @@ class PaymentService
                 'status' => Payment::STATUS_PENDING,
             ]);
 
-            $invoice->update(['status' => Invoice::STATUS_PENDING]);
+            $lockedInvoice->update(['status' => Invoice::STATUS_PENDING]);
 
             return $payment;
         });
@@ -80,7 +89,14 @@ class PaymentService
                     'verified_at' => now(),
                 ]);
 
-                $invoice->update(['status' => Invoice::STATUS_PAID]);
+                $approved = (int) $invoice->payments()
+                    ->where('status', Payment::STATUS_APPROVED)
+                    ->sum('amount');
+                $invoice->update([
+                    'status' => $approved >= (int) $invoice->amount
+                        ? Invoice::STATUS_PAID
+                        : $this->unpaidStatusFor($invoice),
+                ]);
             } else {
                 $payment->update([
                     'status' => Payment::STATUS_REJECTED,
@@ -102,19 +118,19 @@ class PaymentService
      */
     public function recordCash(Invoice $invoice, array $data, User $owner): Payment
     {
-        $this->assertPayable($invoice);
-
-        if ((int) $data['amount'] !== (int) $invoice->amount) {
-            throw ApiException::unprocessable(
-                'Pembayaran tunai harus penuh sesuai nilai tagihan.',
-                'PAYMENT_AMOUNT_MISMATCH',
-                ['amount' => ['Nominal harus sama dengan nilai tagihan.']],
-            );
-        }
-
         return DB::transaction(function () use ($invoice, $data, $owner): Payment {
+            $lockedInvoice = Invoice::query()->whereKey($invoice->id)->lockForUpdate()->firstOrFail();
+            $this->assertPayable($lockedInvoice);
+            if ((int) $data['amount'] !== $this->outstandingAmount($lockedInvoice)) {
+                throw ApiException::unprocessable(
+                    'Nominal pembayaran tunai harus sama dengan sisa tagihan.',
+                    'PAYMENT_AMOUNT_MISMATCH',
+                    ['amount' => ['Nominal harus sama dengan sisa tagihan.']],
+                );
+            }
+
             $payment = Payment::create([
-                'invoice_id' => $invoice->id,
+                'invoice_id' => $lockedInvoice->id,
                 'method' => 'cash',
                 'amount' => (int) $data['amount'],
                 'paid_at' => $data['paid_at'],
@@ -124,10 +140,19 @@ class PaymentService
                 'verified_at' => now(),
             ]);
 
-            $invoice->update(['status' => Invoice::STATUS_PAID]);
+            $lockedInvoice->update(['status' => Invoice::STATUS_PAID]);
 
             return $payment;
         });
+    }
+
+    public function outstandingAmount(Invoice $invoice): int
+    {
+        $approved = (int) $invoice->payments()
+            ->where('status', Payment::STATUS_APPROVED)
+            ->sum('amount');
+
+        return max(0, (int) $invoice->amount - $approved);
     }
 
     /** Tagihan hanya dapat dibayar saat belum lunas dan belum menunggu verifikasi. */

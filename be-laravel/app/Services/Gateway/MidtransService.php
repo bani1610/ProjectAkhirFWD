@@ -4,8 +4,10 @@ namespace App\Services\Gateway;
 
 use App\Exceptions\ApiException;
 use App\Models\Invoice;
+use App\Models\Reservation;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Http\Client\ConnectionException;
 
 /**
  * Integrasi Midtrans Snap.
@@ -37,7 +39,7 @@ class MidtransService
      *
      * @return array{token: string, redirect_url: string}
      */
-    public function createSnapTransaction(Invoice $invoice, string $orderId): array
+    public function createSnapTransaction(Invoice $invoice, string $orderId, ?int $amount = null): array
     {
         if (! $this->isConfigured()) {
             throw ApiException::unprocessable(
@@ -47,15 +49,16 @@ class MidtransService
         }
 
         $invoice->loadMissing(['occupancy.user', 'occupancy.room']);
+        $amount ??= (int) $invoice->amount;
 
         $payload = [
             'transaction_details' => [
                 'order_id' => $orderId,
-                'gross_amount' => (int) $invoice->amount,
+                'gross_amount' => $amount,
             ],
             'item_details' => [[
                 'id' => (string) $invoice->id,
-                'price' => (int) $invoice->amount,
+                'price' => $amount,
                 'quantity' => 1,
                 'name' => mb_substr('Sewa kamar '.($invoice->occupancy?->room?->number ?? '-'), 0, 50),
             ]],
@@ -69,10 +72,22 @@ class MidtransService
             ],
         ];
 
-        $response = Http::withBasicAuth((string) config('midtrans.server_key'), '')
-            ->acceptJson()
-            ->timeout(30)
-            ->post($this->baseUrl().'/snap/v1/transactions', $payload);
+        try {
+            $response = Http::withBasicAuth((string) config('midtrans.server_key'), '')
+                ->acceptJson()
+                ->timeout(30)
+                ->post($this->baseUrl().'/snap/v1/transactions', $payload);
+        } catch (ConnectionException $exception) {
+            Log::warning('Midtrans Snap gagal dihubungi.', [
+                'invoice_id' => $invoice->id,
+                'message' => $exception->getMessage(),
+            ]);
+
+            throw ApiException::conflict(
+                'Payment gateway tidak dapat dihubungi. Silakan coba kembali atau gunakan transfer manual.',
+                'GATEWAY_REQUEST_FAILED',
+            );
+        }
 
         if ($response->failed()) {
             Log::warning('Midtrans Snap gagal membuat transaksi.', [
@@ -87,9 +102,111 @@ class MidtransService
             );
         }
 
+        $token = $response->json('token');
+        $redirectUrl = $response->json('redirect_url');
+        if (! is_string($token) || $token === '' || ! is_string($redirectUrl) || $redirectUrl === '') {
+            Log::warning('Respons Midtrans Snap tidak lengkap.', [
+                'invoice_id' => $invoice->id,
+                'status' => $response->status(),
+            ]);
+
+            throw ApiException::conflict(
+                'Payment gateway mengembalikan respons yang tidak valid. Silakan coba kembali.',
+                'GATEWAY_INVALID_RESPONSE',
+            );
+        }
+
         return [
-            'token' => (string) $response->json('token'),
-            'redirect_url' => (string) $response->json('redirect_url'),
+            'token' => $token,
+            'redirect_url' => $redirectUrl,
+        ];
+    }
+
+    /**
+     * Membuat transaksi Snap untuk DP reservasi kamar.
+     *
+     * @return array{token: string, redirect_url: string}
+     */
+    public function createReservationTransaction(Reservation $reservation): array
+    {
+        if (! $this->isConfigured()) {
+            throw ApiException::unprocessable(
+                'Payment gateway belum dikonfigurasi.',
+                'GATEWAY_NOT_CONFIGURED',
+            );
+        }
+
+        $reservation->loadMissing('room');
+        $orderId = $reservation->gateway_reference;
+        $amount = (int) $reservation->dp_amount;
+        $payload = [
+            'transaction_details' => [
+                'order_id' => $orderId,
+                'gross_amount' => $amount,
+            ],
+            'item_details' => [[
+                'id' => (string) $reservation->booking_code,
+                'price' => $amount,
+                'quantity' => 1,
+                'name' => mb_substr('DP reservasi kamar '.($reservation->room?->number ?? '-'), 0, 50),
+            ]],
+            'customer_details' => [
+                'first_name' => mb_substr($reservation->guest_name, 0, 50),
+                'phone' => $reservation->guest_phone,
+            ],
+            'expiry' => [
+                'unit' => 'minutes',
+                'duration' => (int) config('midtrans.expiry_minutes'),
+            ],
+        ];
+
+        try {
+            $response = Http::withBasicAuth((string) config('midtrans.server_key'), '')
+                ->acceptJson()
+                ->timeout(30)
+                ->post($this->baseUrl().'/snap/v1/transactions', $payload);
+        } catch (ConnectionException $exception) {
+            Log::warning('Midtrans Snap gagal dihubungi untuk reservasi.', [
+                'reservation_id' => $reservation->id,
+                'message' => $exception->getMessage(),
+            ]);
+
+            throw ApiException::conflict(
+                'Payment gateway tidak dapat dihubungi. Silakan coba kembali.',
+                'GATEWAY_REQUEST_FAILED',
+            );
+        }
+
+        if ($response->failed()) {
+            Log::warning('Midtrans Snap gagal membuat transaksi reservasi.', [
+                'reservation_id' => $reservation->id,
+                'status' => $response->status(),
+                'body' => $response->json() ?: $response->body(),
+            ]);
+
+            throw ApiException::conflict(
+                'Gagal membuat transaksi DP. Silakan coba kembali.',
+                'GATEWAY_REQUEST_FAILED',
+            );
+        }
+
+        $token = $response->json('token');
+        $redirectUrl = $response->json('redirect_url');
+        if (! is_string($token) || $token === '' || ! is_string($redirectUrl) || $redirectUrl === '') {
+            Log::warning('Respons Midtrans Snap reservasi tidak lengkap.', [
+                'reservation_id' => $reservation->id,
+                'status' => $response->status(),
+            ]);
+
+            throw ApiException::conflict(
+                'Payment gateway mengembalikan respons yang tidak valid. Silakan coba kembali.',
+                'GATEWAY_INVALID_RESPONSE',
+            );
+        }
+
+        return [
+            'token' => $token,
+            'redirect_url' => $redirectUrl,
         ];
     }
 

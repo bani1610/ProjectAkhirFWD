@@ -16,6 +16,7 @@ class Payment extends Model
     public const STATUS_REJECTED = 'rejected';
 
     public const METHOD_GATEWAY = 'gateway';
+    public const METHOD_RENT_CREDIT = 'rent_credit';
 
     protected $fillable = [
         'invoice_id',

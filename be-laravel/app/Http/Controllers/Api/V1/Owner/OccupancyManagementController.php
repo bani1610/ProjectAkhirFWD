@@ -4,9 +4,9 @@ namespace App\Http\Controllers\Api\V1\Owner;
 
 use App\Http\Controllers\Controller;
 use App\Http\Responses\ApiResponse;
-use App\Models\DepositTransaction;
 use App\Models\Occupancy;
 use App\Models\Room;
+use App\Models\Reservation;
 use App\Models\User;
 use App\Services\ImageStorageService;
 use App\Services\InvoiceService;
@@ -92,9 +92,12 @@ class OccupancyManagementController extends Controller
 
             $moveDate = $validated['start_date'];
 
+            $creditBalance = (int) $current->rent_credit_balance;
+
             $current->update([
                 'end_date' => $moveDate,
                 'status' => Occupancy::STATUS_MOVED,
+                'rent_credit_balance' => 0,
             ]);
 
             $currentRoom->update([
@@ -107,9 +110,9 @@ class OccupancyManagementController extends Controller
                 'start_date' => $moveDate,
                 'next_period_months' => $validated['next_period_months']
                     ?? $current->next_period_months,
-                'deposit_amount' => $current->deposit_amount,
-                'deposit_status' => $current->deposit_status,
-                'deposit_note' => $current->deposit_note,
+                'deposit_amount' => 0,
+                'rent_credit_balance' => $creditBalance,
+                'deposit_status' => 'pending',
                 'note' => $validated['note'] ?? null,
                 'status' => Occupancy::STATUS_ACTIVE,
             ]);
@@ -159,12 +162,7 @@ class OccupancyManagementController extends Controller
                 'integer',
                 Rule::in([1, 6, 12]),
             ],
-            'deposit_amount' => ['sometimes', 'integer', 'min:0'],
-            'deposit_status' => [
-                'sometimes',
-                Rule::in(['pending', 'received']),
-            ],
-            'deposit_note' => ['nullable', 'string'],
+            'reservation_id' => ['sometimes', 'required', 'integer', 'exists:reservations,id'],
             'photo' => [
                 'sometimes',
                 'file',
@@ -176,16 +174,39 @@ class OccupancyManagementController extends Controller
         $temporaryPassword = null;
 
         $occupancy = DB::transaction(function () use ($validated, $invoices, $newTenant, &$temporaryPassword) {
+            $reservation = null;
+            if (isset($validated['reservation_id'])) {
+                $reservation = Reservation::query()
+                    ->whereKey($validated['reservation_id'])
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                if (
+                    ! $newTenant ||
+                    $reservation->status !== Reservation::STATUS_PAID ||
+                    (int) $reservation->room_id !== (int) $validated['room_id']
+                ) {
+                    return null;
+                }
+            }
+
             // Kunci kamar lebih dulu agar konflik kamar tidak meninggalkan akun yatim.
             $room = Room::whereKey($validated['room_id'])
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            if ($room->status !== Room::STATUS_VACANT) {
+            if (
+                ($reservation === null && $room->status !== Room::STATUS_VACANT) ||
+                ($reservation !== null && $room->status !== Room::STATUS_RESERVED)
+            ) {
                 return null;
             }
 
             if ($newTenant) {
+                if ($reservation !== null) {
+                    $validated['name'] = $reservation->guest_name;
+                    $validated['phone'] = $reservation->guest_phone;
+                }
                 [$tenant, $temporaryPassword] = User::createTenant($validated);
             } else {
                 // Kunci data tenant agar tidak ditempatkan dua kali bersamaan.
@@ -202,11 +223,11 @@ class OccupancyManagementController extends Controller
             $occupancy = Occupancy::create([
                 'user_id' => $tenant->id,
                 'room_id' => $room->id,
-                'start_date' => $validated['start_date'],
-                'next_period_months' => $validated['next_period_months'],
-                'deposit_amount' => $validated['deposit_amount'] ?? 0,
-                'deposit_status' => $validated['deposit_status'] ?? 'pending',
-                'deposit_note' => $validated['deposit_note'] ?? null,
+                'start_date' => $reservation?->start_date ?? $validated['start_date'],
+                'next_period_months' => $reservation?->period_months ?? $validated['next_period_months'],
+                'deposit_amount' => 0,
+                'rent_credit_balance' => $reservation?->dp_amount ?? 0,
+                'deposit_status' => 'pending',
                 'status' => Occupancy::STATUS_ACTIVE,
             ]);
 
@@ -217,6 +238,12 @@ class OccupancyManagementController extends Controller
             // Tagihan pertama terbit bersamaan dengan penempatan, di dalam
             // transaksi yang sama (API Specification 5.5).
             $invoices->issueFirst($occupancy);
+            if ($reservation !== null) {
+                $reservation->update([
+                    'status' => Reservation::STATUS_PLACED,
+                    'occupancy_id' => $occupancy->id,
+                ]);
+            }
 
             return $occupancy;
         });
@@ -344,67 +371,4 @@ class OccupancyManagementController extends Controller
         );
     }
 
-    /**
-     * Mencatat transaksi deposit. Hanya pencatatan: tidak ada pemotongan
-     * tunggakan atau perhitungan sisa otomatis (keputusan stakeholder belum ada).
-     */
-    public function storeDeposit(Request $request, Occupancy $occupancy): JsonResponse
-    {
-        $validated = $request->validate([
-            'type' => ['required', Rule::in(DepositTransaction::TYPES)],
-            'amount' => ['required', 'integer', 'min:1'],
-            'transaction_date' => ['required', 'date_format:Y-m-d'],
-            'note' => [Rule::requiredIf(in_array($request->input('type'), ['deducted', 'forfeited'], true)), 'nullable', 'string'],
-        ]);
-
-        $transaction = DB::transaction(function () use ($occupancy, $validated, $request) {
-            $transaction = $occupancy->depositTransactions()->create($validated + [
-                'recorded_by' => $request->user()->id,
-            ]);
-
-            // Status deposit pada hunian mengikuti transaksi terakhir.
-            $occupancy->update(['deposit_status' => $validated['type']]);
-
-            return $transaction;
-        });
-
-        return ApiResponse::success($transaction, 'Transaksi deposit berhasil dicatat.', 201);
-    }
-
-    /**
-    * Memperbarui catatan deposit tenant.
-    */
-    public function updateDeposit(Request $request, Occupancy $occupancy): JsonResponse
-    {
-        $validated = $request->validate([
-            'deposit_amount' => ['sometimes', 'required', 'integer', 'min:0'],
-            'deposit_status' => [
-                'sometimes',
-                'required',
-                Rule::in([
-                    'pending',
-                    'received',
-                    'refunded',
-                    'deducted',
-                    'forfeited',
-                ]),
-            ],
-            'deposit_note' => ['sometimes', 'nullable', 'string'],
-        ]);
-
-        if (empty($validated)) {
-            return ApiResponse::error(
-                'Minimal satu data deposit harus dikirim.',
-                422,
-                'DEPOSIT_DATA_REQUIRED'
-            );
-        }
-
-        $occupancy->update($validated);
-
-        return ApiResponse::success(
-            $occupancy->fresh(),
-            'Data deposit berhasil diperbarui.'
-        );
-    }
 }

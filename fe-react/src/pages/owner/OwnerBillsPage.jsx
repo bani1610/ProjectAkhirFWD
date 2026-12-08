@@ -52,6 +52,13 @@ export default function OwnerBillsPage() {
   const formatRp = (n) =>
     'Rp' + new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 }).format(Number(n) || 0);
 
+  const outstandingFor = (invoice) => {
+    const approved = (invoice?.payments || [])
+      .filter((payment) => payment.status === 'approved')
+      .reduce((total, payment) => total + Number(payment.amount || 0), 0);
+    return Math.max(0, Number(invoice?.amount || 0) - approved);
+  };
+
   const handleVerifySubmit = async (e) => {
     e.preventDefault();
     if (!selectedInv) return;
@@ -85,10 +92,9 @@ export default function OwnerBillsPage() {
     if (!cashForm.invoice_id) return;
     setSaving(true);
     try {
-      // Pembayaran tunai harus penuh sebesar nominal tagihan.
       const invoice = invoices.find((i) => Number(i.id) === Number(cashForm.invoice_id));
       await api.post(`/owner/invoices/${cashForm.invoice_id}/cash-payment`, {
-        amount: invoice?.amount,
+        amount: outstandingFor(invoice),
         paid_at: cashForm.paid_at,
       });
       await fetchInvoices();
@@ -245,7 +251,12 @@ export default function OwnerBillsPage() {
                       </span>
                     </td>
                     <td className="py-4 px-5.5 text-[13.5px] tabular-nums font-bold text-[#112A1C]">
-                      {formatRp(inv.amount)}
+                      {formatRp(outstandingFor(inv))}
+                      {outstandingFor(inv) < Number(inv.amount) && (
+                        <span className="block text-[11px] font-normal text-[#7A867E]">
+                          dari {formatRp(inv.amount)}
+                        </span>
+                      )}
                     </td>
                     <td className="py-4 px-5.5 text-[13.5px] tabular-nums">
                       {formatDate(inv.due_date)}
@@ -341,9 +352,9 @@ export default function OwnerBillsPage() {
                     </strong>
                   </div>
                   <div className="flex justify-between mb-1.5">
-                    <span>Nominal Tagihan:</span>
+                    <span>Nominal pembayaran:</span>
                     <strong className="tabular-nums text-[#112A1C]">
-                      {formatRp(selectedInv.amount)}
+                      {formatRp(pendingPayment?.amount)}
                     </strong>
                   </div>
                   <div className="flex justify-between mb-1.5">
@@ -429,7 +440,7 @@ export default function OwnerBillsPage() {
                     ) : (
                       unpaidInvoices.map((i) => (
                         <option key={i.id} value={i.id}>
-                          {i.number} — {getTenantName(i)} ({formatRp(i.amount)})
+                          {i.number} — {getTenantName(i)} (sisa {formatRp(outstandingFor(i))})
                         </option>
                       ))
                     )}

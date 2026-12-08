@@ -10,7 +10,6 @@ const DEPOSIT_TYPES = [
   { value: 'forfeited', label: 'Hangus', hint: 'Deposit tidak dikembalikan.' },
 ];
 const DEPOSIT_LABEL = Object.fromEntries(DEPOSIT_TYPES.map((t) => [t.value, t.label]));
-const DEPOSIT_STATUS = { pending: 'Belum diterima', ...DEPOSIT_LABEL };
 const OCC_STATUS = { active: 'Menempati', moved: 'Pindah kamar', ended: 'Sudah keluar' };
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -143,7 +142,7 @@ export default function TenantDetailModal({ tenantId, notify, onClose, onChanged
 
   const tabs = [
     { id: 'profile', label: 'Profil' },
-    ...(occ ? [{ id: 'deposit', label: 'Deposit' }] : []),
+    ...(occ ? [{ id: 'deposit', label: 'Kredit sewa' }] : []),
     { id: 'history', label: 'Riwayat hunian', count: history.length },
   ];
 
@@ -220,7 +219,7 @@ export default function TenantDetailModal({ tenantId, notify, onClose, onChanged
       title={tenant ? tenant.name : 'Detail penyewa'}
       subtitle={subtitle}
       onClose={onClose}
-      dismissible={!editing && !depositOpen}
+      dismissible={!editing}
       headerExtra={tabBar}
       footer={footer}
       size="lg"
@@ -319,12 +318,12 @@ export default function TenantDetailModal({ tenantId, notify, onClose, onChanged
         <div className="space-y-5">
           <div className="grid grid-cols-2 gap-px rounded-xl overflow-hidden border border-[#ECE8DF] bg-[#ECE8DF]">
             <div className="bg-[#FBFAF7] px-4 py-3">
-              <p className="text-[12.5px] text-[#6B766F]">Nominal deposit</p>
-              <p className="text-[18px] font-semibold text-[#112A1C] tabular-nums mt-0.5">{formatRp(occ.deposit_amount)}</p>
+              <p className="text-[12.5px] text-[#6B766F]">Saldo kredit sewa</p>
+              <p className="text-[18px] font-semibold text-[#112A1C] tabular-nums mt-0.5">{formatRp(occ.rent_credit_balance)}</p>
             </div>
             <div className="bg-[#FBFAF7] px-4 py-3">
-              <p className="text-[12.5px] text-[#6B766F]">Status terakhir</p>
-              <p className="text-[15px] font-semibold text-[#112A1C] mt-1">{DEPOSIT_STATUS[occ.deposit_status] || occ.deposit_status}</p>
+              <p className="text-[12.5px] text-[#6B766F]">Penggunaan</p>
+              <p className="text-[13px] text-[#112A1C] mt-1">Otomatis mengurangi tagihan sewa berikutnya.</p>
             </div>
           </div>
 
@@ -428,17 +427,13 @@ export default function TenantDetailModal({ tenantId, notify, onClose, onChanged
                 </button>
               </div>
             </form>
-          ) : (
-            <button type="button" className={btn.secondary + ' w-full'} onClick={() => setDepositOpen(true)}>
-              Catat transaksi deposit
-            </button>
-          )}
+          ) : null}
 
           <section>
-            <h3 className="text-[14px] font-semibold text-[#112A1C] mb-2">Transaksi</h3>
+            <h3 className="text-[14px] font-semibold text-[#112A1C] mb-2">Riwayat deposit sebelumnya</h3>
             {deposits.length === 0 ? (
               <p className="text-[13.5px] text-[#6B766F] py-3">
-                Belum ada transaksi. Catat saat deposit diterima supaya statusnya tercatat.
+                Tidak ada transaksi deposit lama yang tercatat.
               </p>
             ) : (
               <ul className="divide-y divide-[#F0EDE5] border-y border-[#F0EDE5]">

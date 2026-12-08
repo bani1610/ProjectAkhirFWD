@@ -6,7 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Http\Responses\ApiResponse;
 use App\Models\Invoice;
 use App\Models\Payment;
+use App\Models\Reservation;
 use App\Services\Gateway\MidtransService;
+use App\Services\Notifier;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -23,7 +25,10 @@ use Illuminate\Support\Facades\Log;
  */
 class MidtransWebhookController extends Controller
 {
-    public function __construct(private readonly MidtransService $midtrans) {}
+    public function __construct(
+        private readonly MidtransService $midtrans,
+        private readonly Notifier $notifier,
+    ) {}
 
     public function handle(Request $request): JsonResponse
     {
@@ -40,6 +45,43 @@ class MidtransWebhookController extends Controller
         $orderId = (string) ($payload['order_id'] ?? '');
         $transactionStatus = (string) ($payload['transaction_status'] ?? '');
         $fraudStatus = (string) ($payload['fraud_status'] ?? 'accept');
+
+        if (str_starts_with($orderId, 'RSV-')) {
+            $reservation = Reservation::query()
+                ->where('gateway_reference', $orderId)
+                ->first();
+
+            if ($reservation === null) {
+                Log::warning('Notifikasi Midtrans untuk reservasi yang tidak dikenal.', ['order_id' => $orderId]);
+
+                return ApiResponse::success(null, 'Notifikasi diterima.');
+            }
+
+            if ((int) round((float) ($payload['gross_amount'] ?? 0)) !== $reservation->dp_amount) {
+                Log::error('Nominal notifikasi DP reservasi tidak sesuai.', [
+                    'reservation_id' => $reservation->id,
+                    'gross_amount' => $payload['gross_amount'] ?? null,
+                ]);
+
+                return ApiResponse::error('Nominal pembayaran tidak sesuai.', 422, 'RESERVATION_AMOUNT_MISMATCH');
+            }
+
+            $result = $this->midtrans->interpretStatus($transactionStatus, $fraudStatus);
+            if ($result['paid']) {
+                if ($this->markReservationPaid($reservation, $payload['settlement_time'] ?? null)) {
+                    $this->notifier->toOwners(
+                        'reservation_paid',
+                        'DP reservasi diterima',
+                        "{$reservation->guest_name} telah membayar DP kamar {$reservation->room?->number}. Tinjau reservasi untuk membuat akun penyewa.",
+                        "reservation-paid:{$reservation->id}",
+                    );
+                }
+            } elseif ($result['failed']) {
+                $this->markReservationFailed($reservation);
+            }
+
+            return ApiResponse::success(null, 'Notifikasi reservasi diproses.');
+        }
 
         $payment = Payment::query()
             ->where('gateway_reference', $orderId)
@@ -83,11 +125,23 @@ class MidtransWebhookController extends Controller
                 'verified_at' => now(),
             ]);
 
-            Invoice::query()
+            $invoice = Invoice::query()
                 ->whereKey($locked->invoice_id)
                 ->lockForUpdate()
-                ->first()
-                ?->update(['status' => Invoice::STATUS_PAID]);
+                ->first();
+
+            if ($invoice !== null) {
+                $approved = (int) $invoice->payments()
+                    ->where('status', Payment::STATUS_APPROVED)
+                    ->sum('amount');
+                $invoice->update([
+                    'status' => $approved >= (int) $invoice->amount
+                        ? Invoice::STATUS_PAID
+                        : (Carbon::parse($invoice->due_date)->lt(now()->startOfDay())
+                            ? Invoice::STATUS_OVERDUE
+                            : Invoice::STATUS_UNPAID),
+                ]);
+            }
         });
     }
 
@@ -114,6 +168,76 @@ class MidtransWebhookController extends Controller
                         : Invoice::STATUS_UNPAID,
                 ]);
             }
+        });
+    }
+
+    private function markReservationPaid(Reservation $reservation, ?string $settledAt): bool
+    {
+        return DB::transaction(function () use ($reservation, $settledAt): bool {
+            $locked = Reservation::query()
+                ->whereKey($reservation->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($locked->status !== Reservation::STATUS_PENDING_PAYMENT) {
+                if ($locked->status !== Reservation::STATUS_PAID) {
+                    Log::error('DP berhasil diterima untuk reservasi yang sudah tidak aktif.', [
+                        'reservation_id' => $locked->id,
+                        'status' => $locked->status,
+                    ]);
+                    $locked->update([
+                        'status' => Reservation::STATUS_PAYMENT_CONFLICT,
+                        'paid_at' => $settledAt !== null ? Carbon::parse($settledAt) : now(),
+                    ]);
+                }
+
+                return false;
+            }
+
+            $room = \App\Models\Room::query()
+                ->whereKey($locked->room_id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($room->status !== \App\Models\Room::STATUS_RESERVED) {
+                Log::error('DP berhasil diterima tetapi kamar reservasi tidak lagi terkunci.', [
+                    'reservation_id' => $locked->id,
+                    'room_status' => $room->status,
+                ]);
+                $locked->update([
+                    'status' => Reservation::STATUS_PAYMENT_CONFLICT,
+                    'paid_at' => $settledAt !== null ? Carbon::parse($settledAt) : now(),
+                ]);
+
+                return false;
+            }
+
+            $locked->update([
+                'status' => Reservation::STATUS_PAID,
+                'paid_at' => $settledAt !== null ? Carbon::parse($settledAt) : now(),
+            ]);
+
+            return true;
+        });
+    }
+
+    private function markReservationFailed(Reservation $reservation): void
+    {
+        DB::transaction(function () use ($reservation): void {
+            $locked = Reservation::query()
+                ->whereKey($reservation->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($locked->status !== Reservation::STATUS_PENDING_PAYMENT) {
+                return;
+            }
+
+            $locked->update(['status' => Reservation::STATUS_EXPIRED]);
+            \App\Models\Room::query()
+                ->whereKey($locked->room_id)
+                ->where('status', \App\Models\Room::STATUS_RESERVED)
+                ->update(['status' => \App\Models\Room::STATUS_VACANT]);
         });
     }
 }

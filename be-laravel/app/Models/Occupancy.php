@@ -19,6 +19,7 @@ class Occupancy extends Model
         'end_date',
         'next_period_months',
         'deposit_amount',
+        'rent_credit_balance',
         'deposit_status',
         'deposit_note',
         'note',
@@ -32,6 +33,7 @@ class Occupancy extends Model
             'end_date' => 'date',
             'next_period_months' => 'integer',
             'deposit_amount' => 'integer',
+            'rent_credit_balance' => 'integer',
         ];
     }
 

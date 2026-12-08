@@ -3,6 +3,9 @@
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
+use App\Models\Reservation;
+use App\Models\Room;
+use Illuminate\Support\Facades\DB;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
@@ -64,3 +67,36 @@ Schedule::command('complaints:auto-confirm')
     ->withoutOverlapping()
     ->onOneServer()
     ->description('Konfirmasi otomatis keluhan');
+
+Artisan::command('reservations:expire-pending', function (): void {
+    $ids = Reservation::query()
+        ->where('status', Reservation::STATUS_PENDING_PAYMENT)
+        ->where('expires_at', '<=', now())
+        ->pluck('id');
+
+    foreach ($ids as $id) {
+        DB::transaction(function () use ($id): void {
+            $reservation = Reservation::query()->whereKey($id)->lockForUpdate()->first();
+            if (
+                $reservation === null ||
+                $reservation->status !== Reservation::STATUS_PENDING_PAYMENT ||
+                $reservation->expires_at->isFuture()
+            ) {
+                return;
+            }
+
+            $reservation->update(['status' => Reservation::STATUS_EXPIRED]);
+            Room::query()
+                ->whereKey($reservation->room_id)
+                ->where('status', Room::STATUS_RESERVED)
+                ->update(['status' => Room::STATUS_VACANT]);
+        });
+    }
+
+    $this->info("Expired {$ids->count()} pending reservations.");
+})->purpose('Release rooms for unpaid reservations after their payment deadline');
+
+Schedule::command('reservations:expire-pending')
+    ->everyMinute()
+    ->withoutOverlapping()
+    ->description('Expire unpaid room reservations');

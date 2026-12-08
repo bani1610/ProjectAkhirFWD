@@ -293,14 +293,20 @@ Seluruh endpoint di bawah menggunakan prefix `/api/v1`.
 | GET | `/tenant/payments/{id}` | Tenant pemilik data | Melihat detail pembayaran sendiri |
 | GET | `/tenant/payments/{id}/receipt` | Tenant pemilik data | Mengakses kuitansi pembayaran lunas |
 
-### 4.6 Deposit
+Respons dashboard dan tagihan tenant hanya mengirim data yang diperlukan portal, dengan tanggal periode dalam format `YYYY-MM-DD` dan tanpa ID internal yang tidak digunakan. Respons pembayaran tenant tidak menyertakan path file, referensi gateway, atau identitas verifikator; saldo DP lama ditampilkan sebagai kredit sewa.
+
+### 4.6 Reservasi, DP, dan Kredit Sewa
 
 | Method | Endpoint | Akses | Fungsi |
 |---|---|---|---|
+| POST | `/reservations` | Publik | Membuat reservasi kamar kosong dan transaksi DP Midtrans |
+| GET | `/owner/reservations` | Owner | Melihat reservasi yang menunggu pembayaran atau penempatan |
+| POST | `/owner/reservations/{id}/cancel` | Owner | Membatalkan reservasi berbayar; DP hangus dan kamar dilepas |
 | GET | `/owner/occupancies/{id}/deposits` | Owner | Melihat transaksi deposit hunian |
-| POST | `/owner/occupancies/{id}/deposits` | Owner | Mencatat transaksi deposit |
 
-API deposit hanya menyediakan pencatatan transaksi. Penggunaan deposit untuk tunggakan, pengembalian, atau perhitungan sisa deposit tidak boleh diasumsikan otomatis sebelum keputusan stakeholder ditetapkan.
+Histori deposit lama hanya dapat dibaca; endpoint penulisan deposit tidak lagi tersedia. Reservasi publik menerima nama, nomor telepon, kamar, tanggal masuk, dan periode 1/6/12 bulan. DP tetap Rp500.000 dan dibayar melalui Midtrans; kamar dikunci selama 24 jam menunggu pembayaran. Setelah DP lunas, pemilik meninjau reservasi dan membuat akun/occupancy melalui `POST /owner/occupancies` dengan `reservation_id`.
+
+DP yang dibayar menjadi pembayaran kredit atas invoice sewa, bukan deposit terpisah. Kredit mengurangi invoice pertama; kelebihan saldo otomatis diterapkan pada invoice berikutnya. Pembayaran sisa invoice boleh berupa nominal tersisa setelah kredit/pembayaran yang telah disetujui. Reservasi berbayar yang dibatalkan pemilik tidak mengembalikan DP. Deposit aktif lama dikonversi ke saldo kredit saat migrasi; transaksi deposit yang sudah direfund/dipotong/hangus tidak dikreditkan kembali.
 
 ### 4.7 Complaint
 
@@ -1019,8 +1025,8 @@ Controller bertugas menerima request dan mengembalikan response. Aturan bisnis d
 Hal berikut tetap harus diputuskan stakeholder sebagaimana tercantum pada PRD/SRS:
 1. Apakah penyewa dengan tunggakan boleh memperpanjang sewa.
 2. Apakah pindah kamar diperbolehkan saat ada tunggakan.
-3. Perhitungan sisa sewa dan deposit jika penyewa keluar sebelum periode berakhir.
-4. Apakah deposit dapat digunakan untuk membayar tunggakan.
+3. Penyelesaian sisa kredit sewa bila penyewa keluar sebelum saldo kredit habis.
+4. Prosedur refund manual bila pembayaran reservasi terlambat masuk setelah kamar dilepas.
 5. Apakah satu kamar dapat dihuni lebih dari satu orang.
 6. Prosedur perubahan invoice yang telah diterbitkan selain pembatalan dan penerbitan ulang.
 7. Konfirmasi tanggal masuk sebagai anchor siklus tagihan.

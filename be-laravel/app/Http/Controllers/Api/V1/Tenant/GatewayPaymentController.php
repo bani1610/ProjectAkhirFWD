@@ -35,11 +35,18 @@ class GatewayPaymentController extends Controller
             );
         }
 
+        $amount = (int) $invoice->amount - (int) $invoice->payments()
+            ->where('status', Payment::STATUS_APPROVED)
+            ->sum('amount');
+        if ($amount < 1) {
+            return ApiResponse::error('Tagihan ini sudah lunas.', 409, 'INVOICE_NOT_PAYABLE');
+        }
+
         $orderId = $this->makeOrderId($invoice);
 
-        $snap = $this->midtrans->createSnapTransaction($invoice, $orderId);
+        $snap = $this->midtrans->createSnapTransaction($invoice, $orderId, $amount);
 
-        $payment = DB::transaction(function () use ($invoice, $orderId): Payment {
+        $payment = DB::transaction(function () use ($invoice, $orderId, $amount): Payment {
             // Transaksi gateway yang masih menggantung digantikan, agar
             // tagihan tidak menumpuk banyak transaksi aktif sekaligus.
             $invoice->payments()
@@ -53,7 +60,7 @@ class GatewayPaymentController extends Controller
             $payment = Payment::create([
                 'invoice_id' => $invoice->id,
                 'method' => Payment::METHOD_GATEWAY,
-                'amount' => (int) $invoice->amount,
+                'amount' => $amount,
                 // Tanggal bayar baru diisi saat Midtrans mengonfirmasi lunas.
                 'paid_at' => null,
                 'proof_path' => null,

@@ -75,11 +75,31 @@ class MidtransIntegrationTest extends TestCase
             ->assertJsonPath('data.token', 'snap-token-abc123')
             ->assertJsonPath('data.client_key', 'SB-Mid-client-test');
 
+        Http::assertSent(fn ($request): bool =>
+            $request['transaction_details']['gross_amount'] === (int) $this->invoice->amount
+            && $request['item_details'][0]['price'] === (int) $this->invoice->amount
+        );
+
         $this->assertDatabaseHas('payments', [
             'invoice_id' => $this->invoice->id,
             'method' => 'gateway',
             'status' => 'pending',
         ]);
+    }
+
+    public function test_koneksi_gateway_gagal_dibalas_dengan_error_terkendali(): void
+    {
+        Http::fake([
+            'app.sandbox.midtrans.com/snap/v1/transactions' => Http::failedConnection('Connection refused'),
+        ]);
+
+        Sanctum::actingAs($this->budi, ['tenant']);
+
+        $this->postJson('/api/v1/tenant/invoices/'.$this->invoice->id.'/snap-token')
+            ->assertStatus(409)
+            ->assertJsonPath('code', 'GATEWAY_REQUEST_FAILED');
+
+        $this->assertDatabaseCount('payments', 0);
     }
 
     public function test_server_key_tidak_pernah_dikirim_ke_klien(): void

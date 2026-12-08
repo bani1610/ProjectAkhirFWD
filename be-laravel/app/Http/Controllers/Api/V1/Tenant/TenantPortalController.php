@@ -7,6 +7,7 @@ use App\Http\Responses\ApiResponse;
 use App\Models\Facility;
 use App\Models\Invoice;
 use App\Models\Occupancy;
+use App\Models\Payment;
 use App\Models\Setting;
 use App\Services\ImageStorageService;
 use App\Services\InvoiceService;
@@ -38,14 +39,34 @@ class TenantPortalController extends Controller
                     Invoice::STATUS_UNPAID,
                     Invoice::STATUS_PENDING,
                 ])
+                ->with('payments')
                 ->orderBy('due_date')
                 ->first()
             : null;
 
+        if ($activeInvoice !== null) {
+            $approvedAmount = $activeInvoice->payments
+                ->where('status', Payment::STATUS_APPROVED)
+                ->sum('amount');
+            $activeInvoice->setAttribute(
+                'outstanding_amount',
+                max(0, (int) $activeInvoice->amount - (int) $approvedAmount),
+            );
+        }
+
         return ApiResponse::success([
-            'user' => ['id' => $user->id, 'name' => $user->name, 'phone' => $user->phone],
+            'user' => ['name' => $user->name],
             'occupancy' => $occupancy ? $this->occupancyPayload($occupancy) : null,
-            'active_invoice' => $activeInvoice,
+            'active_invoice' => $activeInvoice ? [
+                'number' => $activeInvoice->number,
+                'period_start' => $activeInvoice->period_start?->toDateString(),
+                'period_end' => $activeInvoice->period_end?->toDateString(),
+                'period_months' => $activeInvoice->period_months,
+                'amount' => $activeInvoice->amount,
+                'outstanding_amount' => $activeInvoice->outstanding_amount,
+                'due_date' => $activeInvoice->due_date?->toDateString(),
+                'status' => $activeInvoice->status,
+            ] : null,
             'bank' => [
                 'bank_name' => Setting::get('bank_name'),
                 'bank_account_number' => Setting::get('bank_account_number'),
@@ -142,14 +163,11 @@ class TenantPortalController extends Controller
     private function occupancyPayload(Occupancy $occupancy): array
     {
         return [
-            'id' => $occupancy->id,
             'start_date' => $occupancy->start_date?->toDateString(),
             'active_until' => $this->invoices->activeUntil($occupancy),
             'next_period_months' => $occupancy->next_period_months,
-            'deposit_amount' => $occupancy->deposit_amount,
-            'deposit_status' => $occupancy->deposit_status,
+            'rent_credit_balance' => $occupancy->rent_credit_balance,
             'room' => [
-                'id' => $occupancy->room->id,
                 'number' => $occupancy->room->number,
                 'floor' => $occupancy->room->floor,
                 'type_name' => $occupancy->room->roomType?->name,

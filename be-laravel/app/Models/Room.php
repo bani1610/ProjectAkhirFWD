@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 class Room extends Model
 {
     public const STATUS_VACANT = 'vacant';
+    public const STATUS_RESERVED = 'reserved';
     public const STATUS_OCCUPIED = 'occupied';
     public const STATUS_MAINTENANCE = 'maintenance';
 
@@ -46,6 +47,11 @@ class Room extends Model
     public function activeOccupancy(): HasOne
     {
         return $this->hasOne(Occupancy::class)->where('status', Occupancy::STATUS_ACTIVE);
+    }
+
+    public function reservations(): HasMany
+    {
+        return $this->hasMany(Reservation::class);
     }
 
     public function complaints(): HasMany
