@@ -10,6 +10,10 @@ export default function TenantDashboardPage() {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [nextPeriod, setNextPeriod] = useState(6);
+  // Harga per periode dari tipe kamar (database) dan hitungan keluhan milik penyewa.
+  // Endpoint /tenant/dashboard belum mengirim keduanya, jadi diambil dari endpoint lain.
+  const [typePrices, setTypePrices] = useState([]);
+  const [complaintStats, setComplaintStats] = useState({ total: 0, open: 0 });
   const [savingPeriod, setSavingPeriod] = useState(false);
   const [periodFeedback, setPeriodFeedback] = useState('');
   const [periodFeedbackType, setPeriodFeedbackType] = useState('success');
@@ -21,13 +25,33 @@ export default function TenantDashboardPage() {
       return;
     }
 
-    api
-      .get('/tenant/dashboard')
-      .then((res) => {
-        const payload = res.data?.data;
+    // Data tambahan bersifat opsional: kalau gagal, dashboard tetap tampil.
+    const optional = (request) => request.catch(() => null);
+
+    Promise.all([
+      api.get('/tenant/dashboard'),
+      optional(api.get('/room-types')),
+      optional(api.get('/tenant/complaints')),
+    ])
+      .then(([dashboardRes, typesRes, complaintsRes]) => {
+        const payload = dashboardRes.data?.data;
         setData(payload);
         if (payload?.occupancy?.next_period_months) {
           setNextPeriod(payload.occupancy.next_period_months);
+        }
+
+        // Pilihan periode: harga tipe kamar yang ditempati penyewa.
+        const types = Array.isArray(typesRes?.data?.data) ? typesRes.data.data : [];
+        const myType = types.find((t) => t.name === payload?.occupancy?.room?.type_name);
+        setTypePrices(Array.isArray(myType?.prices) ? myType.prices : []);
+
+        // Keluhan "masih ditangani" = semua yang belum dikonfirmasi selesai oleh penyewa.
+        const list = complaintsRes?.data?.data?.complaints;
+        if (Array.isArray(list)) {
+          setComplaintStats({
+            total: list.length,
+            open: list.filter((c) => c.status !== 'confirmed').length,
+          });
         }
       })
       .catch((err) => {
@@ -62,6 +86,10 @@ export default function TenantDashboardPage() {
       currency: 'IDR',
       maximumFractionDigits: 0,
     }).format(n || 0);
+
+  // Pakai data dari dashboard kalau backend nanti mengirimnya, kalau tidak pakai hasil endpoint lain.
+  const prices = data?.prices?.length ? data.prices : typePrices;
+  const openComplaints = data?.open_complaints_count ?? complaintStats.open;
 
   // Loading state
   if (!data && !error) {
@@ -199,8 +227,11 @@ export default function TenantDashboardPage() {
                 Pilih lama sewa yang Anda inginkan untuk tagihan berikutnya.
               </p>
             </div>
+            {prices.length === 0 && (
+              <p className="text-xs text-[#7A867E]">Pilihan periode belum tersedia untuk tipe kamar Anda.</p>
+            )}
             <div className="grid grid-cols-3 gap-2.5">
-              {(data.prices || []).map((p) => (
+              {prices.map((p) => (
                 <button
                   key={p.period_months}
                   type="button"
@@ -256,9 +287,12 @@ export default function TenantDashboardPage() {
               Laporkan kerusakan atau fasilitas tidak sesuai disertai foto bukti.
             </p>
             <div className="mt-4 rounded-2xl bg-[#F8F6F1] border border-[#E5E1D8] p-4">
-              <div className="text-xs text-[#4B5850]">              Keluhan yang masih ditangani</div>
+              <div className="text-xs text-[#4B5850]">Keluhan yang masih ditangani</div>
               <div className="font-['JetBrains_Mono',monospace] text-3xl font-bold text-[#112A1C] mt-1">
-                {data.open_complaints_count ?? 0} Keluhan
+                {openComplaints} Keluhan
+              </div>
+              <div className="mt-1 text-[11px] text-[#7A867E]">
+                Total {complaintStats.total} keluhan yang pernah Anda kirim
               </div>
             </div>
           </div>
