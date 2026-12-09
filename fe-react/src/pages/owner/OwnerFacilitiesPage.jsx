@@ -4,6 +4,7 @@ import { api, openFile } from '../../lib/api';
 import Modal from '../../components/owner/Modal';
 import ActionMenu from '../../components/owner/ActionMenu';
 import ConditionHistoryModal from '../../components/owner/ConditionHistoryModal';
+import PhotoPicker from '../../components/owner/PhotoPicker';
 
 const CONDITION_LABEL = { good: 'Baik', fair: 'Kurang baik', damaged: 'Rusak' };
 const CONDITION_DOT = { good: 'bg-[#14532D]', fair: 'bg-[#C27803]', damaged: 'bg-[#B42318]' };
@@ -33,7 +34,8 @@ export default function OwnerFacilitiesPage() {
     facility_id: '',
     facility_name: '',
     condition_status: 'good',
-    photo_path: '',
+    photo: null, // File yang dipilih untuk diunggah
+    has_photo: false,
     note: '',
     recorded_at: new Date().toISOString().slice(0, 10),
   });
@@ -158,7 +160,8 @@ export default function OwnerFacilitiesPage() {
   };
 
   // === CRUD KONDISI AWAL FASILITAS KAMAR (F-ROOM-04) ===
-  // Catatan Backend: RoomFacilityManagementController menerima JSON (facility_id, condition_status, photo_path, note, recorded_at)
+  // Catatan Backend: data teks lewat JSON (facility_id, condition_status, note, recorded_at).
+  // Foto diunggah terpisah sebagai file ke POST /owner/rooms/{room}/facilities/{id}/photo (field: photo).
   const openAddBaselineDrawer = () => {
     const roomScopedFac = facilities.filter((f) => f.scope === 'room');
     const preselectedRoom =
@@ -173,7 +176,8 @@ export default function OwnerFacilitiesPage() {
       facility_id: roomScopedFac[0]?.id || '',
       facility_name: roomScopedFac[0]?.name || '',
       condition_status: 'good',
-      photo_path: '',
+      photo: null,
+      has_photo: false,
       note: '',
       recorded_at: new Date().toISOString().slice(0, 10),
     });
@@ -192,7 +196,8 @@ export default function OwnerFacilitiesPage() {
       facility_id: item.facility_id,
       facility_name: item.facility_name,
       condition_status: item.condition_status || 'good',
-      photo_path: item.photo_path || '',
+      photo: null,
+      has_photo: Boolean(item.photo_url || item.photo_path),
       note: item.note || '',
       recorded_at: dateVal,
     });
@@ -210,25 +215,42 @@ export default function OwnerFacilitiesPage() {
     try {
       const payload = {
         condition_status: baselineForm.condition_status,
-        photo_path: baselineForm.photo_path.trim() || null,
         note: baselineForm.note.trim() || null,
         recorded_at: baselineForm.recorded_at || null,
       };
 
-      if (drawerOpen === 'editBaseline' && baselineForm.id) {
+      let recordId = baselineForm.id;
+      const isEdit = drawerOpen === 'editBaseline' && baselineForm.id;
+
+      if (isEdit) {
         await api.put(
           `/owner/rooms/${baselineForm.room_id}/facilities/${baselineForm.id}`,
           payload
         );
-        setDrawerOpen(null);
-        notify('Catatan kondisi fasilitas kamar berhasil diperbarui!');
       } else {
-        await api.post(`/owner/rooms/${baselineForm.room_id}/facilities`, {
+        const res = await api.post(`/owner/rooms/${baselineForm.room_id}/facilities`, {
           facility_id: Number(baselineForm.facility_id),
           ...payload,
         });
-        setDrawerOpen(null);
-        notify('Kondisi awal fasilitas kamar berhasil direkam!');
+        recordId = res.data?.data?.id;
+      }
+
+      // Data teks sudah tersimpan. Foto (kalau ada) diunggah sebagai file terpisah.
+      let photoFailed = false;
+      if (baselineForm.photo && recordId) {
+        try {
+          const fd = new FormData();
+          fd.append('photo', baselineForm.photo);
+          await api.post(`/owner/rooms/${baselineForm.room_id}/facilities/${recordId}/photo`, fd);
+        } catch (photoErr) {
+          photoFailed = true;
+          notify(getApiErrorMessage(photoErr, 'Data tersimpan, tetapi foto gagal diunggah. Buka lagi catatan ini untuk mengunggah ulang.'));
+        }
+      }
+
+      setDrawerOpen(null);
+      if (!photoFailed) {
+        notify(isEdit ? 'Catatan kondisi fasilitas kamar berhasil diperbarui!' : 'Kondisi awal fasilitas kamar berhasil direkam!');
       }
 
       fetchData();
@@ -634,22 +656,13 @@ export default function OwnerFacilitiesPage() {
                   </div>
                 </div>
 
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-[13px] font-semibold text-[#112A1C]">
-                    Path / URL Foto Kondisi Awal (Opsional)
-                  </label>
-                  <input
-                    type="text"
-                    maxLength={255}
-                    placeholder="Contoh: facilities/kamar-101-ac.jpg atau https://..."
-                    value={baselineForm.photo_path}
-                    onChange={(e) => setBaselineForm({ ...baselineForm, photo_path: e.target.value })}
-                    className="w-full px-3 py-2.5 rounded-lg border border-[#D9D4C7] bg-white focus:outline-none focus:border-[#1B6B3A] focus:ring-3 focus:ring-[#1B6B3A]/15 tabular-nums text-[12.5px] text-[#112A1C]"
-                  />
-                  <span className="text-[11.5px] text-[#7A867E]">
-                    Sesuai kontrak API backend (<code>photo_path</code> berupa teks path/URL gambar).
-                  </span>
-                </div>
+                <PhotoPicker
+                  label="Foto Kondisi Awal (Opsional)"
+                  file={baselineForm.photo}
+                  hasPhoto={baselineForm.has_photo}
+                  onChange={(file) => setBaselineForm({ ...baselineForm, photo: file })}
+                  onError={notify}
+                />
 
                 <div className="flex flex-col gap-1.5">
                   <label className="text-[13px] font-semibold text-[#112A1C]">Catatan Kondisi</label>
