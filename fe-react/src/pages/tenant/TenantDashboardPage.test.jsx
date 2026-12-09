@@ -45,4 +45,48 @@ describe('tenant dashboard', () => {
     expect(screen.queryByText(/2026-11-09T/)).not.toBeInTheDocument()
     expect(screen.queryByText(/deposit/i)).not.toBeInTheDocument()
   })
+
+  it('shows period options from the room type prices and counts the tenant complaints', async () => {
+    const dashboard = (await api.get('/tenant/dashboard')).data
+    api.get.mockImplementation((url) => {
+      if (url === '/room-types') {
+        return Promise.resolve({
+          data: {
+            data: [
+              { id: 1, name: 'AC', prices: [
+                { period_months: 1, price: 1_500_000 },
+                { period_months: 6, price: 8_400_000 },
+                { period_months: 12, price: 16_200_000 },
+              ] },
+              { id: 2, name: 'Non AC', prices: [{ period_months: 1, price: 1_000_000 }] },
+            ],
+          },
+        })
+      }
+      if (url === '/tenant/complaints') {
+        return Promise.resolve({
+          data: {
+            data: {
+              complaints: [
+                { id: 1, status: 'submitted' },
+                { id: 2, status: 'in_progress' },
+                { id: 3, status: 'confirmed' },
+              ],
+            },
+          },
+        })
+      }
+      return Promise.resolve({ data: { data: { ...dashboard.data, prices: undefined, open_complaints_count: undefined } } })
+    })
+
+    render(
+      <MemoryRouter>
+        <TenantDashboardPage />
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('12 Bulan')).toBeInTheDocument()
+    expect(screen.getByText('2 Keluhan')).toBeInTheDocument()
+    expect(screen.getByText(/Total 3 keluhan/)).toBeInTheDocument()
+  })
 })
