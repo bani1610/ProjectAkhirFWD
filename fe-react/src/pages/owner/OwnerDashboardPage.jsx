@@ -3,6 +3,20 @@ import { Link } from 'react-router-dom';
 import { api } from '../../lib/api';
 import { formatDate } from '../../lib/format';
 
+const headingFont = "font-['Fraunces',Georgia,serif]";
+const focusRing =
+  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B6B3A]';
+const primaryLink = `inline-flex items-center justify-center rounded-md bg-[#14532D] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#0B331C] ${focusRing}`;
+const secondaryLink = `inline-flex items-center justify-center rounded-md border border-[#CFC9BC] px-4 py-2 text-sm font-semibold text-[#112A1C] transition hover:bg-[#F1EDE3] ${focusRing}`;
+
+// Warna titik penanda: dipakai untuk kategori dan status antrean.
+const TONE_DOT = {
+  forest: 'bg-[#14532D]',
+  amber: 'bg-[#C27803]',
+  crimson: 'bg-[#B42318]',
+  stone: 'bg-[#7A867E]',
+};
+
 export default function OwnerDashboardPage() {
   const [rooms, setRooms] = useState([]);
   const [occupancies, setOccupancies] = useState([]);
@@ -176,13 +190,6 @@ export default function OwnerDashboardPage() {
       tone: item.count >= 3 ? 'crimson' : 'amber',
     }));
 
-  const pillClass = (tone) => {
-    if (tone === 'forest') return 'bg-[#E5F1EA] text-[#14532D]';
-    if (tone === 'amber') return 'bg-[#FDF0D5] text-[#9A5B00]';
-    if (tone === 'crimson') return 'bg-[#FEE2E2] text-[#B91C1C]';
-    return 'bg-[#F1EDE3] text-[#4B5850]';
-  };
-
   if (loading) {
     return (
       <div className="py-20 text-center text-sm font-semibold text-[#4B5850]">
@@ -194,76 +201,198 @@ export default function OwnerDashboardPage() {
   return (
     <>
       {errorMsg && (
-        <div className="mb-5 rounded-2xl bg-[#FEE2E2] border border-[#FCA5A5] px-4 py-3 text-xs font-semibold text-[#B91C1C]">
+        <p role="alert" className="mb-5 border-l-4 border-[#B42318] bg-[#FDF1F0] px-4 py-3 text-sm text-[#B42318]">
           {errorMsg}
-        </div>
+        </p>
       )}
 
-      {/* Editorial Page Header */}
-      <div className="flex items-end justify-between flex-wrap gap-5 pb-6.5 mb-7 border-b border-[#E5E1D8]">
+      {/* Sapaan dan ringkasan hari ini */}
+      <header className="flex flex-wrap items-end justify-between gap-5 border-b border-[#E5E1D8] pb-6">
         <div>
-          <h1 className="font-['Fraunces',Georgia,serif] text-[32px] font-bold text-[#112A1C] leading-[1.15] tracking-tight">
+          <h1 className={`${headingFont} text-3xl font-bold text-[#112A1C] sm:text-4xl`}>
             Selamat datang, {ownerName}
           </h1>
-          <p className="text-[14.5px] text-[#4B5850] mt-1.5 max-w-155">
-            {occupiedCount} dari {rooms.length} kamar terisi aktif. Terdapat{' '}
-            {pendingVerifications.length} bukti transfer menunggu verifikasi dan{' '}
-            {emergencyComplaints.length} keluhan darurat yang perlu segera ditangani.
+          <p className="mt-2 max-w-prose text-sm leading-relaxed text-[#4B5850]">
+            {occupiedCount} dari {rooms.length} kamar terisi aktif. Terdapat {pendingVerifications.length} bukti
+            transfer menunggu verifikasi dan {emergencyComplaints.length} keluhan darurat yang perlu segera
+            ditangani.
           </p>
         </div>
-
-        <div className="flex items-center gap-2.5 flex-wrap">
-          <Link
-            to="/owner/laporan"
-            className="inline-flex items-center justify-center gap-2 px-4.5 py-2.5 rounded-lg text-[13px] font-semibold bg-white text-[#112A1C] border border-[#D3CEC2] hover:border-[#14532D] hover:bg-[#F2F8F4] transition-all"
-          >
+        <div className="flex flex-wrap items-center gap-3">
+          <Link to="/owner/laporan" className={secondaryLink}>
             Ekspor Laporan Excel
           </Link>
-          <Link
-            to="/owner/penghuni"
-            className="inline-flex items-center justify-center gap-2 px-4.5 py-2.5 rounded-lg text-[13px] font-semibold bg-[#14532D] text-white hover:bg-[#0B331C] hover:-translate-y-px transition-all"
-          >
+          <Link to="/owner/penghuni" className={primaryLink}>
             Tambah penyewa
           </Link>
         </div>
-      </div>
+      </header>
 
-      {/* Asymmetric Bento Grid with Interactive Room Floor Matrix */}
-      <div className="grid grid-cols-1 xl:grid-cols-[1.35fr_1fr_1fr] gap-5 mb-6">
-        {/* Botanical Hero Bento */}
-        <div
-          className="rounded-2xl p-6 sm:px-6.5 text-white flex flex-col justify-between relative overflow-hidden bg-[#14532D]"
-        >
-          <div>
-            <div className="text-[13px] font-semibold text-white/75 flex items-center justify-between">
-              <span>Okupansi {rooms.length} kamar</span>
-              <Link to="/owner/kamar" className="text-white/80 hover:text-white hover:underline">
-                Kelola kamar
+      <div className="mt-8 grid gap-x-14 gap-y-12 xl:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="space-y-12">
+          {/* Antrean prioritas */}
+          <section aria-labelledby="antrean-prioritas">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 id="antrean-prioritas" className={`${headingFont} text-xl font-bold text-[#112A1C]`}>
+                Antrean prioritas hari ini
+              </h2>
+              <p className="text-xs text-[#7A867E]">Diurutkan otomatis berdasarkan urgensi dan jatuh tempo</p>
+            </div>
+
+            {priorityQueue.length === 0 ? (
+              <p className="mt-4 text-sm text-[#7A867E]">
+                Tidak ada antrean mendesak saat ini. Semua operasional berjalan lancar.
+              </p>
+            ) : (
+              <ul className="mt-3 divide-y divide-[#E5E1D8] border-y border-[#E5E1D8]">
+                {priorityQueue.map((item) => (
+                  <li
+                    key={item.key}
+                    className="grid gap-x-6 gap-y-2 py-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-center"
+                  >
+                    <div>
+                      <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+                        <span className="inline-flex items-center gap-2 font-semibold text-[#112A1C]">
+                          <span
+                            className={`size-2 rounded-full ${TONE_DOT[item.category_tone] ?? TONE_DOT.stone}`}
+                            aria-hidden="true"
+                          />
+                          {item.category_label}
+                        </span>
+                        <span className="text-[#4B5850]">{item.unit_tenant}</span>
+                      </p>
+                      <p className="mt-1 text-sm text-[#112A1C]">
+                        {item.is_money ? (
+                          <>
+                            <span className="font-semibold tabular-nums">{item.desc}</span> {item.desc_note}
+                          </>
+                        ) : (
+                          item.desc
+                        )}
+                      </p>
+                      <p className="mt-0.5 text-xs text-[#7A867E]">
+                        {item.sub}
+                        <span className="mx-2" aria-hidden="true">/</span>
+                        <span className="inline-flex items-center gap-1.5">
+                          <span
+                            className={`size-1.5 rounded-full ${TONE_DOT[item.status_tone] ?? TONE_DOT.stone}`}
+                            aria-hidden="true"
+                          />
+                          {item.status_label}
+                        </span>
+                      </p>
+                    </div>
+                    <Link to={item.cta_to} className={item.cta_primary ? primaryLink : secondaryLink}>
+                      {item.cta_label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          {/* Daftar penunggak */}
+          <section aria-labelledby="daftar-penunggak">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 id="daftar-penunggak" className={`${headingFont} text-xl font-bold text-[#112A1C]`}>
+                Daftar penunggak
+              </h2>
+              <Link
+                to="/owner/tagihan"
+                className={`text-sm font-semibold text-[#1B6B3A] underline-offset-4 hover:underline ${focusRing}`}
+              >
+                Lihat semua tagihan
               </Link>
             </div>
-            <div className="font-['Fraunces',Georgia,serif] text-[34px] font-bold text-white tracking-[-0.02em] mt-2.5 mb-1 leading-[1.1]">
-              {occupancyPct}%{' '}
-              <span className="font-['Plus_Jakarta_Sans',sans-serif] text-[15px] font-medium opacity-85">
-                Terisi ({occupiedCount} Terisi · {vacantCount} Kosong · {maintenanceCount} Perbaikan)
-              </span>
-            </div>
-          </div>
-
-          <div>
-            {rooms.length === 0 ? (
-              <p className="text-xs text-white/75 mt-4">Belum ada data unit kamar terdaftar.</p>
+            {defaulters.length === 0 ? (
+              <p className="mt-3 text-sm text-[#7A867E]">Tidak ada penyewa yang menunggak saat ini.</p>
             ) : (
-              <div className="grid grid-cols-5 gap-2 mt-4">
+              <ul className="mt-3 divide-y divide-[#E5E1D8] border-y border-[#E5E1D8]">
+                {defaulters.map((d) => (
+                  <li
+                    key={d.id}
+                    className="grid gap-x-6 gap-y-1 py-3.5 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-baseline"
+                  >
+                    <div>
+                      <span className="font-semibold text-[#112A1C]">{d.name}</span>
+                      <span className="ml-3 text-sm text-[#7A867E]">Kamar {d.room}, {d.phone}</span>
+                    </div>
+                    <span className="text-sm font-semibold tabular-nums text-[#112A1C]">{formatRp(d.amount)}</span>
+                    <span className="text-sm text-[#B42318]">Terlambat {d.days_late} hari</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          {/* Pola kerusakan */}
+          <section aria-labelledby="pola-kerusakan">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 id="pola-kerusakan" className={`${headingFont} text-xl font-bold text-[#112A1C]`}>
+                Pola kerusakan (6 bulan terakhir)
+              </h2>
+              <Link
+                to="/owner/keluhan"
+                className={`text-sm font-semibold text-[#1B6B3A] underline-offset-4 hover:underline ${focusRing}`}
+              >
+                Riwayat keluhan
+              </Link>
+            </div>
+            {frequentIssues.length === 0 ? (
+              <p className="mt-3 text-sm text-[#7A867E]">
+                Belum ada fasilitas dengan &ge;2 keluhan dalam 6 bulan terakhir.
+              </p>
+            ) : (
+              <ul className="mt-3 divide-y divide-[#E5E1D8] border-y border-[#E5E1D8]">
+                {frequentIssues.map((fi) => (
+                  <li
+                    key={fi.facility}
+                    className="grid gap-x-6 gap-y-1 py-3.5 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-baseline"
+                  >
+                    <div>
+                      <span className="font-semibold text-[#112A1C]">{fi.facility}</span>
+                      {fi.note && <span className="mt-0.5 block text-xs text-[#7A867E]">{fi.note}</span>}
+                    </div>
+                    <span className="inline-flex items-center gap-2 text-sm text-[#112A1C]">
+                      <span
+                        className={`size-2 rounded-full ${TONE_DOT[fi.tone] ?? TONE_DOT.stone}`}
+                        aria-hidden="true"
+                      />
+                      {fi.frequency}, sering bermasalah
+                    </span>
+                    <span className="text-sm tabular-nums text-[#4B5850]">{formatRp(fi.total_cost)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
+
+        {/* Okupansi dan angka keuangan */}
+        <aside className="space-y-9 xl:border-l xl:border-[#E5E1D8] xl:pl-8">
+          <section aria-labelledby="okupansi">
+            <h2 id="okupansi" className={`${headingFont} text-xl font-bold text-[#112A1C]`}>
+              Okupansi {rooms.length} kamar
+            </h2>
+            <p className="mt-1 text-3xl font-semibold tabular-nums text-[#112A1C]">{occupancyPct}%</p>
+            <p className="text-sm text-[#4B5850]">
+              {occupiedCount} terisi, {vacantCount} kosong, {maintenanceCount} perbaikan
+            </p>
+
+            {rooms.length === 0 ? (
+              <p className="mt-3 text-sm text-[#7A867E]">Belum ada data unit kamar terdaftar.</p>
+            ) : (
+              <div className="mt-4 grid grid-cols-5 gap-2">
                 {rooms.map((r) => {
                   const occ = activeOccupancyByRoom[r.id];
                   const tenantName = occ?.user?.name || r.tenant_name || 'Penghuni';
                   const typeName = r.room_type?.name || r.type_name || '';
                   const tileStyle =
                     r.status === 'vacant'
-                      ? 'bg-transparent text-white border-dashed border-white/45 hover:bg-white/10'
+                      ? 'border-dashed border-[#9AA59E] text-[#4B5850] hover:bg-[#F1EDE3]'
                       : r.status === 'maintenance'
-                      ? 'bg-red-500/25 text-[#FECACA] border-[#FECACA]/40'
-                      : 'bg-white text-[#14532D] border-white';
+                      ? 'border-[#B42318] bg-[#FDF1F0] text-[#B42318]'
+                      : 'border-[#14532D] bg-[#14532D] text-white';
                   const target = r.status === 'vacant' ? '/owner/penghuni' : '/owner/kamar';
                   return (
                     <Link
@@ -276,7 +405,7 @@ export default function OwnerDashboardPage() {
                           ? 'Kosong (Klik untuk tempatkan)'
                           : 'Perbaikan'
                       }`}
-                      className={`py-2 px-1.5 rounded-[10px] text-center tabular-nums text-[11.5px] font-bold border transition-transform ${tileStyle}`}
+                      className={`rounded-md border py-2 text-center text-xs font-semibold tabular-nums ${focusRing} ${tileStyle}`}
                     >
                       {r.number}
                     </Link>
@@ -284,303 +413,66 @@ export default function OwnerDashboardPage() {
                 })}
               </div>
             )}
-
-            <div className="flex flex-wrap gap-3.5 mt-3 text-[11.5px] text-white/80">
-              <span>
-                <i className="inline-block w-2 h-2 rounded-xs bg-white mr-1.5" />
-                Terisi ({occupiedCount})
-              </span>
-              <span>
-                <i className="inline-block w-2 h-2 rounded-xs border border-dashed border-white/70 mr-1.5" />
-                Kosong ({vacantCount})
-              </span>
-              <span>
-                <i className="inline-block w-2 h-2 rounded-xs bg-[#FCA5A5] mr-1.5" />
-                Perbaikan ({maintenanceCount})
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* Pemasukan Lunas Card */}
-        <div className="bg-white border border-[#E5E1D8] rounded-2xl p-6 sm:px-6.5 flex flex-col justify-between">
-          <div>
-            <div className="text-[13px] font-semibold text-[#7A867E] flex items-center justify-between">
-              <span>Pemasukan lunas (terverifikasi)</span>
-              <span className="inline-flex items-center px-2.75 py-1 rounded-full text-[11.5px] font-bold bg-[#E5F1EA] text-[#14532D]">
-                {summary.income_count || 0} Transaksi
-              </span>
-            </div>
-            <div className="tabular-nums text-[32px] font-bold text-[#112A1C] tracking-[-0.02em] mt-2.5 mb-1 leading-[1.1]">
-              {formatRp(incomeThisMonth)}
-            </div>
-            <p className="text-[13px] text-[#4B5850]">
-              Seluruh pembayaran lunas otomatis menerbitkan kuitansi PDF untuk penyewa.
+            <p className="mt-3 text-xs text-[#7A867E]">
+              Kotak penuh: terisi. Garis putus-putus: kosong. Merah: perbaikan.
             </p>
-          </div>
-          <div className="pt-4 mt-4 border-t border-[#E5E1D8] flex justify-between items-center">
-            <span className="text-[12.5px] text-[#7A867E]">Menunggu verifikasi transfer:</span>
             <Link
-              to="/owner/tagihan"
-              className="inline-flex items-center px-2.75 py-1 rounded-full text-[11.5px] font-bold bg-[#FDF0D5] text-[#9A5B00]"
+              to="/owner/kamar"
+              className={`mt-2 inline-block text-sm font-semibold text-[#1B6B3A] underline-offset-4 hover:underline ${focusRing}`}
             >
-              {pendingVerifications.length} Bukti ({formatRp(pendingVerificationsAmount)})
+              Kelola kamar
             </Link>
-          </div>
-        </div>
+          </section>
 
-        {/* Tunggakan & Keluhan Card */}
-        <div className="bg-white border border-[#E5E1D8] rounded-2xl p-6 sm:px-6.5 flex flex-col justify-between">
-          <div>
-            <div className="text-[13px] font-semibold text-[#7A867E] flex items-center justify-between">
-              <span>Tunggakan & keluhan aktif</span>
-              <span className="inline-flex items-center px-2.75 py-1 rounded-full text-[11.5px] font-bold bg-[#FEE2E2] text-[#B91C1C]">
-                Perlu Tindakan
-              </span>
-            </div>
-            <div className="tabular-nums text-[32px] font-bold text-[#B91C1C] tracking-[-0.02em] mt-2.5 mb-1 leading-[1.1]">
-              {formatRp(totalOverdue)}
-            </div>
-            <p className="text-[13px] text-[#4B5850]">
-              {overdueInvoices.length} tagihan melewati jatuh tempo & {emergencyComplaints.length} keluhan darurat aktif.
-            </p>
-          </div>
-          <div className="pt-4 mt-4 border-t border-[#E5E1D8] flex justify-between items-center">
-            <span className="text-[12.5px] text-[#7A867E]">Tiket keluhan terbuka:</span>
-            <Link
-              to="/owner/keluhan"
-              className="inline-flex items-center px-2.75 py-1 rounded-full text-[11.5px] font-bold bg-[#FEE2E2] text-[#B91C1C]"
-            >
-              {emergencyComplaints.length} Darurat ·{' '}
-              {Math.max(0, openComplaints.length - emergencyComplaints.length)} Biasa
-            </Link>
-          </div>
-        </div>
-      </div>
-
-      {/* Operational Priority Queue */}
-      <div className="bg-white border border-[#E5E1D8] rounded-2xl overflow-hidden mb-6">
-        <div className="px-6.5 py-5 border-b border-[#E5E1D8] flex items-center justify-between flex-wrap gap-3.5">
-          <h2 className="font-['Fraunces',Georgia,serif] text-[19px] font-bold text-[#112A1C]">
-            Antrean Prioritas Hari Ini
-          </h2>
-          <span className="text-[12.5px] text-[#7A867E]">
-            Diurutkan otomatis berdasarkan urgensi & jatuh tempo
-          </span>
-        </div>
-
-        <div className="w-full overflow-x-auto">
-          <table className="w-full border-collapse">
-            <thead>
-              <tr>
-                <th className="bg-[#FDFCF9] text-[#7A867E] text-[12.5px] font-semibold py-3 px-5.5 border-b border-[#E5E1D8] text-left">
-                  Kategori
-                </th>
-                <th className="bg-[#FDFCF9] text-[#7A867E] text-[12.5px] font-semibold py-3 px-5.5 border-b border-[#E5E1D8] text-left">
-                  Unit & Penghuni
-                </th>
-                <th className="bg-[#FDFCF9] text-[#7A867E] text-[12.5px] font-semibold py-3 px-5.5 border-b border-[#E5E1D8] text-left">
-                  Deskripsi / Nominal
-                </th>
-                <th className="bg-[#FDFCF9] text-[#7A867E] text-[12.5px] font-semibold py-3 px-5.5 border-b border-[#E5E1D8] text-left">
-                  Status
-                </th>
-                <th className="bg-[#FDFCF9] text-[#7A867E] text-[12.5px] font-semibold py-3 px-5.5 border-b border-[#E5E1D8] text-left">
-                  Tindakan
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {priorityQueue.length === 0 ? (
-                <tr>
-                  <td colSpan={5} className="py-8 px-5.5 text-center text-[13.5px] text-[#7A867E]">
-                    Tidak ada antrean mendesak saat ini. Semua operasional berjalan lancar.
-                  </td>
-                </tr>
-              ) : (
-                priorityQueue.map((item) => (
-                  <tr key={item.key} className="hover:bg-[#FDFCF9] border-b border-[#E5E1D8] last:border-b-0">
-                    <td className="py-4 px-5.5 text-[13.5px]">
-                      <span className={`inline-flex items-center px-2.75 py-1 rounded-full text-[11.5px] font-bold ${pillClass(item.category_tone)}`}>
-                        {item.category_label}
-                      </span>
-                    </td>
-                    <td className="py-4 px-5.5 text-[13.5px]">
-                      <span className="font-bold text-[#112A1C] block">{item.unit_tenant}</span>
-                      <span className="text-[12px] text-[#7A867E] block mt-0.5">{item.sub}</span>
-                    </td>
-                    <td className="py-4 px-5.5 text-[13.5px]">
-                      {item.is_money ? (
-                        <>
-                          <span className="tabular-nums font-bold text-[#112A1C]">
-                            {item.desc}
-                          </span>{' '}
-                          {item.desc_note}
-                        </>
-                      ) : (
-                        item.desc
-                      )}
-                    </td>
-                    <td className="py-4 px-5.5 text-[13.5px]">
-                      <span className={`inline-flex items-center px-2.75 py-1 rounded-full text-[11.5px] font-bold ${pillClass(item.status_tone)}`}>
-                        {item.status_label}
-                      </span>
-                    </td>
-                    <td className="py-4 px-5.5 text-[13.5px]">
-                      <Link
-                        to={item.cta_to}
-                        className={`inline-flex items-center justify-center px-3.25 py-1.5 rounded-full text-[12px] font-bold transition-all ${
-                          item.cta_primary
-                            ? 'bg-[#14532D] text-white hover:bg-[#0B331C]'
-                            : 'bg-white text-[#112A1C] border border-[#D3CEC2] hover:border-[#14532D] hover:bg-[#F2F8F4]'
-                        }`}
-                      >
-                        {item.cta_label}
-                      </Link>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* Bottom Split 2: Daftar Penunggak & Pola Kerusakan (F-DASH-02 & F-DASH-03) */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5.5">
-        <div className="bg-white border border-[#E5E1D8] rounded-2xl overflow-hidden">
-          <div className="px-6.5 py-5 border-b border-[#E5E1D8] flex items-center justify-between">
-            <h2 className="font-['Fraunces',Georgia,serif] text-[19px] font-bold text-[#112A1C]">
-              Daftar Penunggak
+          <section aria-labelledby="ringkasan-uang" className="border-t border-[#E5E1D8] pt-7">
+            <h2 id="ringkasan-uang" className={`${headingFont} text-xl font-bold text-[#112A1C]`}>
+              Uang dan keluhan
             </h2>
-            <Link
-              to="/owner/tagihan"
-              className="px-3.25 py-1.5 rounded-lg text-[12px] font-semibold bg-white text-[#112A1C] border border-[#D3CEC2] hover:border-[#14532D]"
-            >
-              Lihat Semua
-            </Link>
-          </div>
-          <div className="w-full overflow-x-auto">
-            <table className="w-full border-collapse">
-              <thead>
-                <tr>
-                  <th className="bg-[#FDFCF9] text-[#7A867E] text-[12.5px] font-semibold py-3 px-5.5 border-b border-[#E5E1D8] text-left">
-                    Penyewa
-                  </th>
-                  <th className="bg-[#FDFCF9] text-[#7A867E] text-[12.5px] font-semibold py-3 px-5.5 border-b border-[#E5E1D8] text-left">
-                    Kamar
-                  </th>
-                  <th className="bg-[#FDFCF9] text-[#7A867E] text-[12.5px] font-semibold py-3 px-5.5 border-b border-[#E5E1D8] text-left">
-                    Nominal
-                  </th>
-                  <th className="bg-[#FDFCF9] text-[#7A867E] text-[12.5px] font-semibold py-3 px-5.5 border-b border-[#E5E1D8] text-left">
-                    Keterlambatan
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {defaulters.length === 0 ? (
-                  <tr>
-                    <td colSpan={4} className="py-8 px-5.5 text-center text-[13px] text-[#7A867E]">
-                      Tidak ada penyewa yang menunggak saat ini.
-                    </td>
-                  </tr>
-                ) : (
-                  defaulters.map((d) => (
-                    <tr key={d.id} className="hover:bg-[#FDFCF9] border-b border-[#E5E1D8] last:border-b-0">
-                      <td className="py-4 px-5.5 text-[13.5px]">
-                        <span className="font-bold text-[#112A1C] block">{d.name}</span>
-                        <span className="text-[12px] text-[#7A867E] block mt-0.5">{d.phone}</span>
-                      </td>
-                      <td className="py-4 px-5.5 text-[13.5px]">
-                        <span className="inline-flex items-center px-2.75 py-1 rounded-full text-[11.5px] font-bold tabular-nums bg-[#F1EDE3] text-[#4B5850]">
-                          {d.room}
-                        </span>
-                      </td>
-                      <td className="py-4 px-5.5 text-[13.5px] tabular-nums font-bold text-[#112A1C]">
-                        {formatRp(d.amount)}
-                      </td>
-                      <td className="py-4 px-5.5 text-[13.5px]">
-                        <span className="inline-flex items-center px-2.75 py-1 rounded-full text-[11.5px] font-bold bg-[#FEE2E2] text-[#B91C1C]">
-                          {d.days_late} hari
-                        </span>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        <div className="bg-white border border-[#E5E1D8] rounded-2xl overflow-hidden">
-          <div className="px-6.5 py-5 border-b border-[#E5E1D8] flex items-center justify-between">
-            <h2 className="font-['Fraunces',Georgia,serif] text-[19px] font-bold text-[#112A1C]">
-              Pola Kerusakan (6 Bulan Terakhir)
-            </h2>
-            <Link
-              to="/owner/keluhan"
-              className="px-3.25 py-1.5 rounded-lg text-[12px] font-semibold bg-white text-[#112A1C] border border-[#D3CEC2] hover:border-[#14532D]"
-            >
-              Riwayat Keluhan
-            </Link>
-          </div>
-          <div className="w-full overflow-x-auto">
-            <table className="w-full border-collapse">
-              <thead>
-                <tr>
-                  <th className="bg-[#FDFCF9] text-[#7A867E] text-[12.5px] font-semibold py-3 px-5.5 border-b border-[#E5E1D8] text-left">
-                    Fasilitas / Unit
-                  </th>
-                  <th className="bg-[#FDFCF9] text-[#7A867E] text-[12.5px] font-semibold py-3 px-5.5 border-b border-[#E5E1D8] text-left">
-                    Frekuensi
-                  </th>
-                  <th className="bg-[#FDFCF9] text-[#7A867E] text-[12.5px] font-semibold py-3 px-5.5 border-b border-[#E5E1D8] text-left">
-                    Biaya Total
-                  </th>
-                  <th className="bg-[#FDFCF9] text-[#7A867E] text-[12.5px] font-semibold py-3 px-5.5 border-b border-[#E5E1D8] text-left">
-                    Indikator
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {frequentIssues.length === 0 ? (
-                  <tr>
-                    <td colSpan={4} className="py-8 px-5.5 text-center text-[13px] text-[#7A867E]">
-                      Belum ada fasilitas dengan &ge;2 keluhan dalam 6 bulan terakhir.
-                    </td>
-                  </tr>
-                ) : (
-                  frequentIssues.map((fi, i) => (
-                    <tr key={i} className="hover:bg-[#FDFCF9] border-b border-[#E5E1D8] last:border-b-0">
-                      <td className="py-4 px-5.5 text-[13.5px]">
-                        <span className="font-bold text-[#112A1C] block">{fi.facility}</span>
-                        <span className="text-[12px] text-[#7A867E] block mt-0.5">{fi.note}</span>
-                      </td>
-                      <td className="py-4 px-5.5 text-[13.5px] tabular-nums font-bold text-[#112A1C]">
-                        {fi.frequency}
-                      </td>
-                      <td className="py-4 px-5.5 text-[13.5px] tabular-nums">
-                        {formatRp(fi.total_cost)}
-                      </td>
-                      <td className="py-4 px-5.5 text-[13.5px]">
-                        <span
-                          className={`inline-flex items-center px-2.75 py-1 rounded-full text-[11.5px] font-bold ${
-                            fi.tone === 'crimson'
-                              ? 'bg-[#FEE2E2] text-[#B91C1C]'
-                              : 'bg-[#FDF0D5] text-[#9A5B00]'
-                          }`}
-                        >
-                          Sering bermasalah
-                        </span>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
+            <dl className="mt-3 space-y-5 text-sm">
+              <div>
+                <dt className="text-[#7A867E]">Pemasukan lunas (terverifikasi)</dt>
+                <dd className="mt-0.5 text-2xl font-semibold tabular-nums text-[#112A1C]">
+                  {formatRp(incomeThisMonth)}
+                </dd>
+                <dd className="text-xs text-[#7A867E]">
+                  {summary.income_count || 0} transaksi. Pembayaran lunas otomatis menerbitkan kuitansi PDF.
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[#7A867E]">Menunggu verifikasi transfer</dt>
+                <dd className="mt-0.5 font-semibold text-[#112A1C]">
+                  <Link
+                    to="/owner/tagihan"
+                    className={`underline-offset-4 hover:underline ${focusRing}`}
+                  >
+                    {pendingVerifications.length} bukti ({formatRp(pendingVerificationsAmount)})
+                  </Link>
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[#7A867E]">Tunggakan</dt>
+                <dd className="mt-0.5 text-2xl font-semibold tabular-nums text-[#B42318]">
+                  {formatRp(totalOverdue)}
+                </dd>
+                <dd className="text-xs text-[#7A867E]">
+                  {overdueInvoices.length} tagihan melewati jatuh tempo
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[#7A867E]">Tiket keluhan terbuka</dt>
+                <dd className="mt-0.5 font-semibold text-[#112A1C]">
+                  <Link
+                    to="/owner/keluhan"
+                    className={`underline-offset-4 hover:underline ${focusRing}`}
+                  >
+                    {emergencyComplaints.length} darurat,{' '}
+                    {Math.max(0, openComplaints.length - emergencyComplaints.length)} biasa
+                  </Link>
+                </dd>
+              </div>
+            </dl>
+          </section>
+        </aside>
       </div>
     </>
   );

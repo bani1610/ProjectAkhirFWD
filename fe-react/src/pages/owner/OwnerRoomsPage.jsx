@@ -4,6 +4,20 @@ import ActionMenu from '../../components/owner/ActionMenu';
 import { api } from '../../lib/api';
 import Modal from '../../components/owner/Modal';
 import { formatDate } from '../../lib/format';
+import { btn } from '../../components/owner/modalStyles';
+
+const headingFont = "font-['Fraunces',Georgia,serif]";
+const focusRing =
+  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B6B3A]';
+const filterField = `h-10 rounded-md border border-[#CFC9BC] bg-white px-3 text-sm text-[#112A1C] ${focusRing}`;
+
+// Status unit kamar: titik warna + label.
+const ROOM_STATUS = {
+  vacant: { label: 'Kosong', dot: 'bg-[#14532D]', text: 'text-[#14532D]' },
+  occupied: { label: 'Terisi', dot: 'bg-[#C27803]', text: 'text-[#8A5300]' },
+  reserved: { label: 'Dipesan', dot: 'bg-[#2563EB]', text: 'text-[#1D4ED8]' },
+  maintenance: { label: 'Perbaikan', dot: 'bg-[#B42318]', text: 'text-[#B42318]' },
+};
 
 export default function OwnerRoomsPage() {
   const outlet = useOutletContext() || {};
@@ -319,73 +333,75 @@ export default function OwnerRoomsPage() {
 
   return (
     <>
-      <div className="flex items-end justify-between flex-wrap gap-5 pb-6.5 mb-7 border-b border-[#E5E1D8]">
+      <header className="flex flex-wrap items-end justify-between gap-5 border-b border-[#E5E1D8] pb-6">
         <div>
-          <h1 className="font-['Fraunces',Georgia,serif] text-[32px] font-bold text-[#112A1C] leading-[1.15] tracking-tight">
-            Kamar, Tipe Kamar & Tarif Periode
+          <h1 className={`${headingFont} text-3xl font-bold text-[#112A1C] sm:text-4xl`}>
+            Kamar, tipe kamar, dan tarif periode
           </h1>
-          <p className="text-[14.5px] text-[#4B5850] mt-1.5 max-w-155">
+          <p className="mt-2 max-w-prose text-sm leading-relaxed text-[#4B5850]">
             Kelola tipe kamar beserta skema harga 1, 6, dan 12 bulan serta pantau dan ubah ketersediaan {rooms.length} unit kamar.
           </p>
         </div>
-        <div className="flex items-center gap-2.5 flex-wrap">
-          <button
-            type="button"
-            onClick={openAddTypeDrawer}
-            className="px-4.5 py-2.5 rounded-lg text-[13px] font-semibold bg-white text-[#112A1C] border border-[#D3CEC2] hover:border-[#14532D] hover:bg-[#F2F8F4] transition-all cursor-pointer"
-          >
+        <div className="flex flex-wrap items-center gap-3">
+          <button type="button" onClick={openAddTypeDrawer} className={btn.secondary}>
             Tambah tipe
           </button>
-          <button
-            type="button"
-            onClick={openAddRoomDrawer}
-            className="px-4.5 py-2.5 rounded-lg text-[13px] font-semibold bg-[#14532D] text-white hover:bg-[#0B331C] transition-all cursor-pointer"
-          >
+          <button type="button" onClick={openAddRoomDrawer} className={btn.primary}>
             Tambah kamar
           </button>
         </div>
-      </div>
+      </header>
 
-      {/* Pricing Tier Cards (CRUD Tipe Kamar & Harga) */}
-      {loading ? (
-        <div className="py-12 text-center text-sm text-[#4B5850]">Memuat tipe kamar & tarif...</div>
-      ) : roomTypes.length === 0 ? (
-        <div className="bg-white border border-dashed border-[#D3CEC2] rounded-2xl p-8 mb-7 text-center">
-          <p className="text-[14px] font-bold text-[#112A1C]">Belum ada tipe kamar yang dibuat.</p>
-          <p className="text-[13px] text-[#7A867E] mt-1 mb-4">
-            Tambahkan tipe kamar terlebih dahulu sebelum mendaftarkan unit kamar.
-          </p>
-          <button
-            type="button"
-            onClick={openAddTypeDrawer}
-            className="px-4.5 py-2 rounded-lg text-[13px] font-semibold bg-[#14532D] text-white cursor-pointer"
-          >
-            Tambah tipe kamar pertama
-          </button>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5.5 mb-7">
-          {roomTypes.map((rt) => {
-            const p1 = rt.pricesMap[1] || 0;
-            const p6 = rt.pricesMap[6] || 0;
-            const p12 = rt.pricesMap[12] || 0;
-            const save6 = p1 > 0 && p6 > 0 ? Math.round((1 - p6 / (p1 * 6)) * 100) : 0;
-            const save12 = p1 > 0 && p12 > 0 ? Math.round((1 - p12 / (p1 * 12)) * 100) : 0;
-            const roomCount = rooms.filter((r) => Number(r.room_type_id) === Number(rt.id)).length;
+      {/* Tipe kamar dan tarif per periode */}
+      <section aria-labelledby="tipe-kamar" className="mt-8">
+        <h2 id="tipe-kamar" className={`${headingFont} text-xl font-bold text-[#112A1C]`}>Tipe kamar dan tarif</h2>
+        {loading ? (
+          <div className="py-12 text-center text-sm text-[#4B5850]">Memuat tipe kamar & tarif...</div>
+        ) : roomTypes.length === 0 ? (
+          <div className="py-8">
+            <p className="text-sm font-semibold text-[#112A1C]">Belum ada tipe kamar yang dibuat.</p>
+            <p className="mb-4 mt-1 text-sm text-[#7A867E]">
+              Tambahkan tipe kamar terlebih dahulu sebelum mendaftarkan unit kamar.
+            </p>
+            <button type="button" onClick={openAddTypeDrawer} className={btn.primary}>
+              Tambah tipe kamar pertama
+            </button>
+          </div>
+        ) : (
+          <ul className="mt-3 divide-y divide-[#E5E1D8] border-y border-[#E5E1D8]">
+            {roomTypes.map((rt) => {
+              const p1 = rt.pricesMap[1] || 0;
+              const p6 = rt.pricesMap[6] || 0;
+              const p12 = rt.pricesMap[12] || 0;
+              const save6 = p1 > 0 && p6 > 0 ? Math.round((1 - p6 / (p1 * 6)) * 100) : 0;
+              const save12 = p1 > 0 && p12 > 0 ? Math.round((1 - p12 / (p1 * 12)) * 100) : 0;
+              const roomCount = rooms.filter((r) => Number(r.room_type_id) === Number(rt.id)).length;
 
-            return (
-              <div
-                key={rt.id}
-                className="bg-white border border-[#E5E1D8] rounded-2xl p-6 sm:px-6.5 flex flex-col justify-between"
-              >
-                <div className="flex justify-between items-start gap-3 mb-3.5">
+              return (
+                <li
+                  key={rt.id}
+                  className="grid gap-x-8 gap-y-3 py-5 md:grid-cols-[minmax(0,16rem)_minmax(0,1fr)_auto] md:items-center"
+                >
                   <div>
-                    <p className="text-[12.5px] text-[#6B766F] mb-0.5">{roomCount} kamar</p>
-                    <h2 className="font-['Fraunces',Georgia,serif] text-[22px] font-bold text-[#112A1C]">
-                      Kamar {rt.name}
-                    </h2>
-                    <p className="text-[13px] text-[#7A867E] mt-0.5">{rt.description || '—'}</p>
+                    <h3 className={`${headingFont} text-lg font-bold text-[#112A1C]`}>Kamar {rt.name}</h3>
+                    <p className="text-sm text-[#7A867E]">
+                      {roomCount} kamar{rt.description ? `. ${rt.description}` : ''}
+                    </p>
                   </div>
+                  <dl className="grid grid-cols-3 gap-4 text-sm">
+                    <div>
+                      <dt className="text-[#7A867E]">1 Bulan</dt>
+                      <dd className="mt-0.5 font-semibold tabular-nums text-[#112A1C]">{formatRp(p1)}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-[#7A867E]">6 Bulan {save6 > 0 ? `(Hemat ${save6}%)` : ''}</dt>
+                      <dd className="mt-0.5 font-semibold tabular-nums text-[#14532D]">{formatRp(p6)}</dd>
+                    </div>
+                    <div>
+                      <dt className="text-[#7A867E]">12 Bulan {save12 > 0 ? `(Hemat ${save12}%)` : ''}</dt>
+                      <dd className="mt-0.5 font-semibold tabular-nums text-[#14532D]">{formatRp(p12)}</dd>
+                    </div>
+                  </dl>
                   <ActionMenu
                     label={`Aksi untuk tipe ${rt.name}`}
                     items={[
@@ -394,68 +410,49 @@ export default function OwnerRoomsPage() {
                       { label: 'Hapus tipe', danger: true, hidden: roomCount > 0, onSelect: () => handleDeleteRoomType(rt) },
                     ]}
                   />
-                </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 bg-[#F8F6F1] p-3.5 rounded-[14px] border border-[#E5E1D8]">
-                  <div>
-                    <span className="text-[12px] text-[#7A867E] block">1 Bulan</span>
-                    <strong className="tabular-nums text-[15.5px] text-[#112A1C]">
-                      {formatRp(p1)}
-                    </strong>
-                  </div>
-                  <div>
-                    <span className="text-[12px] text-[#7A867E] block">
-                      6 Bulan {save6 > 0 ? `(Hemat ${save6}%)` : ''}
-                    </span>
-                    <strong className="tabular-nums text-[15.5px] text-[#14532D]">
-                      {formatRp(p6)}
-                    </strong>
-                  </div>
-                  <div>
-                    <span className="text-[12px] text-[#7A867E] block">
-                      12 Bulan {save12 > 0 ? `(Hemat ${save12}%)` : ''}
-                    </span>
-                    <strong className="tabular-nums text-[15.5px] text-[#14532D]">
-                      {formatRp(p12)}
-                    </strong>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      {/* Architectural Floorplan Grid (CRUD Unit Kamar) */}
-      <div className="bg-white border border-[#E5E1D8] rounded-2xl overflow-hidden">
-        <div className="px-6.5 py-5 border-b border-[#E5E1D8] flex items-center justify-between flex-wrap gap-3.5">
+      {/* Unit kamar */}
+      <section aria-labelledby="unit-kamar" className="mt-10">
+        <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 className="font-['Fraunces',Georgia,serif] text-[19px] font-bold text-[#112A1C]">
-              Denah & Manajemen Unit Kamar
+            <h2 id="unit-kamar" className={`${headingFont} text-xl font-bold text-[#112A1C]`}>
+              Denah dan manajemen unit kamar
             </h2>
-            <p className="text-[12.5px] text-[#7A867E] mt-0.5">
-              Klik Ubah untuk mengganti nomor, lantai, tipe, atau status perbaikan unit kamar.
+            <p className="mt-1 text-sm text-[#7A867E]">
+              Ubah nomor, lantai, tipe, atau status perbaikan unit lewat menu aksi di tiap kamar.
             </p>
           </div>
-          <div className="flex items-center gap-2.5 flex-wrap">
+          <div className="flex flex-wrap items-center gap-3">
             {availableFloors.length > 1 && (
-              <select
-                value={floorFilter}
-                onChange={(e) => setFloorFilter(e.target.value)}
-                className="bg-white border border-[#D9D4C7] rounded-lg px-3 h-10 text-[13px] text-[#112A1C] outline-none focus:border-[#1B6B3A] focus:bg-white"
-              >
-                <option value="all">Semua Lantai</option>
-                {availableFloors.map((fl) => (
-                  <option key={fl} value={fl}>
-                    Lantai {fl}
-                  </option>
-                ))}
-              </select>
+              <>
+                <label htmlFor="filter-lantai" className="sr-only">Filter lantai</label>
+                <select
+                  id="filter-lantai"
+                  value={floorFilter}
+                  onChange={(e) => setFloorFilter(e.target.value)}
+                  className={filterField}
+                >
+                  <option value="all">Semua Lantai</option>
+                  {availableFloors.map((fl) => (
+                    <option key={fl} value={fl}>
+                      Lantai {fl}
+                    </option>
+                  ))}
+                </select>
+              </>
             )}
+            <label htmlFor="filter-status-kamar" className="sr-only">Filter status kamar</label>
             <select
+              id="filter-status-kamar"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="bg-white border border-[#D9D4C7] rounded-lg px-3 h-10 text-[13px] text-[#112A1C] outline-none focus:border-[#1B6B3A] focus:bg-white"
+              className={filterField}
             >
               <option value="all">Semua Status ({rooms.length} Unit)</option>
               <option value="vacant">Kosong ({countVacant} Unit)</option>
@@ -466,116 +463,85 @@ export default function OwnerRoomsPage() {
           </div>
         </div>
 
-        <div className="p-6 sm:px-6.5">
-          {filteredRooms.length === 0 ? (
-            <div className="py-10 text-center text-[13.5px] text-[#7A867E]">
-              Tidak ada unit kamar yang sesuai filter.
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-              {filteredRooms.map((room) => {
-                const rt = room.room_type || roomTypeById[room.room_type_id];
-                const typeName = rt?.name || room.type_name || 'Standard';
-                const monthlyPrice = roomTypeById[room.room_type_id]?.pricesMap?.[1] || rt?.pricesMap?.[1] || 0;
-                const occ = activeOccupancyByRoom[room.id];
-                const tenantName = occ?.user?.name || room.tenant_name || 'Penghuni Aktif';
+        {filteredRooms.length === 0 ? (
+          <div className="py-10 text-center text-sm text-[#7A867E]">Tidak ada unit kamar yang sesuai filter.</div>
+        ) : (
+          <ul className="mt-3 divide-y divide-[#E5E1D8] border-y border-[#E5E1D8]">
+            {filteredRooms.map((room) => {
+              const rt = room.room_type || roomTypeById[room.room_type_id];
+              const typeName = rt?.name || room.type_name || 'Standard';
+              const monthlyPrice = roomTypeById[room.room_type_id]?.pricesMap?.[1] || rt?.pricesMap?.[1] || 0;
+              const occ = activeOccupancyByRoom[room.id];
+              const tenantName = occ?.user?.name || room.tenant_name || 'Penghuni Aktif';
+              const status = ROOM_STATUS[room.status] ?? ROOM_STATUS.maintenance;
 
-                const primary =
-                  room.status === 'occupied'
-                    ? { label: 'Lihat penyewa', to: '/owner/penghuni' }
-                    : room.status === 'reserved'
-                    ? { label: 'Lihat reservasi', to: '/owner/penghuni' }
-                    : room.status === 'vacant'
-                    ? { label: 'Tempatkan penyewa', to: '/owner/penghuni' }
-                    : { label: 'Tandai siap huni', onClick: () => handleMarkVacant(room) };
-                const primaryCls =
-                  room.status === 'occupied' || room.status === 'reserved'
-                    ? 'bg-white text-[#112A1C] border border-[#D9D4C7] hover:bg-[#F6F4EE]'
-                    : 'bg-[#14532D] text-white hover:bg-[#0F3F22]';
+              const primary =
+                room.status === 'occupied'
+                  ? { label: 'Lihat penyewa', to: '/owner/penghuni' }
+                  : room.status === 'reserved'
+                  ? { label: 'Lihat reservasi', to: '/owner/penghuni' }
+                  : room.status === 'vacant'
+                  ? { label: 'Tempatkan penyewa', to: '/owner/penghuni' }
+                  : { label: 'Tandai siap huni', onClick: () => handleMarkVacant(room) };
+              const primaryCls = room.status === 'occupied' || room.status === 'reserved' ? btn.secondary : btn.primary;
 
-                return (
-                  <div
-                    key={room.id}
-                    className="bg-white border border-[#E5E1D8] rounded-2xl p-5 hover:border-[#C9C3B5] transition-colors flex flex-col"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <p className="text-[12.5px] text-[#6B766F]">
-                          Lantai {room.floor} · {typeName}
-                        </p>
-                        <h3 className="font-['Fraunces',Georgia,serif] text-[22px] font-semibold text-[#112A1C] leading-tight mt-0.5">
-                          {room.number}
-                        </h3>
-                      </div>
-                      <span
-                        className={`shrink-0 inline-flex items-center gap-1.5 text-[12.5px] font-semibold ${
-                          room.status === 'vacant'
-                            ? 'text-[#14532D]'
-                            : room.status === 'occupied'
-                            ? 'text-[#8A5300]'
-                            : room.status === 'reserved'
-                            ? 'text-[#1D4ED8]'
-                            : 'text-[#B42318]'
-                        }`}
-                      >
-                        <span
-                          aria-hidden="true"
-                          className={`w-2 h-2 rounded-full ${
-                            room.status === 'vacant' ? 'bg-[#14532D]' : room.status === 'occupied' ? 'bg-[#C27803]' : room.status === 'reserved' ? 'bg-[#2563EB]' : 'bg-[#B42318]'
-                          }`}
-                        />
-                        {room.status === 'vacant' ? 'Kosong' : room.status === 'occupied' ? 'Terisi' : room.status === 'reserved' ? 'Dipesan' : 'Perbaikan'}
-                      </span>
-                    </div>
-
-                    <div className="mt-3 mb-4 text-[13.5px] min-h-10">
-                      {room.status === 'occupied' ? (
-                        <>
-                          <p className="text-[#112A1C]">{tenantName}</p>
-                          {occ?.start_date && <p className="text-[12.5px] text-[#6B766F]">sejak {formatDate(occ.start_date)}</p>}
-                        </>
-                      ) : room.status === 'vacant' ? (
-                        <p className="text-[#112A1C] tabular-nums">
-                          {formatRp(monthlyPrice)}
-                          <span className="text-[#6B766F]"> / bulan</span>
-                        </p>
-                      ) : room.status === 'reserved' ? (
-                        <p className="text-[#1D4ED8]">Menunggu penempatan dari reservasi DP.</p>
-                      ) : (
-                        <p className="text-[#6B766F]">Tidak bisa ditempati sampai perbaikan selesai.</p>
-                      )}
-                    </div>
-
-                    <div className="mt-auto flex items-center gap-1.5">
-                      {primary.to ? (
-                        <Link to={primary.to} className={`flex-1 h-9 grid place-items-center rounded-lg text-[13px] font-semibold ${primaryCls}`}>
-                          {primary.label}
-                        </Link>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={primary.onClick}
-                          className={`flex-1 h-9 rounded-lg text-[13px] font-semibold cursor-pointer ${primaryCls}`}
-                        >
-                          {primary.label}
-                        </button>
-                      )}
-                      <ActionMenu
-                        label={`Aksi untuk kamar ${room.number}`}
-                        items={[
-                          { label: 'Fasilitas kamar', onSelect: () => navigate(`/owner/fasilitas?room=${room.number}`) },
-                          { label: 'Ubah kamar', onSelect: () => openEditRoomDrawer(room) },
-                          { label: 'Hapus kamar', danger: true, hidden: room.status === 'occupied' || room.status === 'reserved', onSelect: () => handleDeleteRoom(room) },
-                        ]}
-                      />
-                    </div>
+              return (
+                <li
+                  key={room.id}
+                  className="grid gap-x-6 gap-y-2 py-4 sm:grid-cols-[5rem_minmax(0,1fr)_auto] sm:items-center"
+                >
+                  <div>
+                    <h3 className={`${headingFont} text-2xl font-semibold leading-tight text-[#112A1C]`}>{room.number}</h3>
+                    <p className="text-xs text-[#6B766F]">
+                      Lantai {room.floor}, {typeName}
+                    </p>
                   </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      </div>
+                  <div className="text-sm">
+                    <p className={`inline-flex items-center gap-2 font-semibold ${status.text}`}>
+                      <span aria-hidden="true" className={`size-2 rounded-full ${status.dot}`} />
+                      {status.label}
+                    </p>
+                    {room.status === 'occupied' ? (
+                      <p className="mt-0.5 text-[#112A1C]">
+                        {tenantName}
+                        {occ?.start_date && <span className="text-[#6B766F]">, sejak {formatDate(occ.start_date)}</span>}
+                      </p>
+                    ) : room.status === 'vacant' ? (
+                      <p className="mt-0.5 tabular-nums text-[#112A1C]">
+                        {formatRp(monthlyPrice)}
+                        <span className="text-[#6B766F]"> / bulan</span>
+                      </p>
+                    ) : room.status === 'reserved' ? (
+                      <p className="mt-0.5 text-[#1D4ED8]">Menunggu penempatan dari reservasi DP.</p>
+                    ) : (
+                      <p className="mt-0.5 text-[#6B766F]">Tidak bisa ditempati sampai perbaikan selesai.</p>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    {primary.to ? (
+                      <Link to={primary.to} className={primaryCls}>
+                        {primary.label}
+                      </Link>
+                    ) : (
+                      <button type="button" onClick={primary.onClick} className={primaryCls}>
+                        {primary.label}
+                      </button>
+                    )}
+                    <ActionMenu
+                      label={`Aksi untuk kamar ${room.number}`}
+                      items={[
+                        { label: 'Fasilitas kamar', onSelect: () => navigate(`/owner/fasilitas?room=${room.number}`) },
+                        { label: 'Ubah kamar', onSelect: () => openEditRoomDrawer(room) },
+                        { label: 'Hapus kamar', danger: true, hidden: room.status === 'occupied' || room.status === 'reserved', onSelect: () => handleDeleteRoom(room) },
+                      ]}
+                    />
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
 
       {/* Drawer Tambah Unit Kamar */}
       {drawerOpen === 'addRoom' && (

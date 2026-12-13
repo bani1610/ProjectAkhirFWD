@@ -2,6 +2,12 @@ import { useState, useEffect, useCallback } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { api } from '../../lib/api';
 
+const headingFont = "font-['Fraunces',Georgia,serif]";
+const focusRing =
+  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B6B3A]';
+const fieldClass = `w-full rounded-md border border-[#CFC9BC] bg-white px-3 py-2 text-sm text-[#112A1C] ${focusRing}`;
+const labelClass = 'mb-1 block text-sm font-medium text-[#112A1C]';
+
 export default function OwnerSettingsPage() {
   const outlet = useOutletContext() || {};
   const notify = outlet.notify || ((m) => alert(m));
@@ -85,163 +91,136 @@ export default function OwnerSettingsPage() {
 
   return (
     <>
-      <div className="flex items-end justify-between flex-wrap gap-5 pb-6.5 mb-7 border-b border-[#E5E1D8]">
-        <div>
-          <div className="inline-flex items-center gap-2 text-[11px] font-bold tracking-widest uppercase text-[#1B6B3A] mb-2">
-            <span className="w-4.5 h-0.5 bg-[#F5A623] rounded-xs" />
-            SYSTEM SETTINGS & SCHEDULER LOGS
-          </div>
-          <h1 className="font-['Fraunces',Georgia,serif] text-[32px] font-bold text-[#112A1C] leading-[1.15] tracking-tight">
-            Pengaturan Kost & Log Pengingat
-          </h1>
-          <p className="text-[14.5px] text-[#4B5850] mt-1.5 max-w-155">
-            Kelola rekening tujuan transfer, tata tertib kost, serta pantau antrean pengingat otomatis pukul 07.00 WIB.
-          </p>
-        </div>
-      </div>
+      <header className="border-b border-[#E5E1D8] pb-6">
+        <h1 className={`${headingFont} text-3xl font-bold text-[#112A1C] sm:text-4xl`}>
+          Pengaturan kost dan log pengingat
+        </h1>
+        <p className="mt-2 max-w-prose text-sm leading-relaxed text-[#4B5850]">
+          Kelola rekening tujuan transfer, tata tertib kost, serta pantau antrean pengingat otomatis pukul 07.00 WIB.
+        </p>
+      </header>
 
       {loading ? (
         <div className="py-12 text-center text-sm text-[#4B5850]">Memuat pengaturan kost...</div>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5.5">
-          {/* Form Settings */}
-          <div className="bg-white border border-[#E5E1D8] rounded-3xl shadow-[0_1px_2px_rgba(17,42,28,0.04),0_6px_16px_rgba(17,42,28,0.03)] overflow-hidden">
-            <div className="px-6.5 py-5 border-b border-[#E5E1D8]">
-              <h2 className="font-['Fraunces',Georgia,serif] text-[19px] font-bold text-[#112A1C]">
-                Identitas, Rekening & Tata Tertib
-              </h2>
+        <div className="mt-8 grid gap-x-14 gap-y-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+          {/* Identitas, rekening, tata tertib */}
+          <form onSubmit={handleSave} className="space-y-5">
+            <h2 className={`${headingFont} text-xl font-bold text-[#112A1C]`}>
+              Identitas, rekening, dan tata tertib
+            </h2>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label htmlFor="set-nama" className={labelClass}>Nama properti kost</label>
+                <input
+                  id="set-nama"
+                  type="text"
+                  value={settings.kost_name}
+                  onChange={(e) => setSettings({ ...settings, kost_name: e.target.value })}
+                  className={fieldClass}
+                />
+              </div>
+              <div>
+                <label htmlFor="set-alamat" className={labelClass}>Alamat kost</label>
+                <input
+                  id="set-alamat"
+                  type="text"
+                  value={settings.kost_address}
+                  onChange={(e) => setSettings({ ...settings, kost_address: e.target.value })}
+                  className={fieldClass}
+                />
+              </div>
             </div>
-            <form onSubmit={handleSave}>
-              <div className="p-6 sm:px-6.5 flex flex-col gap-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                  <div className="flex flex-col gap-1.5">
-                    <label className="text-[12.5px] font-bold text-[#112A1C]">Nama Properti Kost</label>
-                    <input
-                      type="text"
-                      value={settings.kost_name}
-                      onChange={(e) => setSettings({ ...settings, kost_name: e.target.value })}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
-                    />
-                  </div>
-                  <div className="flex flex-col gap-1.5">
-                    <label className="text-[12.5px] font-bold text-[#112A1C]">Alamat Kost</label>
-                    <input
-                      type="text"
-                      value={settings.kost_address}
-                      onChange={(e) => setSettings({ ...settings, kost_address: e.target.value })}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
-                    />
-                  </div>
-                </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-                  <div className="flex flex-col gap-1.5">
-                    <label className="text-[12.5px] font-bold text-[#112A1C]">Bank</label>
-                    <input
-                      type="text"
-                      value={settings.bank_name}
-                      onChange={(e) => setSettings({ ...settings, bank_name: e.target.value })}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
-                    />
-                  </div>
-                  <div className="flex flex-col gap-1.5">
-                    <label className="text-[12.5px] font-bold text-[#112A1C]">Nomor Rekening</label>
-                    <input
-                      type="text"
-                      value={settings.bank_account_number}
-                      onChange={(e) => setSettings({ ...settings, bank_account_number: e.target.value })}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] font-['JetBrains_Mono',monospace] text-[13.5px] text-[#112A1C]"
-                    />
-                  </div>
-                  <div className="flex flex-col gap-1.5">
-                    <label className="text-[12.5px] font-bold text-[#112A1C]">Atas Nama</label>
-                    <input
-                      type="text"
-                      value={settings.bank_account_name}
-                      onChange={(e) => setSettings({ ...settings, bank_account_name: e.target.value })}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
-                    />
-                  </div>
-                </div>
-
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-[12.5px] font-bold text-[#112A1C]">
-                    Peraturan Kost (Tampil di Halaman Penyewa)
-                  </label>
-                  <textarea
-                    rows={6}
-                    required
-                    maxLength={10000}
-                    value={settings.kost_rules}
-                    onChange={(e) => setSettings({ ...settings, kost_rules: e.target.value })}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] text-[13.5px] text-[#112A1C]"
+            <fieldset className="space-y-4 border-t border-[#E5E1D8] pt-5">
+              <legend className="pr-2 text-sm font-semibold text-[#112A1C]">Rekening tujuan transfer</legend>
+              <div className="grid gap-4 sm:grid-cols-3">
+                <div>
+                  <label htmlFor="set-bank" className={labelClass}>Bank</label>
+                  <input
+                    id="set-bank"
+                    type="text"
+                    value={settings.bank_name}
+                    onChange={(e) => setSettings({ ...settings, bank_name: e.target.value })}
+                    className={fieldClass}
                   />
                 </div>
-
                 <div>
-                  <button
-                    type="submit"
-                    disabled={saving}
-                    className="px-4.5 py-2.5 rounded-full text-[13px] font-bold bg-[#14532D] text-white shadow-[0_4px_12px_rgba(20,83,45,0.18)] hover:bg-[#0B331C] disabled:opacity-60 cursor-pointer"
-                  >
-                    {saving ? 'Menyimpan...' : 'Simpan Perubahan'}
-                  </button>
+                  <label htmlFor="set-rekening" className={labelClass}>Nomor rekening</label>
+                  <input
+                    id="set-rekening"
+                    type="text"
+                    value={settings.bank_account_number}
+                    onChange={(e) => setSettings({ ...settings, bank_account_number: e.target.value })}
+                    className={`${fieldClass} tabular-nums`}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="set-atas-nama" className={labelClass}>Atas nama</label>
+                  <input
+                    id="set-atas-nama"
+                    type="text"
+                    value={settings.bank_account_name}
+                    onChange={(e) => setSettings({ ...settings, bank_account_name: e.target.value })}
+                    className={fieldClass}
+                  />
                 </div>
               </div>
-            </form>
-          </div>
+            </fieldset>
 
-          {/* Log Pengingat Otomatis */}
-          <div className="bg-white border border-[#E5E1D8] rounded-3xl shadow-[0_1px_2px_rgba(17,42,28,0.04),0_6px_16px_rgba(17,42,28,0.03)] overflow-hidden">
-            <div className="px-6.5 py-5 border-b border-[#E5E1D8]">
-              <h2 className="font-['Fraunces',Georgia,serif] text-[19px] font-bold text-[#112A1C]">
-                Log Pengingat Otomatis (07.00 WIB)
-              </h2>
+            <div className="border-t border-[#E5E1D8] pt-5">
+              <label htmlFor="set-peraturan" className={labelClass}>
+                Peraturan kost
+              </label>
+              <p className="mb-2 text-xs text-[#7A867E]">Tampil di halaman Kamar Saya milik penghuni.</p>
+              <textarea
+                id="set-peraturan"
+                rows={6}
+                required
+                maxLength={10000}
+                value={settings.kost_rules}
+                onChange={(e) => setSettings({ ...settings, kost_rules: e.target.value })}
+                className={fieldClass}
+              />
             </div>
-            <div className="w-full overflow-x-auto">
-              <table className="w-full border-collapse">
-                <thead>
-                  <tr>
-                    <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-3.25 px-5.5 border-b border-[#E5E1D8] text-left">
-                      Jadwal & Penerima
-                    </th>
-                    <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-3.25 px-5.5 border-b border-[#E5E1D8] text-left">
-                      Ringkasan Pesan
-                    </th>
-                    <th className="bg-[#FDFCF9] text-[#7A867E] text-[11px] font-bold uppercase tracking-[0.06em] py-3.25 px-5.5 border-b border-[#E5E1D8] text-left">
-                      Status
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {logs.length === 0 ? (
-                    <tr>
-                      <td colSpan={3} className="py-8 px-5.5 text-center text-[13px] text-[#7A867E]">
-                        Belum ada log notifikasi/pengingat tercatat.
-                      </td>
-                    </tr>
-                  ) : (
-                    logs.map((log) => (
-                      <tr key={log.id} className="hover:bg-[#FDFCF9] border-b border-[#E5E1D8] last:border-b-0">
-                        <td className="py-4 px-5.5 text-[13.5px]">
-                          <span className="font-bold text-[#112A1C] block">{log.title}</span>
-                          <span className="text-[12px] text-[#7A867E] block mt-0.5">
-                            {log.user?.name || log.recipient || 'Sistem'}
-                          </span>
-                        </td>
-                        <td className="py-4 px-5.5 text-[13.5px]">{log.body}</td>
-                        <td className="py-4 px-5.5 text-[13.5px]">
-                          <span className="px-2.75 py-1 rounded-full text-[11.5px] font-bold bg-[#E5F1EA] text-[#14532D]">
-                            Terkirim
-                          </span>
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
+
+            <button
+              type="submit"
+              disabled={saving}
+              className={`inline-flex cursor-pointer items-center justify-center rounded-md bg-[#14532D] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#0B331C] disabled:cursor-not-allowed disabled:opacity-60 ${focusRing}`}
+            >
+              {saving ? 'Menyimpan...' : 'Simpan Perubahan'}
+            </button>
+          </form>
+
+          {/* Log pengingat otomatis */}
+          <section aria-labelledby="log-pengingat" className="lg:border-l lg:border-[#E5E1D8] lg:pl-14">
+            <h2 id="log-pengingat" className={`${headingFont} text-xl font-bold text-[#112A1C]`}>
+              Log pengingat otomatis (07.00 WIB)
+            </h2>
+            {logs.length === 0 ? (
+              <p className="mt-3 text-sm text-[#7A867E]">Belum ada log notifikasi atau pengingat tercatat.</p>
+            ) : (
+              <ul className="mt-3 divide-y divide-[#E5E1D8] border-y border-[#E5E1D8]">
+                {logs.map((log) => (
+                  <li key={log.id} className="py-4">
+                    <div className="flex items-baseline justify-between gap-4">
+                      <span className="font-semibold text-[#112A1C]">{log.title}</span>
+                      <span className="inline-flex shrink-0 items-center gap-2 text-sm text-[#112A1C]">
+                        <span className="size-2 rounded-full bg-[#14532D]" aria-hidden="true" />
+                        Terkirim
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-xs text-[#7A867E]">
+                      {log.user?.name || log.recipient || 'Sistem'}
+                    </p>
+                    <p className="mt-1 text-sm text-[#4B5850]">{log.body}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
         </div>
       )}
     </>
