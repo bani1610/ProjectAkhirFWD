@@ -5,6 +5,23 @@ import { isAuthenticated } from '../../services/auth';
 import { useNavigate } from 'react-router-dom';
 import { LoadingState, ErrorState, EmptyState } from '../../components/states';
 
+const headingFont = "font-['Fraunces',Georgia,serif]";
+const focusRing =
+  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B6B3A]';
+const primaryButton = `inline-flex cursor-pointer items-center justify-center rounded-md bg-[#14532D] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#0B331C] disabled:cursor-not-allowed disabled:opacity-60 ${focusRing}`;
+const secondaryButton = `inline-flex cursor-pointer items-center justify-center rounded-md border border-[#CFC9BC] px-4 py-2 text-sm font-semibold text-[#112A1C] transition hover:bg-[#F1EDE3] ${focusRing}`;
+const fieldClass = `w-full rounded-md border border-[#CFC9BC] bg-white px-3 py-2 text-sm text-[#112A1C] ${focusRing}`;
+const labelClass = 'mb-1 block text-sm font-medium text-[#112A1C]';
+
+// Status keluhan: titik warna + label.
+const STATUS = {
+  submitted: { text: 'Dikirim', dot: 'bg-[#7A867E]' },
+  accepted: { text: 'Diterima', dot: 'bg-[#2F5D9E]' },
+  in_progress: { text: 'Diproses', dot: 'bg-[#C27803]' },
+  resolved: { text: 'Menunggu konfirmasi Anda', dot: 'bg-[#C27803]' },
+  confirmed: { text: 'Selesai', dot: 'bg-[#14532D]' },
+};
+
 export default function TenantComplaintsPage() {
   const navigate = useNavigate();
   const [complaints, setComplaints] = useState([]);
@@ -107,14 +124,6 @@ export default function TenantComplaintsPage() {
     }
   };
 
-  const statusLabel = {
-    submitted: { text: 'Dikirim', cls: 'bg-[#F3F4F6] text-[#374151]' },
-    accepted: { text: 'Diterima', cls: 'bg-[#DBEAFE] text-[#1E40AF]' },
-    in_progress: { text: 'Diproses', cls: 'bg-[#FEF3C7] text-[#92400E]' },
-    resolved: { text: 'Menunggu konfirmasi Anda', cls: 'bg-[#FEF3C7] text-[#B45309]' },
-    confirmed: { text: 'Selesai', cls: 'bg-[#E5F1EA] text-[#14532D]' },
-  };
-
   if (loading) {
     return <LoadingState message="Memuat daftar keluhan..." />;
   }
@@ -124,52 +133,45 @@ export default function TenantComplaintsPage() {
   }
 
   return (
-    <>
-      {/* Header */}
-      <section className="rounded-3xl bg-white border border-[#E5E1D8] p-6 sm:p-8 shadow-sm mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="max-w-4xl">
+      <header className="flex flex-col gap-4 border-b border-[#E5E1D8] pb-6 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <span className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-[#1B6B3A]">
-            <span className="h-0.5 w-4 rounded-full bg-[#F5A623]" />
-            PELAPORAN FASILITAS
-          </span>
-          <h1 className="font-['Fraunces',Georgia,serif] text-2xl sm:text-3xl font-bold text-[#112A1C] mt-1">
-            Keluhan Saya
-          </h1>
-          <p className="text-xs sm:text-sm text-[#4B5850] mt-1">
+          <h1 className={`${headingFont} text-3xl font-bold text-[#112A1C] sm:text-4xl`}>Keluhan saya</h1>
+          <p className="mt-2 max-w-prose text-sm leading-relaxed text-[#4B5850]">
             Sampaikan kendala di kamar atau area bersama. Sertakan foto agar pemilik lebih mudah membantu.
           </p>
         </div>
         <button
           type="button"
           onClick={() => setShowForm(!showForm)}
-          className="rounded-full bg-[#14532D] hover:bg-[#0B331C] text-white font-bold text-xs px-5 py-3 shadow transition cursor-pointer"
+          aria-expanded={showForm}
+          className={`${primaryButton} shrink-0`}
         >
-          {showForm ? 'Tutup Formulir' : '+ Laporkan Masalah'}
+          {showForm ? 'Tutup formulir' : 'Laporkan masalah'}
         </button>
-      </section>
+      </header>
 
       {actionError && (
-        <div className="mb-5 rounded-2xl bg-[#FEE2E2] border border-[#FCA5A5] px-4 py-3 text-xs font-bold text-[#B91C1C]">
+        <p role="alert" className="mt-6 border-l-4 border-[#B42318] bg-[#FDF1F0] px-4 py-3 text-sm text-[#B42318]">
           {actionError}
-        </div>
+        </p>
       )}
 
-      {/* Form Buat Keluhan Baru */}
+      {/* Formulir keluhan baru */}
       {showForm && (
         <form
           onSubmit={handleCreateComplaint}
-          className="rounded-3xl bg-white border border-[#E5E1D8] p-6 sm:p-7 shadow-sm mb-6 space-y-4"
+          className="space-y-5 border-b border-[#E5E1D8] py-7"
         >
-          <h2 className="font-['Fraunces',Georgia,serif] text-xl font-bold text-[#112A1C]">
-            Laporkan Masalah
-          </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <h2 className={`${headingFont} text-xl font-bold text-[#112A1C]`}>Laporkan masalah</h2>
+          <div className="grid gap-4 sm:grid-cols-3">
             <div>
-              <label className="block text-xs font-bold text-[#112A1C] mb-1.5">Kategori</label>
+              <label htmlFor="keluhan-kategori" className={labelClass}>Kategori</label>
               <select
+                id="keluhan-kategori"
                 value={form.category}
                 onChange={(e) => setForm({ ...form, category: e.target.value })}
-                className="w-full rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] px-3.5 py-2.5 text-xs font-semibold"
+                className={fieldClass}
               >
                 <option value="damage">Kerusakan</option>
                 <option value="facility_mismatch">Fasilitas tidak sesuai</option>
@@ -179,15 +181,14 @@ export default function TenantComplaintsPage() {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-bold text-[#112A1C] mb-1.5">
-                Fasilitas Terkait (Opsional untuk Lainnya)
-              </label>
+              <label htmlFor="keluhan-fasilitas" className={labelClass}>Fasilitas terkait</label>
               <select
+                id="keluhan-fasilitas"
                 value={form.facility_id}
                 onChange={(e) => setForm({ ...form, facility_id: e.target.value })}
-                className="w-full rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] px-3.5 py-2.5 text-xs font-semibold"
+                className={fieldClass}
               >
-                <option value="">-- Pilih Fasilitas --</option>
+                <option value="">Tidak ada / lainnya</option>
                 {facilities.map((f) => (
                   <option key={f.id} value={f.id}>
                     {f.name} ({f.scope === 'room' ? 'Kamar' : 'Bersama'})
@@ -196,166 +197,155 @@ export default function TenantComplaintsPage() {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-bold text-[#112A1C] mb-1.5">Seberapa mendesak?</label>
+              <label htmlFor="keluhan-urgensi" className={labelClass}>Seberapa mendesak?</label>
               <select
+                id="keluhan-urgensi"
                 value={form.urgency}
                 onChange={(e) => setForm({ ...form, urgency: e.target.value })}
-                className="w-full rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] px-3.5 py-2.5 text-xs font-semibold"
+                className={fieldClass}
               >
                 <option value="normal">Biasa</option>
-                <option value="emergency">Darurat (Bocor, listrik mati, dll)</option>
+                <option value="emergency">Darurat (bocor, listrik mati, dll)</option>
               </select>
             </div>
           </div>
           <div>
-            <label className="block text-xs font-bold text-[#112A1C] mb-1.5">Judul Keluhan</label>
+            <label htmlFor="keluhan-judul" className={labelClass}>Judul keluhan</label>
             <input
+              id="keluhan-judul"
               type="text"
               required
               maxLength={150}
               value={form.title}
               onChange={(e) => setForm({ ...form, title: e.target.value })}
               placeholder="Contoh: Kipas angin berbunyi keras"
-              className="w-full rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] px-3.5 py-2.5 text-sm"
+              className={fieldClass}
             />
           </div>
           <div>
-            <label className="block text-xs font-bold text-[#112A1C] mb-1.5">Deskripsi Detail</label>
+            <label htmlFor="keluhan-deskripsi" className={labelClass}>Deskripsi</label>
             <textarea
+              id="keluhan-deskripsi"
               required
               rows={3}
               value={form.description}
               onChange={(e) => setForm({ ...form, description: e.target.value })}
-              placeholder="Jelaskan kronologi atau kondisi kendala..."
-              className="w-full rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] px-3.5 py-2.5 text-sm"
+              placeholder="Jelaskan kondisi atau kronologi kendalanya"
+              className={fieldClass}
             />
           </div>
           <div>
-            <label className="block text-xs font-bold text-[#112A1C] mb-1.5">
-            Tambahkan foto (1–3 foto, maksimal 5 MB per foto)
-            </label>
+            <label htmlFor="keluhan-foto" className={labelClass}>Foto</label>
             <input
+              id="keluhan-foto"
               type="file"
               required
               multiple
               accept="image/*"
               onChange={(e) => setForm({ ...form, photos: e.target.files })}
-              className="w-full rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] px-3 py-2 text-xs"
+              className={`${fieldClass} text-xs`}
             />
+            <p className="mt-1 text-xs text-[#7A867E]">1–3 foto, maksimal 5 MB per foto.</p>
           </div>
-          <button
-            type="submit"
-            disabled={submitting}
-            className="rounded-full bg-[#14532D] hover:bg-[#0B331C] text-white font-bold text-xs px-6 py-3 transition cursor-pointer"
-          >
+          <button type="submit" disabled={submitting} className={primaryButton}>
             {submitting ? 'Mengirim...' : 'Kirim Laporan'}
           </button>
         </form>
       )}
 
-      {/* Daftar Riwayat Keluhan */}
+      {/* Riwayat keluhan */}
       {complaints.length === 0 ? (
-        <EmptyState message="Belum ada keluhan. Klik tombol di atas untuk membuat keluhan baru." />
+        <div className="mt-6">
+          <EmptyState message="Belum ada keluhan. Klik tombol di atas untuk membuat keluhan baru." />
+        </div>
       ) : (
-        <div className="space-y-4">
+        <ul className="divide-y divide-[#E5E1D8]">
           {complaints.map((c) => {
-            const st = statusLabel[c.status] || statusLabel.submitted;
+            const st = STATUS[c.status] || STATUS.submitted;
             return (
-              <div
-                key={c.id}
-                className="rounded-[22px] bg-white border border-[#E5E1D8] p-5 sm:p-6 shadow-sm space-y-4"
-              >
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    {c.urgency === 'emergency' && (
-                      <span className="rounded-full bg-[#DC2626] text-white px-2.5 py-0.5 text-[10px] font-extrabold uppercase">
-                        Darurat
-                      </span>
-                    )}
-                    <span className={`rounded-full px-3 py-0.5 text-[11px] font-bold ${st.cls}`}>
-                      {st.text}
-                    </span>
-                    {c.facility_name && (
-                      <span className="rounded-full bg-[#F1EDE3] px-2.5 py-0.5 text-[11px] font-semibold text-[#4B5850]">
-                        {c.facility_name}
-                      </span>
-                    )}
-                  </div>
-                  <span className="text-[11px] text-[#7A867E]">{formatDate(c.created_at)}</span>
+              <li key={c.id} className="py-7">
+                <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm">
+                  {c.urgency === 'emergency' && (
+                    <span className="font-semibold text-[#B42318]">Darurat</span>
+                  )}
+                  <span className="inline-flex items-center gap-2 text-[#112A1C]">
+                    <span className={`size-2 rounded-full ${st.dot}`} aria-hidden="true" />
+                    {st.text}
+                  </span>
+                  {c.facility_name && <span className="text-[#4B5850]">{c.facility_name}</span>}
+                  <span className="text-[#7A867E] sm:ml-auto">{formatDate(c.created_at)}</span>
                 </div>
-                <div>
-                  <h3 className="font-['Fraunces',Georgia,serif] text-lg font-bold text-[#112A1C]">
-                    {c.title}
-                  </h3>
-                  <p className="text-xs sm:text-sm text-[#4B5850] mt-1">{c.description}</p>
-                </div>
+
+                <h2 className={`${headingFont} mt-2 text-xl font-bold text-[#112A1C]`}>{c.title}</h2>
+                <p className="mt-1 max-w-prose text-sm leading-relaxed text-[#4B5850]">{c.description}</p>
+
                 {c.action_taken && (
-                  <div className="rounded-xl bg-[#E5F1EA]/70 border border-[#1B6B3A]/20 p-3.5 text-xs text-[#112A1C]">
-                    <strong>Tindakan Perbaikan Pemilik:</strong> {c.action_taken}
-                  </div>
+                  <p className="mt-4 max-w-prose border-l-4 border-[#14532D] bg-[#EEF4EF] px-4 py-3 text-sm text-[#112A1C]">
+                    <strong>Tindakan perbaikan pemilik:</strong> {c.action_taken}
+                  </p>
                 )}
+
                 {c.status === 'resolved' && (
-                  <div className="rounded-2xl bg-[#FEF3C7] border border-[#F59E0B]/30 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <span className="text-xs font-bold text-[#92400E]">
+                  <div className="mt-4 flex flex-col gap-3 border-l-4 border-[#C27803] bg-[#FBF4E4] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+                    <p className="text-sm font-medium text-[#6B4300]">
                       Pemilik menandai keluhan ini Selesai. Apakah masalah sudah beres?
-                    </span>
+                    </p>
                     <div className="flex gap-2">
                       <button
                         type="button"
                         onClick={() => handleConfirmResolution(c.id, true)}
-                        className="rounded-full bg-[#14532D] text-white text-xs font-bold px-4 py-2 cursor-pointer"
+                        className={primaryButton}
                       >
-                        ✓ Masalah Sudah Beres
+                        Masalah sudah beres
                       </button>
                       <button
                         type="button"
                         onClick={() => handleConfirmResolution(c.id, false)}
-                        className="rounded-full bg-white border border-[#D97706] text-[#B45309] text-xs font-bold px-4 py-2 cursor-pointer"
+                        className={secondaryButton}
                       >
-                        Belum Beres
+                        Belum beres
                       </button>
                     </div>
                   </div>
                 )}
-                <div className="pt-3 border-t border-[#E5E1D8] space-y-2.5">
-                  <div className="text-[11px] font-bold uppercase tracking-wider text-[#7A867E]">
-                    Diskusi & Tindak Lanjut
-                  </div>
-                  {(c.comments || []).map((cm) => (
-                    <div
-                      key={cm.id}
-                      className={`rounded-xl px-3.5 py-2.5 text-xs ${
-                        cm.role === 'owner'
-                          ? 'bg-[#E5F1EA] text-[#112A1C]'
-                          : 'bg-[#F8F6F1] text-[#112A1C]'
-                      }`}
-                    >
-                      <span className="font-bold">{cm.author}: </span>
-                      <span>{cm.body}</span>
-                    </div>
-                  ))}
-                  <div className="flex gap-2 pt-1">
+
+                {/* Diskusi dengan pemilik */}
+                <div className="mt-5">
+                  <h3 className="text-sm font-semibold text-[#112A1C]">Diskusi dengan pemilik</h3>
+                  {(c.comments || []).length > 0 && (
+                    <ul className="mt-2 space-y-2">
+                      {c.comments.map((cm) => (
+                        <li
+                          key={cm.id}
+                          className={`border-l-2 py-0.5 pl-3 text-sm text-[#112A1C] ${
+                            cm.role === 'owner' ? 'border-[#14532D]' : 'border-[#CFC9BC]'
+                          }`}
+                        >
+                          <span className="font-semibold">{cm.author}: </span>
+                          <span>{cm.body}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <div className="mt-3 flex gap-2">
                     <input
                       type="text"
                       value={commentText[c.id] || ''}
                       onChange={(e) => setCommentText({ ...commentText, [c.id]: e.target.value })}
-                      placeholder="Tulis balasan atau update untuk pemilik..."
-                      className="flex-1 rounded-full border border-[#E5E1D8] bg-[#F8F6F1] px-4 py-2 text-xs outline-none focus:border-[#1B6B3A] focus:bg-white"
+                      aria-label={`Balasan untuk keluhan ${c.title}`}
+                      placeholder="Tulis balasan untuk pemilik"
+                      className={`${fieldClass} flex-1`}
                     />
-                    <button
-                      type="button"
-                      onClick={() => handleSendComment(c.id)}
-                      className="rounded-full bg-[#14532D] text-white text-xs font-bold px-4 py-2 cursor-pointer"
-                    >
+                    <button type="button" onClick={() => handleSendComment(c.id)} className={secondaryButton}>
                       Kirim
                     </button>
                   </div>
                 </div>
-              </div>
+              </li>
             );
           })}
-        </div>
+        </ul>
       )}
-    </>
+    </div>
   );
 }

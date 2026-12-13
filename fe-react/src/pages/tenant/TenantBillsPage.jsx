@@ -5,6 +5,23 @@ import { isAuthenticated } from '../../services/auth';
 import { useNavigate } from 'react-router-dom';
 import { LoadingState, ErrorState, EmptyState } from '../../components/states';
 
+const headingFont = "font-['Fraunces',Georgia,serif]";
+const focusRing =
+  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B6B3A]';
+const primaryButton = `inline-flex cursor-pointer items-center justify-center rounded-md bg-[#14532D] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#0B331C] disabled:cursor-not-allowed disabled:opacity-60 ${focusRing}`;
+const secondaryButton = `inline-flex cursor-pointer items-center justify-center rounded-md border border-[#CFC9BC] px-4 py-2 text-sm font-semibold text-[#112A1C] transition hover:bg-[#F1EDE3] ${focusRing}`;
+const fieldClass = `w-full rounded-md border border-[#CFC9BC] bg-white px-3 py-2 text-sm text-[#112A1C] ${focusRing}`;
+
+// Status tagihan: titik warna + label, tanpa lencana berwarna.
+const STATUS = {
+  unpaid: { label: 'Belum Bayar', dot: 'bg-[#C27803]' },
+  pending_verification: { label: 'Menunggu Verifikasi', dot: 'bg-[#2F5D9E]' },
+  paid: { label: 'Lunas', dot: 'bg-[#14532D]' },
+  overdue: { label: 'Terlambat', dot: 'bg-[#B42318]' },
+  cancelled: { label: 'Dibatalkan', dot: 'bg-[#7A867E]' },
+};
+const statusOf = (status) => STATUS[status] ?? STATUS.unpaid;
+
 export default function TenantBillsPage() {
   const navigate = useNavigate();
   const [invoices, setInvoices] = useState([]);
@@ -92,17 +109,6 @@ export default function TenantBillsPage() {
     }
   };
 
-  const statusPill = (status) => {
-    const map = {
-      unpaid: { label: 'Belum Bayar', cls: 'bg-[#FEF3C7] text-[#92400E]' },
-      pending_verification: { label: 'Menunggu Verifikasi', cls: 'bg-[#DBEAFE] text-[#1E40AF]' },
-      paid: { label: 'Lunas', cls: 'bg-[#E5F1EA] text-[#14532D]' },
-      overdue: { label: 'Terlambat', cls: 'bg-[#FEE2E2] text-[#B91C1C]' },
-      cancelled: { label: 'Dibatalkan', cls: 'bg-[#F3F4F6] text-[#4B5563]' },
-    };
-    return map[status] || map.unpaid;
-  };
-
   if (loading) {
     return <LoadingState message="Memuat daftar tagihan..." />;
   }
@@ -113,175 +119,197 @@ export default function TenantBillsPage() {
 
   return (
     <>
-      {/* Header & Rekening Tujuan */}
-      <section className="rounded-3xl bg-white border border-[#E5E1D8] p-6 sm:p-8 shadow-sm mb-6 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+      <div
+        className={`grid gap-x-14 gap-y-10 ${bankInfo ? 'lg:grid-cols-[minmax(0,1fr)_19rem]' : ''}`}
+      >
         <div>
-          <span className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-[#1B6B3A]">
-            <span className="h-0.5 w-4 rounded-full bg-[#F5A623]" />
-            TAGIHAN & PEMBAYARAN
-          </span>
-          <h1 className="font-['Fraunces',Georgia,serif] text-2xl sm:text-3xl font-bold text-[#112A1C] mt-1">
-            Daftar Tagihan Sewa
-          </h1>
-          <p className="text-xs sm:text-sm text-[#4B5850] mt-1">
-            Uang muka yang sudah dibayarkan otomatis mengurangi tagihan. Bayar sisanya dan kirim bukti transfer untuk diperiksa pemilik.
-          </p>
+          <header className="border-b border-[#E5E1D8] pb-6">
+            <h1 className={`${headingFont} text-3xl font-bold text-[#112A1C] sm:text-4xl`}>
+              Tagihan sewa
+            </h1>
+            <p className="mt-2 max-w-prose text-sm leading-relaxed text-[#4B5850]">
+              Uang muka yang sudah dibayarkan otomatis mengurangi tagihan. Bayar sisanya, lalu kirim bukti
+              transfer untuk diperiksa pemilik.
+            </p>
+          </header>
+
+          {feedback && (
+            <p
+              role="status"
+              className="mt-6 border-l-4 border-[#14532D] bg-[#EEF4EF] px-4 py-3 text-sm text-[#112A1C]"
+            >
+              {feedback}
+            </p>
+          )}
+
+          {invoices.length === 0 ? (
+            <div className="mt-6">
+              <EmptyState message="Belum ada tagihan." />
+            </div>
+          ) : (
+            <ul className="divide-y divide-[#E5E1D8]">
+              {invoices.map((inv) => {
+                const status = statusOf(inv.status);
+                const paidAmount = (inv.payments || [])
+                  .filter((payment) => payment.status === 'approved')
+                  .reduce((total, payment) => total + Number(payment.amount || 0), 0);
+                const balance = Math.max(0, Number(inv.amount || 0) - paidAmount);
+                const canPay = (inv.status === 'unpaid' || inv.status === 'overdue') && balance > 0;
+                const creditUsed = (inv.payments || [])
+                  .filter((payment) => payment.method === 'rent_credit' && payment.status === 'approved')
+                  .reduce((total, payment) => total + Number(payment.amount || 0), 0);
+                const lastPayment = inv.payments?.at(-1);
+
+                return (
+                  <li
+                    key={inv.id}
+                    className="grid gap-x-8 gap-y-4 py-6 md:grid-cols-[minmax(0,1fr)_auto] md:items-center"
+                  >
+                    <div>
+                      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+                        <span className="font-semibold tabular-nums text-[#112A1C]">{inv.number}</span>
+                        <span className="inline-flex items-center gap-2 text-sm text-[#112A1C]">
+                          <span className={`size-2 rounded-full ${status.dot}`} aria-hidden="true" />
+                          {status.label}
+                        </span>
+                        <span className="text-sm text-[#7A867E]">Paket {inv.period_months} bulan</span>
+                      </div>
+                      <p className="mt-1.5 text-sm text-[#4B5850]">
+                        Periode {formatDateOnly(inv.period_start)} s/d {formatDateOnly(inv.period_end)}, jatuh
+                        tempo {formatDateOnly(inv.due_date)}
+                      </p>
+                      {lastPayment?.status === 'rejected' && (
+                        <p className="mt-2 border-l-4 border-[#B42318] pl-3 text-sm text-[#B42318]">
+                          Bukti ditolak: {lastPayment.reject_reason}
+                        </p>
+                      )}
+                      {creditUsed > 0 && (
+                        <p className="mt-2 text-sm text-[#14532D]">
+                          Kredit DP digunakan: {formatRp(creditUsed)}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-x-6 gap-y-3 md:justify-end">
+                      <div className="md:text-right">
+                        <p className="text-xs text-[#7A867E]">Total tagihan {formatRp(inv.amount)}</p>
+                        <p className="mt-1 text-xs text-[#7A867E]">Sisa tagihan</p>
+                        <p className="text-xl font-semibold tabular-nums text-[#14532D]">{formatRp(balance)}</p>
+                      </div>
+                      {canPay && (
+                        <button
+                          type="button"
+                          onClick={() => setSelectedInvoice({ ...inv, balance })}
+                          aria-label="Upload Bukti Transfer"
+                          className={primaryButton}
+                        >
+                          Bayar Sisa
+                        </button>
+                      )}
+                      {inv.status === 'paid' && (
+                        <button
+                          type="button"
+                          onClick={() => downloadReceipt(inv)}
+                          className={secondaryButton}
+                        >
+                          Unduh Kuitansi PDF
+                        </button>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </div>
+
         {bankInfo && (
-          <div className="rounded-2xl bg-[#F8F6F1] border border-[#E5E1D8] px-5 py-4 min-w-67.5">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-[#7A867E]">
-              Rekening Tujuan Transfer
-            </div>
-            <div className="font-['JetBrains_Mono',monospace] text-lg font-bold text-[#14532D] mt-0.5">
-              {bankInfo.bank_name} · {bankInfo.bank_account_number}
-            </div>
-            <div className="text-xs font-semibold text-[#112A1C]">a.n. {bankInfo.bank_account_name}</div>
-          </div>
-        )}
-      </section>
-
-      {feedback && (
-        <div className="mb-5 rounded-2xl bg-[#E5F1EA] border border-[#1B6B3A]/25 px-4 py-3 text-xs font-bold text-[#14532D]">
-          {feedback}
-        </div>
-      )}
-
-      {/* List Tagihan */}
-      {invoices.length === 0 ? (
-        <EmptyState message="Belum ada tagihan." />
-      ) : (
-        <div className="space-y-4">
-          {invoices.map((inv) => {
-            const badge = statusPill(inv.status);
-            const paidAmount = (inv.payments || [])
-              .filter((payment) => payment.status === 'approved')
-              .reduce((total, payment) => total + Number(payment.amount || 0), 0);
-            const balance = Math.max(0, Number(inv.amount || 0) - paidAmount);
-            const canPay = (inv.status === 'unpaid' || inv.status === 'overdue') && balance > 0;
-            return (
-              <div
-                key={inv.id}
-                className="rounded-[22px] bg-white border border-[#E5E1D8] p-5 sm:p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4"
-              >
-                <div className="space-y-1.5">
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <span className="font-['JetBrains_Mono',monospace] text-sm font-bold text-[#112A1C]">
-                      {inv.number}
-                    </span>
-                    <span className={`rounded-full px-3 py-0.5 text-[11px] font-bold ${badge.cls}`}>
-                      {badge.label}
-                    </span>
-                    <span className="rounded-full bg-[#F1EDE3] px-2.5 py-0.5 text-[11px] font-semibold text-[#4B5850]">
-                      Paket {inv.period_months} Bulan
-                    </span>
-                  </div>
-                  <div className="text-xs text-[#4B5850]">
-                    Periode: <strong className="text-[#112A1C]">{formatDateOnly(inv.period_start)}</strong> s/d{' '}
-                    <strong className="text-[#112A1C]">{formatDateOnly(inv.period_end)}</strong> · Jatuh tempo:{' '}
-                    <strong className="text-[#112A1C]">{formatDateOnly(inv.due_date)}</strong>
-                  </div>
-                  {inv.payments?.at(-1)?.status === 'rejected' && (
-                    <div className="rounded-xl bg-[#FEE2E2] px-3 py-1.5 text-xs font-semibold text-[#B91C1C]">
-                      Bukti ditolak: {inv.payments.at(-1).reject_reason}
-                    </div>
-                  )}
-                  {inv.payments?.some((payment) => payment.method === 'rent_credit' && payment.status === 'approved') && (
-                    <div className="text-xs font-semibold text-[#14532D]">
-                      Kredit DP digunakan: {formatRp(inv.payments
-                        .filter((payment) => payment.method === 'rent_credit' && payment.status === 'approved')
-                        .reduce((total, payment) => total + Number(payment.amount || 0), 0))}
-                    </div>
-                  )}
-                </div>
-                <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-                  <div className="text-right">
-                    <div className="text-[11px] text-[#7A867E]">                    Total tagihan {formatRp(inv.amount)}</div>
-                    <div className="text-[11px] text-[#7A867E]">Sisa tagihan</div>
-                    <div className="font-['JetBrains_Mono',monospace] text-xl font-bold text-[#14532D]">
-                      {formatRp(balance)}
-                    </div>
-                  </div>
-                  {canPay && (
-                    <button
-                      type="button"
-                      onClick={() => setSelectedInvoice({ ...inv, balance })}
-                      aria-label="Upload Bukti Transfer"
-                      className="rounded-full bg-[#14532D] hover:bg-[#0B331C] text-white font-bold text-xs px-5 py-2.5 transition cursor-pointer"
-                    >
-                      Bayar Sisa
-                    </button>
-                  )}
-                  {inv.status === 'paid' && (
-                    <button
- type="button"
- onClick={() => downloadReceipt(inv)}
- className="inline-flex items-center justify-center rounded-full bg-[#F1EDE3] hover:bg-[#E5E1D8] text-[#112A1C] font-bold text-xs px-4 py-2.5 transition cursor-pointer"
- >
-                      Unduh Kuitansi PDF
-                    </button>
-                  )}
-                </div>
+          <aside className="lg:border-l lg:border-[#E5E1D8] lg:pl-8">
+            <h2 className={`${headingFont} text-xl font-bold text-[#112A1C]`}>Transfer ke rekening ini</h2>
+            <dl className="mt-3 space-y-3 text-sm">
+              <div>
+                <dt className="text-[#7A867E]">Bank</dt>
+                <dd className="mt-0.5 font-semibold text-[#112A1C]">{bankInfo.bank_name}</dd>
               </div>
-            );
-          })}
-        </div>
-      )}
+              <div>
+                <dt className="text-[#7A867E]">Nomor rekening</dt>
+                <dd className="mt-0.5 text-lg font-semibold tabular-nums text-[#14532D]">
+                  {bankInfo.bank_account_number}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[#7A867E]">Atas nama</dt>
+                <dd className="mt-0.5 font-semibold text-[#112A1C]">{bankInfo.bank_account_name}</dd>
+              </div>
+            </dl>
+          </aside>
+        )}
+      </div>
 
-      {/* Modal Upload Bukti Transfer */}
+      {/* Dialog unggah bukti transfer */}
       {selectedInvoice && (
-        <div className="fixed inset-0 z-50 bg-[#112A1C]/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-3xl bg-white border border-[#E5E1D8] p-6 sm:p-7 shadow-2xl">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="font-['Fraunces',Georgia,serif] text-xl font-bold text-[#112A1C]">
-                Unggah Bukti Transfer
-              </h3>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#112A1C]/50 p-4">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="judul-unggah-bukti"
+            className="w-full max-w-md rounded-lg border border-[#E5E1D8] bg-white p-6 shadow-xl"
+          >
+            <div className="flex items-start justify-between gap-4">
+              <h2 id="judul-unggah-bukti" className={`${headingFont} text-xl font-bold text-[#112A1C]`}>
+                Unggah bukti transfer
+              </h2>
               <button
                 type="button"
                 onClick={() => setSelectedInvoice(null)}
-                className="text-xs font-bold text-[#7A867E] hover:text-[#112A1C] cursor-pointer"
+                className={`cursor-pointer rounded-md px-2 py-1 text-sm font-semibold text-[#7A867E] hover:text-[#112A1C] ${focusRing}`}
               >
-                ✕ Tutup
+                Tutup
               </button>
             </div>
-            <form onSubmit={handleUploadProof} className="space-y-4">
-              <div className="rounded-xl bg-[#F8F6F1] border border-[#E5E1D8] p-3.5 text-xs space-y-1">
-                <div className="text-[#4B5850]">
-                  Tagihan: <strong>{selectedInvoice.number}</strong>
-                </div>
-                <div className="text-[#4B5850]">
-                  Sisa yang perlu dibayar:{' '}
-                  <strong className="font-['JetBrains_Mono',monospace] text-[#14532D]">
-                    {formatRp(selectedInvoice.balance)}
-                  </strong>
-                </div>
+
+            <dl className="mt-4 space-y-1 border-y border-[#E5E1D8] py-3 text-sm">
+              <div className="flex justify-between gap-4">
+                <dt className="text-[#7A867E]">Tagihan</dt>
+                <dd className="font-semibold text-[#112A1C]">{selectedInvoice.number}</dd>
               </div>
+              <div className="flex justify-between gap-4">
+                <dt className="text-[#7A867E]">Sisa yang perlu dibayar</dt>
+                <dd className="font-semibold tabular-nums text-[#14532D]">
+                  {formatRp(selectedInvoice.balance)}
+                </dd>
+              </div>
+            </dl>
+
+            <form onSubmit={handleUploadProof} className="mt-4 space-y-4">
               <div>
-                <label className="block text-xs font-bold text-[#112A1C] mb-1.5">Tanggal Transfer</label>
+                <label htmlFor="tanggal-transfer" className="mb-1 block text-sm font-medium text-[#112A1C]">
+                  Tanggal transfer
+                </label>
                 <input
+                  id="tanggal-transfer"
                   type="date"
                   required
                   value={paidAt}
                   onChange={(e) => setPaidAt(e.target.value)}
-                  className="w-full rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] px-3.5 py-2.5 text-sm outline-none focus:border-[#1B6B3A] focus:bg-white"
+                  className={fieldClass}
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-[#112A1C] mb-1.5">
-                  File Bukti Transfer (JPG, PNG, atau PDF · Maks. 5 MB)
+                <label htmlFor="file-bukti" className="mb-1 block text-sm font-medium text-[#112A1C]">
+                  File bukti transfer
                 </label>
                 <input
+                  id="file-bukti"
                   type="file"
                   required
                   accept=".jpg,.jpeg,.png,.pdf"
                   onChange={(e) => setProofFile(e.target.files?.[0] || null)}
-                  className="w-full rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] px-3 py-2 text-xs"
+                  className={`${fieldClass} text-xs`}
                 />
+                <p className="mt-1 text-xs text-[#7A867E]">JPG, PNG, atau PDF, maksimal 5 MB.</p>
               </div>
-              <button
-                type="submit"
-                disabled={submitting}
-                className="w-full rounded-full bg-[#14532D] hover:bg-[#0B331C] text-white font-bold text-xs py-3.5 transition cursor-pointer"
-              >
+              <button type="submit" disabled={submitting} className={`${primaryButton} w-full`}>
                 {submitting ? 'Mengunggah Bukti...' : 'Kirim Bukti Pembayaran'}
               </button>
             </form>
