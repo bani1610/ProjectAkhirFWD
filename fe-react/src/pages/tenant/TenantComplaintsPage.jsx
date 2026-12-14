@@ -138,7 +138,8 @@ export default function TenantComplaintsPage() {
         <div>
           <h1 className={`${headingFont} text-3xl font-bold text-[#112A1C] sm:text-4xl`}>Keluhan saya</h1>
           <p className="mt-2 max-w-prose text-sm leading-relaxed text-[#4B5850]">
-            Sampaikan kendala di kamar atau area bersama. Sertakan foto agar pemilik lebih mudah membantu.
+            Sampaikan kendala di kamar atau area bersama. Foto wajib dilampirkan (1–3 foto) agar pemilik lebih mudah
+            membantu.
           </p>
         </div>
         <button
@@ -235,7 +236,7 @@ export default function TenantComplaintsPage() {
             />
           </div>
           <div>
-            <label htmlFor="keluhan-foto" className={labelClass}>Foto</label>
+            <label htmlFor="keluhan-foto" className={labelClass}>Foto (wajib, 1–3)</label>
             <input
               id="keluhan-foto"
               type="file"

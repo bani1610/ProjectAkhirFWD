@@ -79,6 +79,19 @@ export default function TenantDashboardPage() {
   }, [navigate]);
 
   const handleSaveNextPeriod = async () => {
+    const available = (data?.prices?.length ? data.prices : typePrices) || [];
+    if (available.length === 0) {
+      setPeriodFeedbackType('error');
+      setPeriodFeedback('Pilihan periode belum tersedia untuk tipe kamar Anda.');
+      return;
+    }
+
+    if (!available.some((price) => price.period_months === nextPeriod)) {
+      setPeriodFeedbackType('error');
+      setPeriodFeedback('Pilih salah satu periode yang tersedia terlebih dahulu.');
+      return;
+    }
+
     setSavingPeriod(true);
     setPeriodFeedback('');
     try {
@@ -119,6 +132,9 @@ export default function TenantDashboardPage() {
   const room = data.occupancy?.room;
   const invoice = data.active_invoice;
   const invoiceStatus = invoice ? invoiceStatusOf(invoice.status) : null;
+  // Kompatibel dengan respons lama: active_until dipakai bila field baru belum ada.
+  const paidUntil = data.occupancy?.paid_until ?? data.occupancy?.active_until;
+  const currentPeriodEnd = data.occupancy?.current_period_end ?? data.occupancy?.active_until;
 
   return (
     <div className="grid gap-x-14 gap-y-12 lg:grid-cols-[minmax(0,1fr)_20rem]">
@@ -134,10 +150,15 @@ export default function TenantDashboardPage() {
           </p>
           <dl className="mt-5 flex flex-wrap gap-x-12 gap-y-3 text-sm">
             <div>
-              <dt className="text-[#7A867E]">Masa sewa aktif hingga</dt>
+              <dt className="text-[#7A867E]">
+                {paidUntil ? 'Masa sewa aktif hingga' : 'Periode tagihan berlaku hingga'}
+              </dt>
               <dd className="mt-0.5 font-semibold text-[#112A1C]">
-                {formatDateOnly(data.occupancy?.active_until) || '-'}
+                {formatDateOnly(paidUntil || currentPeriodEnd) || '-'}
               </dd>
+              {!data.occupancy?.paid_until && !data.occupancy?.active_until && currentPeriodEnd && (
+                <dd className="mt-0.5 text-xs text-[#7A867E]">Belum ada pembayaran lunas.</dd>
+              )}
             </div>
             {Number(data.occupancy?.rent_credit_balance) > 0 && (
               <div>
@@ -243,7 +264,11 @@ export default function TenantDashboardPage() {
             <p className="text-xs text-[#7A867E]">Pilihan ini digunakan saat tagihan berikutnya dibuat.</p>
             <button
               type="button"
-              disabled={savingPeriod}
+              disabled={
+                savingPeriod ||
+                prices.length === 0 ||
+                !prices.some((price) => price.period_months === nextPeriod)
+              }
               onClick={handleSaveNextPeriod}
               className={primaryButton}
             >

@@ -67,6 +67,7 @@ export default function OwnerDashboardPage() {
     });
 
   const occupiedCount = rooms.filter((r) => r.status === 'occupied').length;
+  const reservedCount = rooms.filter((r) => r.status === 'reserved').length;
   const vacantCount = rooms.filter((r) => r.status === 'vacant').length;
   const maintenanceCount = rooms.filter((r) => r.status === 'maintenance').length;
   const occupancyPct = rooms.length ? Math.round((occupiedCount / rooms.length) * 100) : 0;
@@ -376,7 +377,7 @@ export default function OwnerDashboardPage() {
             </h2>
             <p className="mt-1 text-3xl font-semibold tabular-nums text-[#112A1C]">{occupancyPct}%</p>
             <p className="text-sm text-[#4B5850]">
-              {occupiedCount} terisi, {vacantCount} kosong, {maintenanceCount} perbaikan
+              {occupiedCount} terisi, {reservedCount} dipesan, {vacantCount} kosong, {maintenanceCount} perbaikan
             </p>
 
             {rooms.length === 0 ? (
@@ -392,6 +393,8 @@ export default function OwnerDashboardPage() {
                       ? 'border-dashed border-[#9AA59E] text-[#4B5850] hover:bg-[#F1EDE3]'
                       : r.status === 'maintenance'
                       ? 'border-[#B42318] bg-[#FDF1F0] text-[#B42318]'
+                      : r.status === 'reserved'
+                      ? 'border-[#C27803] bg-[#FDF0D5] text-[#8A5300]'
                       : 'border-[#14532D] bg-[#14532D] text-white';
                   const target = r.status === 'vacant' ? '/owner/penghuni' : '/owner/kamar';
                   return (
@@ -401,6 +404,8 @@ export default function OwnerDashboardPage() {
                       title={`Kamar ${r.number} (${typeName}): ${
                         r.status === 'occupied'
                           ? `Terisi (${tenantName})`
+                          : r.status === 'reserved'
+                          ? 'Dipesan (menunggu penempatan)'
                           : r.status === 'vacant'
                           ? 'Kosong (Klik untuk tempatkan)'
                           : 'Perbaikan'
@@ -414,7 +419,7 @@ export default function OwnerDashboardPage() {
               </div>
             )}
             <p className="mt-3 text-xs text-[#7A867E]">
-              Kotak penuh: terisi. Garis putus-putus: kosong. Merah: perbaikan.
+              Kotak penuh: terisi. Kotak kuning: dipesan. Garis putus-putus: kosong. Merah: perbaikan.
             </p>
             <Link
               to="/owner/kamar"
@@ -430,12 +435,14 @@ export default function OwnerDashboardPage() {
             </h2>
             <dl className="mt-3 space-y-5 text-sm">
               <div>
-                <dt className="text-[#7A867E]">Pemasukan lunas (terverifikasi)</dt>
+                <dt className="text-[#7A867E]">Pemasukan lunas bulan ini (terverifikasi)</dt>
                 <dd className="mt-0.5 text-2xl font-semibold tabular-nums text-[#112A1C]">
                   {formatRp(incomeThisMonth)}
                 </dd>
                 <dd className="text-xs text-[#7A867E]">
-                  {summary.income_count || 0} transaksi. Pembayaran lunas otomatis menerbitkan kuitansi PDF.
+                  {summary.income_count || 0} transaksi
+                  {summary.income_period ? ` · ${summary.income_period}` : ''}. Pembayaran lunas otomatis menerbitkan
+                  kuitansi PDF.
                 </dd>
               </div>
               <div>

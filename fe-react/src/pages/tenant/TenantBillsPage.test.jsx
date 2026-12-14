@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../../lib/api'
 import TenantBillsPage from './TenantBillsPage'
 
@@ -31,6 +31,10 @@ describe('tenant payment flow', () => {
       return Promise.resolve({ data: { data: [invoice] } })
     })
     post = vi.spyOn(api, 'post').mockResolvedValue({ data: { success: true } })
+  })
+
+  afterEach(() => {
+    delete window.snap
   })
 
   it('uploads proof for the selected invoice and changes its status to pending verification', async () => {
@@ -69,5 +73,73 @@ describe('tenant payment flow', () => {
       screen.getByText('Bukti transfer berhasil diunggah. Status berubah menjadi Menunggu Verifikasi.'),
     ).toBeVisible()
     expect(get).toHaveBeenCalledWith('/tenant/invoices')
+  })
+
+  it('rejects a proof file larger than 5 MB before sending it', async () => {
+    const user = userEvent.setup({ applyAccept: false })
+    const { container } = render(
+      <MemoryRouter>
+        <TenantBillsPage />
+      </MemoryRouter>,
+    )
+
+    await screen.findByText('INV-2027-0042')
+    await user.click(screen.getByRole('button', { name: 'Upload Bukti Transfer' }))
+
+    const oversized = new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'besar.jpg', {
+      type: 'image/jpeg',
+    })
+    const proofInput = container.querySelector('input[type="file"]')
+    fireEvent.change(proofInput, { target: { files: [oversized] } })
+
+    expect(screen.getByText(/Ukuran file bukti maksimal 5 MB/)).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Kirim Bukti Pembayaran' })).toBeDisabled()
+
+    fireEvent.submit(container.querySelector('form'))
+    expect(post).not.toHaveBeenCalled()
+  })
+
+  it('opens Snap and syncs the gateway status after a successful payment', async () => {
+    const user = userEvent.setup({ applyAccept: false })
+    post.mockImplementation((url) => {
+      if (url === '/tenant/invoices/42/snap-token') {
+        return Promise.resolve({
+          data: {
+            data: {
+              payment_id: 77,
+              token: 'snap-token',
+              client_key: 'client-key',
+              snap_js_url: 'https://app.sandbox.midtrans.com/snap/snap.js',
+            },
+          },
+        })
+      }
+
+      if (url === '/tenant/payments/77/sync') {
+        return Promise.resolve({ data: { data: { payment: { status: 'approved' }, paid: true } } })
+      }
+
+      return Promise.resolve({ data: { success: true } })
+    })
+    window.snap = {
+      pay: vi.fn((_token, callbacks) => callbacks.onSuccess()),
+    }
+
+    render(
+      <MemoryRouter>
+        <TenantBillsPage />
+      </MemoryRouter>,
+    )
+
+    await screen.findByText('INV-2027-0042')
+    await user.click(screen.getByRole('button', { name: 'Bayar Online' }))
+
+    await waitFor(() => {
+      expect(post).toHaveBeenCalledWith('/tenant/invoices/42/snap-token')
+      expect(window.snap.pay).toHaveBeenCalledWith('snap-token', expect.any(Object))
+      expect(post).toHaveBeenCalledWith('/tenant/payments/77/sync')
+    })
+
+    expect(await screen.findByText('Pembayaran online berhasil. Tagihan sudah lunas.')).toBeVisible()
   })
 })

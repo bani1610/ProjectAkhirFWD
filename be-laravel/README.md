@@ -32,6 +32,19 @@ php artisan serve
 
 API berjalan di `http://localhost:8000/api`.
 
+### Midtrans sandbox di lokal
+
+Isi `MIDTRANS_ENABLED=true`, `MIDTRANS_SERVER_KEY`, dan `MIDTRANS_CLIENT_KEY` di
+`.env`. Webhook Midtrans tidak dapat menjangkau `localhost`; karena itu aplikasi
+menyediakan sinkronisasi status setelah Snap sukses:
+
+- `POST /api/v1/reservations/{booking_code}/sync` untuk DP reservasi.
+- `POST /api/v1/tenant/payments/{payment}/sync` untuk pembayaran tagihan.
+
+Di produksi, daftarkan URL webhook `https://domain-anda/api/v1/webhooks/midtrans`
+di dashboard Midtrans. Webhook tetap menjadi jalur utama; endpoint sync adalah
+cadangan untuk pengembangan lokal.
+
 ## Akun demo
 
 Semua akun memakai password `password`.
@@ -99,9 +112,18 @@ Nilai enum disimpan dalam bahasa Inggris. Label bahasa Indonesia diatur di front
 
 ## Menjalankan queue dan scheduler
 
-Infrastruktur queue dan scheduler sudah disiapkan pada Tugas 2. Isi tugas
-berkalanya (penerbitan tagihan, pengingat, notifikasi) ditambahkan pada tugas
-masing-masing, jadi pada tahap ini belum ada jadwal yang berjalan.
+Infrastruktur queue dan scheduler sudah disiapkan pada Tugas 2. Jadwal yang
+sudah aktif: penerbitan tagihan H-14, penandaan tagihan terlambat, pengingat
+tagihan, konfirmasi otomatis keluhan, dan pelepasan reservasi yang kedaluwarsa.
+
+Untuk pengembangan lokal tanpa cron, jalankan scheduler di terminal terpisah:
+
+```bash
+php artisan schedule:work
+```
+
+Status tagihan terlambat juga diselaraskan saat dashboard/tagihan dibaca, jadi
+UI tidak menunggu scheduler bila proses tersebut belum berjalan.
 
 ### 1. Worker queue
 

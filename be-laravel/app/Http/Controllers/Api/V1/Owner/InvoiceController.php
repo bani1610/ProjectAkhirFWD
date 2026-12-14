@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1\Owner;
 use App\Http\Controllers\Controller;
 use App\Http\Responses\ApiResponse;
 use App\Models\Invoice;
+use App\Services\InvoiceStatusService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -13,8 +14,10 @@ use Illuminate\Http\Request;
  */
 class InvoiceController extends Controller
 {
-    public function index(Request $request): JsonResponse
+    public function index(Request $request, InvoiceStatusService $statuses): JsonResponse
     {
+        $statuses->markOverdue();
+
         $validated = $request->validate([
             'status' => ['sometimes', 'string'],
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],

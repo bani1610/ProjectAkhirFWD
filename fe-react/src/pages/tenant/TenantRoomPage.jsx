@@ -14,6 +14,10 @@ const CONDITIONS = {
 const conditionOf = (status) => CONDITIONS[status] ?? CONDITIONS.damaged;
 
 const headingFont = "font-['Fraunces',Georgia,serif]";
+const formatRp = (value) =>
+  new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(
+    Number(value) || 0
+  );
 
 export default function TenantRoomPage() {
   const navigate = useNavigate();
@@ -77,13 +81,32 @@ export default function TenantRoomPage() {
               </dd>
             </div>
             <div>
-              <dt className="text-[#7A867E]">Sewa aktif sampai</dt>
+              <dt className="text-[#7A867E]">
+                {roomData.occupancy?.paid_until ? 'Sewa aktif sampai' : 'Periode tagihan sampai'}
+              </dt>
               <dd className="mt-0.5 font-semibold text-[#112A1C]">
-                {formatDateOnly(roomData.occupancy?.active_until) || '-'}
+                {formatDateOnly(
+                  roomData.occupancy?.paid_until || roomData.occupancy?.current_period_end
+                ) || '-'}
               </dd>
+              {!roomData.occupancy?.paid_until && roomData.occupancy?.current_period_end && (
+                <dd className="mt-0.5 text-xs text-[#7A867E]">Belum ada pembayaran lunas.</dd>
+              )}
             </div>
           </dl>
         </header>
+
+        {/* DP/kredit sewa yang masih tersisa */}
+        <section aria-labelledby="kredit-sewa" className="border-b border-[#E5E1D8] py-6">
+          <h2 id="kredit-sewa" className={`${headingFont} text-xl font-bold text-[#112A1C]`}>
+            DP / kredit sewa
+          </h2>
+          <p className="mt-2 max-w-prose text-sm text-[#4B5850]">
+            Sisa DP yang menjadi kredit sewa:{' '}
+            <strong className="tabular-nums text-[#112A1C]">{formatRp(roomData.occupancy?.rent_credit_balance)}</strong>.
+            Kredit ini otomatis mengurangi tagihan berikutnya; penyelesaian sisa kredit dilakukan saat akhir masa sewa.
+          </p>
+        </section>
 
         {/* Inventaris serah terima kamar */}
         <section aria-labelledby="inventaris-kamar" className="pt-7">

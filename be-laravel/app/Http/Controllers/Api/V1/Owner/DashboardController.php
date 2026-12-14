@@ -8,6 +8,7 @@ use App\Models\Complaint;
 use App\Models\Invoice;
 use App\Models\Payment;
 use App\Models\Room;
+use App\Services\InvoiceStatusService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 
@@ -18,8 +19,11 @@ class DashboardController extends Controller
 {
     private const OPEN_COMPLAINT = ['submitted', 'accepted', 'in_progress'];
 
-    public function __invoke(): JsonResponse
+    public function __invoke(InvoiceStatusService $statuses): JsonResponse
     {
+        // Pastikan status terlambat benar walau scheduler belum berjalan.
+        $statuses->markOverdue();
+
         $today = CarbonImmutable::today();
 
         $rooms = Room::query()
@@ -51,9 +55,11 @@ class DashboardController extends Controller
             'summary' => [
                 'rooms_total' => $rooms->count(),
                 'rooms_occupied' => $rooms->where('status', Room::STATUS_OCCUPIED)->count(),
+                'rooms_reserved' => $rooms->where('status', Room::STATUS_RESERVED)->count(),
                 'rooms_vacant' => $rooms->where('status', Room::STATUS_VACANT)->count(),
                 'rooms_maintenance' => $rooms->where('status', Room::STATUS_MAINTENANCE)->count(),
                 'income_this_month' => (int) $income->sum('amount'),
+                'income_period' => $today->startOfMonth()->format('d/m/Y').' – '.$today->endOfMonth()->format('d/m/Y'),
                 'income_count' => $income->count(),
                 'pending_verification_count' => $attention->where('status', Invoice::STATUS_PENDING)->count(),
                 'overdue_count' => $overdue->count(),

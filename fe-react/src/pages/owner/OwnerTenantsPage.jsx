@@ -51,6 +51,10 @@ export default function OwnerTenantsPage() {
     setSelectedOcc(occupancies.find((o) => o.id === occ.id) || occ);
     setDetail(null);
     setDrawerOpen(mode);
+
+    if (mode === 'checkout') {
+      setCheckoutForm({ end_date: new Date().toISOString().slice(0, 10) });
+    }
   };
 
   const [onboardForm, setOnboardForm] = useState({
@@ -114,7 +118,7 @@ export default function OwnerTenantsPage() {
     } finally {
       setLoading(false);
     }
-  }, [notify]);
+  }, [notify, setOnboardForm, setMoveForm]);
 
   useEffect(() => {
     // Dijalankan lewat microtask: rule react-hooks/set-state-in-effect tidak bisa melihat bahwa setState di fungsi async ini baru jalan setelah await.
@@ -242,11 +246,17 @@ export default function OwnerTenantsPage() {
   };
 
   const cancelReservation = async (reservation) => {
-    if (!window.confirm(`Batalkan reservasi Kamar ${reservation.room?.number}? DP yang dibayar akan hangus.`)) return;
+    const paid = reservation.status === 'paid';
+    const confirmation = paid
+      ? `Batalkan reservasi Kamar ${reservation.room?.number}? DP yang sudah dibayar akan hangus.`
+      : `Batalkan reservasi Kamar ${reservation.room?.number}? Kamar akan kembali tersedia.`;
+
+    if (!window.confirm(confirmation)) return;
+
     try {
-      await api.post(`/owner/reservations/${reservation.id}/cancel`);
+      const response = await api.post(`/owner/reservations/${reservation.id}/cancel`);
       await fetchData();
-      notify('Reservasi dibatalkan dan kamar kembali tersedia. DP hangus.');
+      notify(response.data?.message || 'Reservasi dibatalkan dan kamar kembali tersedia.');
     } catch (err) {
       notify(err?.response?.data?.message || 'Gagal membatalkan reservasi.');
     }
@@ -329,6 +339,13 @@ export default function OwnerTenantsPage() {
                       </button>
                       <button type="button" onClick={() => cancelReservation(reservation)} className={btn.secondary}>
                         Batalkan (DP hangus)
+                      </button>
+                    </div>
+                  )}
+                  {reservation.status === 'pending_payment' && (
+                    <div className="flex flex-wrap gap-2">
+                      <button type="button" onClick={() => cancelReservation(reservation)} className={btn.secondary}>
+                        Batalkan reservasi
                       </button>
                     </div>
                   )}
@@ -695,6 +712,17 @@ export default function OwnerTenantsPage() {
               <input id="co-date" type="date" required value={checkoutForm.end_date}
                 onChange={(e) => setCheckoutForm({ ...checkoutForm, end_date: e.target.value })} className={field.input + ' sm:max-w-[50%]'} />
             </div>
+
+            <div className="rounded-lg border border-[#E5E1D8] bg-[#FBFAF7] p-4">
+              <p className="text-[13px] font-semibold text-[#112A1C]">
+                DP / kredit sewa tersisa: {formatRp(selectedOcc.rent_credit_balance)}
+              </p>
+              <p className="mt-1 text-xs text-[#7A867E]">
+                Sejak DP reservasi dialihkan menjadi kredit sewa, deposit tidak dicatat sebagai transaksi terpisah.
+                Sisa kredit diselesaikan dengan penyewa saat akhir masa sewa.
+              </p>
+            </div>
+
             {Number(selectedOcc.rent_credit_balance) > 0 && (
               <p className="rounded-lg bg-[#FEF6E7] px-4 py-3 text-[13px] text-[#8A5300]">
                 Masih ada kredit sewa {formatRp(selectedOcc.rent_credit_balance)}. Kredit tidak hangus otomatis saat sewa diakhiri; selesaikan dengan penyewa secara terpisah.

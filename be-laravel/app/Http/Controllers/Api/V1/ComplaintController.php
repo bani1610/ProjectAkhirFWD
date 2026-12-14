@@ -88,6 +88,11 @@ class ComplaintController extends Controller
             'photos.*' => $this->imageRules(),
         ], [
             'facility_id.in' => 'Fasilitas tidak tersedia di kamar Anda maupun area bersama.',
+            'facility_id.required' => 'Pilih fasilitas yang bermasalah, atau pilih kategori Lainnya.',
+            'photos.required' => 'Foto wajib diunggah (1–3 foto).',
+            'photos.array' => 'Foto wajib diunggah (1–3 foto).',
+            'photos.min' => 'Foto wajib diunggah minimal 1 foto.',
+            'photos.max' => 'Maksimal '.self::MAX_PHOTOS.' foto per keluhan.',
         ]);
 
         $complaint = $this->complaints->create(

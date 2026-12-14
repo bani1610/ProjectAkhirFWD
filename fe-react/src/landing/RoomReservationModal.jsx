@@ -7,6 +7,9 @@ const formatRp = (value) => new Intl.NumberFormat('id-ID', {
   maximumFractionDigits: 0,
 }).format(value || 0)
 
+const PHONE_PATTERN = /^08[0-9]{8,13}$/
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
 function loadSnapScript(url, clientKey) {
   if (window.snap) return Promise.resolve()
 
@@ -29,9 +32,42 @@ export default function RoomReservationModal({ room, periodMonths, onClose, onRe
   })
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
+  const [phoneError, setPhoneError] = useState('')
+  const [paid, setPaid] = useState(false)
+  const [verifying, setVerifying] = useState(false)
+
+  const syncPaymentStatus = async (bookingCode) => {
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      try {
+        const response = await api.post(`/reservations/${bookingCode}/sync`)
+        const status = response.data?.data?.status
+        if (status === 'paid') {
+          setPaid(true)
+          setMessage('DP berhasil dibayar. Pemilik akan meninjau reservasi dan menghubungi Anda.')
+          return
+        }
+        if (status === 'expired' || status === 'cancelled') {
+          setMessage('Reservasi sudah tidak aktif. Silakan pilih kamar kembali.')
+          return
+        }
+      } catch {
+        // Coba lagi; status mungkin belum terbaca tepat setelah Snap sukses.
+      }
+      if (attempt < 2) await sleep(1500)
+    }
+
+    setMessage('Pembayaran diterima. Status reservasi akan diperbarui otomatis setelah gateway mengonfirmasi.')
+  }
 
   const reserve = async (event) => {
     event.preventDefault()
+
+    if (!PHONE_PATTERN.test(form.guest_phone.trim())) {
+      setPhoneError('Nomor HP harus diawali 08 dan terdiri dari 10 sampai 15 digit.')
+      return
+    }
+
+    setPhoneError('')
     setBusy(true)
     setMessage('')
 
@@ -39,13 +75,19 @@ export default function RoomReservationModal({ room, periodMonths, onClose, onRe
       const response = await api.post('/reservations', {
         room_id: room.id,
         ...form,
+        guest_phone: form.guest_phone.trim(),
         period_months: periodMonths,
       })
       const data = response.data?.data
       onReserved(room.id)
       await loadSnapScript(data.snap_js_url, data.client_key)
       window.snap.pay(data.token, {
-        onSuccess: () => setMessage('DP berhasil dibayar. Pemilik akan meninjau reservasi dan menghubungi Anda.'),
+        onSuccess: async () => {
+          setVerifying(true)
+          setMessage('Pembayaran diterima. Memverifikasi status reservasi…')
+          await syncPaymentStatus(data.booking_code)
+          setVerifying(false)
+        },
         onPending: () => setMessage('Pembayaran masih diproses. Kamar ditahan sementara selama 24 jam.'),
         onError: () => setMessage('Pembayaran belum berhasil. Kamar ditahan sementara selama 24 jam.'),
         onClose: () => setMessage('Jendela pembayaran ditutup. Reservasi menunggu pembayaran selama 24 jam.'),
@@ -85,16 +127,44 @@ export default function RoomReservationModal({ room, periodMonths, onClose, onRe
           </label>
           <label className="block text-sm font-medium text-gray-700">
             Nomor WhatsApp
-            <input required maxLength={20} type="tel" value={form.guest_phone} onChange={(event) => setForm({ ...form, guest_phone: event.target.value })} className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2" />
+            <input
+              required
+              maxLength={20}
+              type="tel"
+              inputMode="tel"
+              placeholder="0812xxxxxxx"
+              value={form.guest_phone}
+              onChange={(event) => {
+                setForm({ ...form, guest_phone: event.target.value })
+                if (phoneError) setPhoneError('')
+              }}
+              aria-invalid={Boolean(phoneError)}
+              className={`mt-1 w-full rounded-lg border px-3 py-2 ${
+                phoneError ? 'border-red-400' : 'border-gray-300'
+              }`}
+            />
+            {phoneError && <span className="mt-1 block text-xs font-semibold text-red-600">{phoneError}</span>}
           </label>
           <label className="block text-sm font-medium text-gray-700">
             Rencana tanggal masuk
             <input required type="date" min={new Date().toISOString().slice(0, 10)} value={form.start_date} onChange={(event) => setForm({ ...form, start_date: event.target.value })} className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2" />
           </label>
           <div className="flex justify-end gap-3 pt-2">
-            <button type="button" disabled={busy} onClick={onClose} className="rounded-full border border-gray-300 px-5 py-2 text-sm font-semibold text-gray-700">Batal</button>
-            <button type="submit" disabled={busy} className="rounded-full bg-brand-700 px-5 py-2 text-sm font-semibold text-white hover:bg-brand-800 disabled:opacity-60">
-              {busy ? 'Menyiapkan pembayaran…' : `Bayar DP ${formatRp(500000)}`}
+            <button type="button" disabled={busy || verifying} onClick={onClose} className="rounded-full border border-gray-300 px-5 py-2 text-sm font-semibold text-gray-700 disabled:opacity-60">
+              {paid ? 'Tutup' : 'Batal'}
+            </button>
+            <button
+              type="submit"
+              disabled={busy || verifying || paid}
+              className="rounded-full bg-brand-700 px-5 py-2 text-sm font-semibold text-white hover:bg-brand-800 disabled:opacity-60"
+            >
+              {paid
+                ? 'DP sudah dibayar'
+                : verifying
+                  ? 'Memverifikasi…'
+                  : busy
+                    ? 'Menyiapkan pembayaran…'
+                    : `Bayar DP ${formatRp(500000)}`}
             </button>
           </div>
         </form>

@@ -7,7 +7,9 @@ use App\Http\Controllers\Controller;
 use App\Http\Responses\ApiResponse;
 use App\Models\Reservation;
 use App\Models\Room;
+use App\Services\Gateway\MidtransReconciler;
 use App\Services\Gateway\MidtransService;
+use App\Services\ReservationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -16,16 +18,22 @@ use Illuminate\Validation\Rule;
 
 class ReservationController extends Controller
 {
-    public function __construct(private readonly MidtransService $midtrans) {}
+    public function __construct(
+        private readonly MidtransService $midtrans,
+        private readonly MidtransReconciler $reconciler,
+        private readonly ReservationService $reservations,
+    ) {}
 
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
             'room_id' => ['required', 'integer', 'exists:rooms,id'],
             'guest_name' => ['required', 'string', 'max:100'],
-            'guest_phone' => ['required', 'string', 'max:20'],
+            'guest_phone' => ['required', 'string', 'max:20', 'regex:/^08[0-9]{8,13}$/'],
             'period_months' => ['required', 'integer', Rule::in([1, 6, 12])],
             'start_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
+        ], [
+            'guest_phone.regex' => 'Nomor HP harus diawali 08 dan terdiri dari 10 sampai 15 digit.',
         ]);
 
         $reservation = DB::transaction(function () use ($validated) {
@@ -91,8 +99,42 @@ class ReservationController extends Controller
         ], 'Reservasi dibuat. Selesaikan pembayaran DP untuk mengunci kamar.');
     }
 
+    /**
+     * Menyinkronkan status reservasi dengan Midtrans.
+     *
+     * Dipakai setelah Snap sukses di lingkungan yang tidak menerima webhook
+     * (misalnya localhost). booking_code bersifat acak dan hanya diketahui
+     * pemesan, sehingga aman dipakai sebagai kunci.
+     */
+    public function sync(string $bookingCode): JsonResponse
+    {
+        $reservation = Reservation::query()
+            ->where('booking_code', $bookingCode)
+            ->first();
+
+        if ($reservation === null) {
+            return ApiResponse::error('Reservasi tidak ditemukan.', 404, 'NOT_FOUND');
+        }
+
+        $result = $this->reconciler->syncReservation($reservation);
+        $reservation->refresh();
+
+        return ApiResponse::success([
+            'booking_code' => $reservation->booking_code,
+            'status' => $reservation->status,
+            'paid' => $reservation->status === Reservation::STATUS_PAID,
+            'expires_at' => $reservation->expires_at,
+            'found' => $result['found'],
+        ], $result['found']
+            ? 'Status reservasi diperbarui.'
+            : 'Transaksi belum ditemukan di Midtrans.');
+    }
+
     public function ownerIndex(): JsonResponse
     {
+        // Lepaskan kamar yang hold-nya sudah lewat walau scheduler belum jalan.
+        $this->reservations->expirePending();
+
         $reservations = Reservation::query()
             ->with(['room:id,number,floor,room_type_id', 'room.roomType:id,name'])
             ->whereIn('status', [
@@ -109,28 +151,31 @@ class ReservationController extends Controller
 
     public function cancel(Request $request, Reservation $reservation): JsonResponse
     {
-        $cancelled = DB::transaction(function () use ($request, $reservation): bool {
+        $wasPaid = DB::transaction(function () use ($request, $reservation): ?bool {
             $locked = Reservation::query()->whereKey($reservation->id)->lockForUpdate()->firstOrFail();
 
-            if ($locked->status !== Reservation::STATUS_PAID) {
-                return false;
+            if (! in_array($locked->status, [Reservation::STATUS_PENDING_PAYMENT, Reservation::STATUS_PAID], true)) {
+                return null;
             }
 
+            $paid = $locked->status === Reservation::STATUS_PAID;
             $room = Room::query()->whereKey($locked->room_id)->lockForUpdate()->firstOrFail();
+
             $locked->update([
                 'status' => Reservation::STATUS_CANCELLED,
                 'cancelled_by' => $request->user()->id,
             ]);
+
             if ($room->status === Room::STATUS_RESERVED) {
                 $room->update(['status' => Room::STATUS_VACANT]);
             }
 
-            return true;
+            return $paid;
         });
 
-        if (! $cancelled) {
+        if ($wasPaid === null) {
             return ApiResponse::error(
-                'Hanya reservasi DP yang sudah dibayar dan belum ditempatkan yang dapat dibatalkan.',
+                'Reservasi ini tidak dapat dibatalkan pada status saat ini.',
                 409,
                 'RESERVATION_NOT_CANCELLABLE',
             );
@@ -138,7 +183,9 @@ class ReservationController extends Controller
 
         return ApiResponse::success(
             $reservation->fresh(),
-            'Reservasi dibatalkan. DP yang telah dibayar hangus sesuai kebijakan.',
+            $wasPaid
+                ? 'Reservasi dibatalkan. DP yang telah dibayar hangus sesuai kebijakan.'
+                : 'Reservasi dibatalkan dan kamar kembali tersedia.',
         );
     }
 }

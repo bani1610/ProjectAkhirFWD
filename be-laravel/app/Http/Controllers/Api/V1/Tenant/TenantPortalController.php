@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\Tenant;
 
 use App\Http\Controllers\Controller;
 use App\Http\Responses\ApiResponse;
+use App\Models\Complaint;
 use App\Models\Facility;
 use App\Models\Invoice;
 use App\Models\Occupancy;
@@ -11,6 +12,7 @@ use App\Models\Payment;
 use App\Models\Setting;
 use App\Services\ImageStorageService;
 use App\Services\InvoiceService;
+use App\Services\InvoiceStatusService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -24,10 +26,13 @@ class TenantPortalController extends Controller
     public function __construct(
         private readonly InvoiceService $invoices,
         private readonly ImageStorageService $storage,
+        private readonly InvoiceStatusService $statuses,
     ) {}
 
     public function dashboard(Request $request): JsonResponse
     {
+        $this->statuses->markOverdue();
+
         $user = $request->user();
         $occupancy = $this->activeOccupancy($request);
 
@@ -54,9 +59,27 @@ class TenantPortalController extends Controller
             );
         }
 
+        $prices = $occupancy?->room?->roomType
+            ? $occupancy->room->roomType->prices()
+                ->orderBy('period_months')
+                ->get(['period_months', 'price'])
+                ->map(fn ($price) => [
+                    'period_months' => (int) $price->period_months,
+                    'price' => (int) $price->price,
+                ])
+                ->all()
+            : [];
+
+        $openComplaints = Complaint::query()
+            ->where('user_id', $user->id)
+            ->where('status', '!=', 'confirmed')
+            ->count();
+
         return ApiResponse::success([
             'user' => ['name' => $user->name],
             'occupancy' => $occupancy ? $this->occupancyPayload($occupancy) : null,
+            'prices' => $prices,
+            'open_complaints_count' => $openComplaints,
             'active_invoice' => $activeInvoice ? [
                 'number' => $activeInvoice->number,
                 'period_start' => $activeInvoice->period_start?->toDateString(),
@@ -162,9 +185,13 @@ class TenantPortalController extends Controller
 
     private function occupancyPayload(Occupancy $occupancy): array
     {
+        $paidUntil = $this->invoices->activeUntil($occupancy);
+
         return [
             'start_date' => $occupancy->start_date?->toDateString(),
-            'active_until' => $this->invoices->activeUntil($occupancy),
+            'active_until' => $paidUntil,
+            'paid_until' => $paidUntil,
+            'current_period_end' => $this->invoices->currentPeriodEnd($occupancy),
             'next_period_months' => $occupancy->next_period_months,
             'rent_credit_balance' => $occupancy->rent_credit_balance,
             'room' => [
