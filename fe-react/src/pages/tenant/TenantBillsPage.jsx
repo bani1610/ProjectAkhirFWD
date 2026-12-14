@@ -110,6 +110,15 @@ export default function TenantBillsPage() {
     }
   }, [invoices]);
 
+  useEffect(() => {
+    if (!selectedInvoice) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape' && !submitting) setSelectedInvoice(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [selectedInvoice, submitting]);
+
   const formatRp = (n) =>
     new Intl.NumberFormat('id-ID', {
       style: 'currency',
@@ -253,7 +262,7 @@ export default function TenantBillsPage() {
         onClose: () => {
           setPayingId(null);
           setOnlineTone('info');
-          setOnlineFeedback('Jendela pembayaran ditutup. Tagihan masih dapat dibayar selama transaksi berlaku.');
+          setOnlineFeedback('Jendela pembayaran ditutup. Tagihan belum dibayar dan masih dapat dibayar kapan saja.');
           reloadInvoices();
         },
       });
@@ -333,7 +342,8 @@ export default function TenantBillsPage() {
                 const creditUsed = (inv.payments || [])
                   .filter((payment) => payment.method === 'rent_credit' && payment.status === 'approved')
                   .reduce((total, payment) => total + Number(payment.amount || 0), 0);
-                const lastPayment = inv.payments?.at(-1);
+                // Transaksi Snap yang batal/kedaluwarsa bukan "bukti ditolak".
+                const lastPayment = inv.payments?.filter((p) => p.method !== 'gateway').at(-1);
 
                 return (
                   <li

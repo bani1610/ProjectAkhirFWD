@@ -9,7 +9,8 @@ import TenantFooter from './TenantFooter';
 
 export default function TenantLayout() {
   const navigate = useNavigate();
-  const currentUser = getCurrentUser();
+  // Dibaca sekali: objek baru tiap render membuat efek di bawah memanggil API berulang-ulang.
+  const [currentUser] = useState(getCurrentUser);
 
   // State awal: user dari auth, occupancy & notifications KOSONG (bukan dummy)
   const [shellData, setShellData] = useState({
@@ -32,6 +33,7 @@ export default function TenantLayout() {
       .get('/tenant/dashboard')
       .then((res) => {
         const data = res.data?.data;
+        setError('');
         if (data) {
           setShellData({
             user: data.user || currentUser || { name: 'Penghuni' },

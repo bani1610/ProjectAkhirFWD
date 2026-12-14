@@ -154,6 +154,7 @@ export default function OwnerBillsPage() {
     }
     try {
       await openFile(`/owner/payments/${approved.id}/receipt`, `Kuitansi_${inv.number}.pdf`);
+      notify(`Kuitansi ${inv.number} berhasil diunduh.`);
     } catch (err) {
       notify(err?.response?.data?.message || 'Gagal mengunduh kuitansi PDF.');
     }
@@ -334,7 +335,7 @@ export default function OwnerBillsPage() {
 
       {/* Dialog verifikasi transfer */}
       {drawerOpen === 'verify' && selectedInv && (
-        <Modal bare size="md" title="Verifikasi bukti transfer" onClose={() => setDrawerOpen(null)} dismissible={false}>
+        <Modal bare size="md" title="Verifikasi bukti transfer" onClose={() => setDrawerOpen(null)} dismissible={!verifyForm.reject_reason.trim()}>
           <form onSubmit={handleVerifySubmit} className="flex flex-1 flex-col">
             <div className="flex flex-1 flex-col gap-5 px-6 py-5">
               <dl className="space-y-2 border-b border-[#E5E1D8] pb-4 text-sm">
@@ -415,7 +416,7 @@ export default function OwnerBillsPage() {
 
       {/* Dialog pembayaran tunai */}
       {drawerOpen === 'cash' && (
-        <Modal bare size="md" title="Catat pembayaran tunai" onClose={() => setDrawerOpen(null)} dismissible={false}>
+        <Modal bare size="md" title="Catat pembayaran tunai" onClose={() => setDrawerOpen(null)}>
           <form onSubmit={handleCashSubmit} className="flex flex-1 flex-col">
             <div className="flex flex-1 flex-col gap-5 px-6 py-5">
               <div>

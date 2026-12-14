@@ -317,7 +317,7 @@ class MidtransIntegrationTest extends TestCase
         $this->assertNotSame($first, $second);
     }
 
-    public function test_transfer_tidak_bisa_diupload_saat_gateway_masih_berjalan(): void
+    public function test_transfer_tetap_bisa_diupload_dan_menggantikan_snap_yang_belum_dibayar(): void
     {
         Http::fake([
             'app.sandbox.midtrans.com/*' => Http::response([
@@ -329,16 +329,23 @@ class MidtransIntegrationTest extends TestCase
 
         $this->postJson('/api/v1/tenant/invoices/'.$this->invoice->id.'/snap-token')->assertOk();
 
-        // Selama transaksi gateway berjalan, jalur transfer harus ditutup
-        // agar satu tagihan tidak dibayar melalui dua metode sekaligus.
+        // Snap yang dibuka lalu ditutup tidak boleh mengunci tagihan (AUDIT-008).
         $this->postJson('/api/v1/tenant/invoices/'.$this->invoice->id.'/payments', [
             'amount' => $this->invoice->amount,
             'paid_at' => '2026-12-07',
             'proof' => UploadedFile::fake()->image('bukti.jpg', 400, 300),
-        ])->assertStatus(409)->assertJsonPath('code', 'INVOICE_NOT_PAYABLE');
+        ])->assertStatus(201);
+
+        // Hanya bukti transfer yang menunggu verifikasi pemilik.
+        $pending = Payment::where('invoice_id', $this->invoice->id)
+            ->where('status', Payment::STATUS_PENDING)
+            ->pluck('method')
+            ->all();
+        $this->assertSame(['transfer'], $pending);
+        $this->assertSame(Invoice::STATUS_PENDING, $this->invoice->fresh()->status);
     }
 
-    public function test_pembayaran_tunai_tidak_bisa_dicatat_saat_gateway_masih_berjalan(): void
+    public function test_pembayaran_tunai_tetap_bisa_dicatat_setelah_snap_dibuka(): void
     {
         Http::fake([
             'app.sandbox.midtrans.com/*' => Http::response([
@@ -353,7 +360,10 @@ class MidtransIntegrationTest extends TestCase
         $this->postJson('/api/v1/owner/invoices/'.$this->invoice->id.'/cash-payment', [
             'amount' => $this->invoice->amount,
             'paid_at' => '2026-12-07',
-        ])->assertStatus(409);
+        ])->assertSuccessful();
+
+        $this->assertSame(Invoice::STATUS_PAID, $this->invoice->fresh()->status);
+        $this->assertSame(0, Payment::where('status', Payment::STATUS_PENDING)->count());
     }
 
     public function test_transaksi_gateway_kedua_tetap_diizinkan(): void
@@ -366,12 +376,13 @@ class MidtransIntegrationTest extends TestCase
 
         Sanctum::actingAs($this->budi, ['tenant']);
 
-        // Tagihan berstatus pending karena transaksi gateway, sehingga
-        // membuat transaksi baru tetap harus diperbolehkan.
+        $before = $this->invoice->fresh()->status;
+
         $this->postJson('/api/v1/tenant/invoices/'.$this->invoice->id.'/snap-token')->assertOk();
         $this->postJson('/api/v1/tenant/invoices/'.$this->invoice->id.'/snap-token')->assertOk();
 
-        $this->assertSame(Invoice::STATUS_PENDING, $this->invoice->fresh()->status);
+        // Membuka Snap tanpa membayar tidak mengubah status tagihan (AUDIT-008).
+        $this->assertSame($before, $this->invoice->fresh()->status);
     }
 
     /** Membuat payment gateway pending untuk tagihan pada setUp. */

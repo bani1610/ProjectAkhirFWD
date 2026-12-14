@@ -48,7 +48,7 @@ class User extends Authenticatable
     /** Aturan validasi akun + profil penyewa baru (API Specification 5.2). */
     public const NEW_TENANT_RULES = [
         'name' => ['required', 'string', 'max:100'],
-        'phone' => ['required', 'string', 'max:20', 'unique:users,phone'],
+        'phone' => ['required', 'string', 'max:20', 'regex:/^08[0-9]{8,13}$/', 'unique:users,phone'],
         'password' => ['sometimes', 'string', 'min:8'],
         'occupation' => ['required', 'string', 'max:100'],
         'emergency_name' => ['required', 'string', 'max:100'],

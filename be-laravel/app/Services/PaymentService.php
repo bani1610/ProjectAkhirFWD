@@ -53,6 +53,8 @@ class PaymentService
                 );
             }
 
+            $this->supersedePendingGateway($lockedInvoice);
+
             $payment = Payment::create([
                 'invoice_id' => $lockedInvoice->id,
                 'method' => 'transfer',
@@ -175,6 +177,8 @@ class PaymentService
                 );
             }
 
+            $this->supersedePendingGateway($lockedInvoice);
+
             $payment = Payment::create([
                 'invoice_id' => $lockedInvoice->id,
                 'method' => 'cash',
@@ -199,6 +203,21 @@ class PaymentService
             ->sum('amount');
 
         return max(0, (int) $invoice->amount - $approved);
+    }
+
+    /**
+     * Transaksi Snap yang dibuka tapi belum dibayar digantikan oleh jalur
+     * transfer/tunai, agar pemilik tidak melihat dua pembayaran menunggu.
+     */
+    private function supersedePendingGateway(Invoice $invoice): void
+    {
+        $invoice->payments()
+            ->where('method', Payment::METHOD_GATEWAY)
+            ->where('status', Payment::STATUS_PENDING)
+            ->update([
+                'status' => Payment::STATUS_REJECTED,
+                'reject_reason' => 'Digantikan pembayaran transfer atau tunai.',
+            ]);
     }
 
     /** Tagihan hanya dapat dibayar saat belum lunas dan belum menunggu verifikasi. */

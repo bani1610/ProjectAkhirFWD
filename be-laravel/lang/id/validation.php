@@ -142,6 +142,12 @@ return [
         'guest_phone' => [
             'regex' => 'Nomor HP harus diawali 08 dan terdiri dari 10 sampai 15 digit.',
         ],
+        'phone' => [
+            'regex' => 'Nomor HP harus diawali 08 dan terdiri dari 10 sampai 15 digit.',
+        ],
+        'bank_account_number' => [
+            'regex' => 'Nomor rekening hanya boleh berisi angka, spasi, atau tanda hubung.',
+        ],
     ],
 
     /*
@@ -174,6 +180,8 @@ return [
         'end_date' => 'tanggal keluar',
         'transaction_date' => 'tanggal transaksi',
         'type' => 'jenis',
+        'number' => 'nomor kamar',
+        'bank_account_number' => 'nomor rekening',
     ],
 
 ];
