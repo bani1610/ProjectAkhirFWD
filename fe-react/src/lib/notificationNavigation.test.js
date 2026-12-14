@@ -14,4 +14,15 @@ describe('getNotificationPath', () => {
     expect(getNotificationPath('invoice_issued', 'tenant')).toBe('/penghuni/tagihan');
     expect(getNotificationPath('account_update', 'tenant')).toBe('/penghuni/dashboard');
   });
+
+  it('adds a deep link anchor from notification context', () => {
+    expect(
+      getNotificationPath('complaint_created', 'owner', { data: { complaint_id: 6 } })
+    ).toBe('/owner/keluhan#complaint-6');
+    expect(
+      getNotificationPath('payment_rejected', 'tenant', {
+        data: { payment_id: 9, invoice_id: 4 },
+      })
+    ).toBe('/penghuni/tagihan#invoice-4');
+  });
 });

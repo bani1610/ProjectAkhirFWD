@@ -68,6 +68,28 @@ export default function OwnerBillsPage() {
   const formatRp = (n) =>
     'Rp' + new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 }).format(Number(n) || 0);
 
+  const formatDateTime = (value) => {
+    if (!value) return '—';
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return value;
+    return `${date.toLocaleString('id-ID', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    })} WIB`;
+  };
+
+  useEffect(() => {
+    const target = window.location.hash?.slice(1);
+    if (!target) return;
+    const element = document.getElementById(target);
+    if (element) {
+      setTimeout(() => element.scrollIntoView({ block: 'center', behavior: 'smooth' }), 50);
+    }
+  }, [invoices]);
+
   const outstandingFor = (invoice) => {
     const approved = (invoice?.payments || [])
       .filter((payment) => payment.status === 'approved')
@@ -215,7 +237,7 @@ export default function OwnerBillsPage() {
                 <th scope="col" className="px-3 py-3 font-medium">Nomor invoice</th>
                 <th scope="col" className="px-3 py-3 font-medium">Penyewa dan unit</th>
                 <th scope="col" className="px-3 py-3 font-medium">Periode sewa</th>
-                <th scope="col" className="px-3 py-3 font-medium">Nominal</th>
+                <th scope="col" className="px-3 py-3 font-medium">Sisa / total tagihan</th>
                 <th scope="col" className="px-3 py-3 font-medium">Jatuh tempo</th>
                 <th scope="col" className="px-3 py-3 font-medium">Status</th>
                 <th scope="col" className="px-3 py-3 font-medium">Aksi</th>
@@ -238,7 +260,7 @@ export default function OwnerBillsPage() {
                 filteredInvoices.map((inv) => {
                   const status = INVOICE_STATUS[inv.status];
                   return (
-                    <tr key={inv.id} className="align-top hover:bg-[#FDFCF9]">
+                    <tr key={inv.id} id={`invoice-${inv.id}`} className="align-top scroll-mt-24 hover:bg-[#FDFCF9]">
                       <td className="px-3 py-4 font-semibold tabular-nums text-[#112A1C]">{inv.number}</td>
                       <td className="px-3 py-4">
                         <span className="block font-semibold text-[#112A1C]">{getTenantName(inv)}</span>
@@ -332,9 +354,9 @@ export default function OwnerBillsPage() {
                 </div>
                 <div className="flex justify-between gap-4">
                   <dt className="text-[#7A867E]">Tanggal transfer</dt>
-                  <dd className="font-semibold text-[#112A1C]">
-                    {pendingPayment?.paid_at || selectedInv.paid_at || '—'}
-                  </dd>
+                <dd className="font-semibold text-[#112A1C]">
+                  {formatDateTime(pendingPayment?.paid_at || selectedInv.paid_at)}
+                </dd>
                 </div>
                 {(pendingPayment?.proof_url || pendingPayment?.proof_path) && (
                   <div className="pt-1">

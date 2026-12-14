@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\AppNotification;
 use App\Models\Invoice;
 use App\Models\Payment;
 use App\Models\Reservation;
@@ -157,6 +158,50 @@ class QaRegressionTest extends TestCase
         $this->assertSame(Invoice::STATUS_OVERDUE, $invoice->fresh()->status);
         $response->assertJsonPath('data.active_invoice.status', Invoice::STATUS_OVERDUE);
         $this->assertNotNull($response->json('data.occupancy.current_period_end'));
+    }
+
+    public function test_payment_submission_and_verification_create_notifications_with_context(): void
+    {
+        $owner = $this->makeOwner();
+        $tenant = $this->makeTenant();
+        $type = $this->makeRoomType();
+        $room = $this->makeRoom('308', $type);
+        $room->update(['status' => Room::STATUS_OCCUPIED]);
+        $occupancy = $this->makeOccupancy($tenant, $room, now()->subMonth()->toDateString());
+        $invoice = $this->makeInvoice($occupancy, now()->subDay(), status: Invoice::STATUS_UNPAID);
+
+        Sanctum::actingAs($tenant, ['tenant']);
+
+        $this->post("/api/v1/tenant/invoices/{$invoice->id}/payments", [
+            'amount' => 900_000,
+            'paid_at' => now()->toDateString(),
+            'proof' => UploadedFile::fake()->image('bukti.jpg'),
+        ], ['Accept' => 'application/json'])->assertCreated();
+
+        $submitted = AppNotification::query()
+            ->where('user_id', $owner->id)
+            ->where('type', 'payment_submitted')
+            ->first();
+
+        $this->assertNotNull($submitted);
+        $this->assertSame($invoice->id, $submitted->data['invoice_id']);
+
+        $payment = Payment::query()->where('invoice_id', $invoice->id)->firstOrFail();
+
+        Sanctum::actingAs($owner, ['owner']);
+
+        $this->postJson("/api/v1/owner/payments/{$payment->id}/verify", [
+            'decision' => 'accept',
+        ])->assertOk();
+
+        $verified = AppNotification::query()
+            ->where('user_id', $tenant->id)
+            ->where('type', 'payment_verified')
+            ->first();
+
+        $this->assertNotNull($verified);
+        $this->assertSame($payment->id, $verified->data['payment_id']);
+        $this->assertSame($invoice->id, $verified->data['invoice_id']);
     }
 
     public function test_gateway_payment_can_be_synced_after_snap_success(): void

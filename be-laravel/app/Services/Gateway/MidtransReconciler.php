@@ -79,6 +79,7 @@ class MidtransReconciler
                     'DP reservasi diterima',
                     "{$reservation->guest_name} telah membayar DP kamar {$reservation->room?->number}. Tinjau reservasi untuk membuat akun penyewa.",
                     "reservation-paid:{$reservation->id}",
+                    ['reservation_id' => $reservation->id],
                 );
             }
         } elseif ($result['failed']) {

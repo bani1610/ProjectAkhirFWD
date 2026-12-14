@@ -35,8 +35,10 @@ class AuthController extends Controller
 
         // Periksa apakah akun sedang terkunci.
         if ($user->locked_until && $user->locked_until->isFuture()) {
+            $until = $user->locked_until->format('d/m/Y H:i');
+
             return ApiResponse::error(
-                'Akun terkunci sementara. Silakan coba lagi nanti.',
+                "Akun terkunci sementara sampai {$until}. Silakan coba lagi setelah waktu tersebut.",
                 423,
                 'ACCOUNT_LOCKED',
                 meta: [
@@ -64,8 +66,10 @@ class AuthController extends Controller
             $user->save();
 
             if ($user->locked_until) {
+                $until = $user->locked_until->format('d/m/Y H:i');
+
                 return ApiResponse::error(
-                    'Akun terkunci selama 15 menit karena terlalu banyak percobaan login.',
+                    "Akun terkunci sementara sampai {$until} karena terlalu banyak percobaan login.",
                     423,
                     'ACCOUNT_LOCKED',
                     meta: [

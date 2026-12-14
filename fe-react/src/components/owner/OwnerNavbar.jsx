@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { logout, getCurrentUser } from '../../services/auth';
 import { getNotificationPath } from '../../lib/notificationNavigation';
@@ -17,13 +17,33 @@ const OWNER_NAV_ITEMS = [
 export default function OwnerNavbar({
   notifications = [],
   onMarkAllRead,
+  onMarkRead,
   badges = { unpaidBills: 0, openComplaints: 0 },
 }) {
   const navigate = useNavigate();
   const [notifOpen, setNotifOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const notifRef = useRef(null);
   const user = getCurrentUser();
   const unreadCount = notifications.filter((n) => !n.read_at).length;
+
+  useEffect(() => {
+    if (!notifOpen) return undefined;
+
+    const onKey = (event) => {
+      if (event.key === 'Escape') setNotifOpen(false);
+    };
+    const onClick = (event) => {
+      if (!notifRef.current?.contains(event.target)) setNotifOpen(false);
+    };
+
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('mousedown', onClick);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('mousedown', onClick);
+    };
+  }, [notifOpen]);
 
   const handleLogout = async () => {
     await logout();
@@ -63,8 +83,8 @@ export default function OwnerNavbar({
           </div>
         </NavLink>
 
-        {/* Desktop Nav Pills: tampil di xl ke atas (karena 8 menu butuh ruang lebar) */}
-        <nav className="hidden xl:flex items-center gap-0.5 rounded-full bg-[#F1EDE3] p-1 border border-[#E5E1D8]">
+        {/* Desktop Nav Pills: tampil di lg ke atas agar tidak tersembunyi di layar 1280-1440 px. */}
+        <nav className="hidden lg:flex items-center gap-0.5 rounded-full bg-[#F1EDE3] p-1 border border-[#E5E1D8]">
           {OWNER_NAV_ITEMS.map((item) => {
             const count = item.badgeKey ? badges?.[item.badgeKey] || 0 : 0;
             return (
@@ -72,7 +92,7 @@ export default function OwnerNavbar({
                 key={item.to}
                 to={item.to}
                 className={({ isActive }) =>
-                  `px-3 py-1.5 rounded-full text-xs font-bold transition-all inline-flex items-center gap-1.5 whitespace-nowrap ${
+                  `px-2.5 py-1.5 rounded-full text-[11px] font-bold transition-all inline-flex items-center gap-1.5 whitespace-nowrap ${
                     isActive
                       ? 'bg-[#14532D] text-white shadow-sm'
                       : 'text-[#4B5850] hover:text-[#112A1C]'
@@ -95,12 +115,13 @@ export default function OwnerNavbar({
         {/* Right Actions */}
         <div className="flex items-center gap-2 shrink-0">
           {/* Notification Bell */}
-          <div className="relative">
+          <div className="relative" ref={notifRef}>
             <button
               type="button"
               onClick={toggleNotif}
               className="relative h-10 w-10 rounded-full bg-white border border-[#E5E1D8] hover:border-[#1B6B3A] flex items-center justify-center text-[#112A1C] transition cursor-pointer"
               aria-label="Notifikasi"
+              title="Notifikasi"
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
@@ -139,7 +160,8 @@ export default function OwnerNavbar({
                         type="button"
                         key={n.id}
                         onClick={() => {
-                          navigate(getNotificationPath(n.type, 'owner'));
+                          onMarkRead?.(n.id);
+                          navigate(getNotificationPath(n.type, 'owner', n));
                           setNotifOpen(false);
                         }}
                         className={`block w-full text-left py-2.5 px-2 rounded-lg text-xs transition hover:bg-[#F1EDE3] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#1B6B3A] ${!n.read_at ? 'bg-[#E5F1EA]/50' : ''}`}
@@ -172,22 +194,24 @@ export default function OwnerNavbar({
             type="button"
             onClick={handleLogout}
             title="Keluar"
-            className="hidden xl:inline-flex h-9 w-9 rounded-full bg-white border border-[#E5E1D8] hover:bg-[#FEE2E2] hover:text-[#B91C1C] hover:border-[#FCA5A5] items-center justify-center text-[#4B5850] transition cursor-pointer"
+            aria-label="Keluar"
+            className="hidden lg:inline-flex h-9 items-center gap-1.5 rounded-full bg-white border border-[#E5E1D8] px-3 hover:bg-[#FEE2E2] hover:text-[#B91C1C] hover:border-[#FCA5A5] justify-center text-[#4B5850] transition cursor-pointer"
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
               <polyline points="16 17 21 12 16 7" />
               <line x1="21" y1="12" x2="9" y2="12" />
             </svg>
+            <span className="text-xs font-semibold">Keluar</span>
           </button>
 
-          {/* Hamburger Button — HANYA tampil saat nav desktop disembunyikan (xl:hidden) */}
+          {/* Hamburger Button — HANYA tampil saat nav desktop disembunyikan (lg:hidden) */}
           <button
             type="button"
             onClick={toggleMobileMenu}
             aria-label="Toggle Menu Navigasi"
             aria-expanded={mobileMenuOpen}
-            className="xl:hidden h-10 w-10 rounded-xl bg-white border border-[#112A1C] flex items-center justify-center text-[#112A1C] hover:bg-[#F1EDE3] transition cursor-pointer"
+            className="lg:hidden h-10 w-10 rounded-xl bg-white border border-[#112A1C] flex items-center justify-center text-[#112A1C] hover:bg-[#F1EDE3] transition cursor-pointer"
           >
             {mobileMenuOpen ? (
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
@@ -207,7 +231,7 @@ export default function OwnerNavbar({
 
       {/* Dropdown Menu Mobile/Tablet — HANYA muncul jika mobileMenuOpen && di bawah xl */}
       {mobileMenuOpen && (
-        <div className="xl:hidden px-4 sm:px-6 pb-4 pt-2">
+        <div className="lg:hidden px-4 sm:px-6 pb-4 pt-2">
           <nav className="rounded-2xl bg-white border border-[#E5E1D8] shadow-xl p-2 flex flex-col gap-1">
             {OWNER_NAV_ITEMS.map((item) => {
               const count = item.badgeKey ? badges?.[item.badgeKey] || 0 : 0;

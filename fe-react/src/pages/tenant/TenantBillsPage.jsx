@@ -101,6 +101,15 @@ export default function TenantBillsPage() {
       .finally(() => setLoading(false));
   }, [navigate]);
 
+  useEffect(() => {
+    const target = window.location.hash?.slice(1);
+    if (!target) return;
+    const element = document.getElementById(target);
+    if (element) {
+      setTimeout(() => element.scrollIntoView({ block: 'center', behavior: 'smooth' }), 50);
+    }
+  }, [invoices]);
+
   const formatRp = (n) =>
     new Intl.NumberFormat('id-ID', {
       style: 'currency',
@@ -115,8 +124,14 @@ export default function TenantBillsPage() {
       alert('Kuitansi belum tersedia.');
       return;
     }
+
+    setFeedback(`Mengunduh kuitansi ${inv.number}…`);
     openFile(`/tenant/payments/${approved.id}/receipt`, `Kuitansi_${inv.number}.pdf`)
-      .catch(() => alert('Gagal mengunduh kuitansi.'));
+      .then(() => setFeedback(`Kuitansi ${inv.number} berhasil diunduh.`))
+      .catch(() => {
+        setFeedback('');
+        alert('Gagal mengunduh kuitansi.');
+      });
   };
 
   const handleUploadProof = async (e) => {
@@ -147,6 +162,8 @@ export default function TenantBillsPage() {
           inv.id === selectedInvoice.id ? { ...inv, status: 'pending_verification' } : inv
         )
       );
+      // Muat ulang agar daftar pembayaran (dan banner penolakan lama) ikut segar.
+      await reloadInvoices();
       setSelectedInvoice(null);
       setProofFile(null);
       setFeedback('Bukti transfer berhasil diunggah. Status berubah menjadi Menunggu Verifikasi.');
@@ -321,7 +338,8 @@ export default function TenantBillsPage() {
                 return (
                   <li
                     key={inv.id}
-                    className="grid gap-x-8 gap-y-4 py-6 md:grid-cols-[minmax(0,1fr)_auto] md:items-center"
+                    id={`invoice-${inv.id}`}
+                    className="grid scroll-mt-24 gap-x-8 gap-y-4 py-6 md:grid-cols-[minmax(0,1fr)_auto] md:items-center"
                   >
                     <div>
                       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">

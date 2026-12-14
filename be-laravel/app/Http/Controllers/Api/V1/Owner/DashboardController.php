@@ -65,6 +65,8 @@ class DashboardController extends Controller
                 'overdue_count' => $overdue->count(),
                 'overdue_amount' => (int) $overdue->sum('amount'),
                 'open_complaints' => Complaint::whereIn('status', self::OPEN_COMPLAINT)->count(),
+                'waiting_complaints' => Complaint::where('status', 'resolved')->count(),
+                'completed_complaints' => Complaint::where('status', 'confirmed')->count(),
             ],
             'rooms' => $rooms,
             'invoices' => $attention->values(),

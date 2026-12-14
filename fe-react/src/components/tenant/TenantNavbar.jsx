@@ -1,13 +1,32 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { logout, getCurrentUser } from '../../services/auth';
 import { getNotificationPath } from '../../lib/notificationNavigation';
 
-export default function TenantNavbar({ occupancy, notifications = [], onMarkAllRead }) {
+export default function TenantNavbar({ occupancy, notifications = [], onMarkAllRead, onMarkRead }) {
   const navigate = useNavigate();
   const [notifOpen, setNotifOpen] = useState(false);
+  const notifRef = useRef(null);
   const user = getCurrentUser();
   const unreadCount = notifications.filter((n) => !n.read_at).length;
+
+  useEffect(() => {
+    if (!notifOpen) return undefined;
+
+    const onKey = (event) => {
+      if (event.key === 'Escape') setNotifOpen(false);
+    };
+    const onClick = (event) => {
+      if (!notifRef.current?.contains(event.target)) setNotifOpen(false);
+    };
+
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('mousedown', onClick);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('mousedown', onClick);
+    };
+  }, [notifOpen]);
 
   const handleLogout = async () => {
     await logout();
@@ -58,13 +77,14 @@ export default function TenantNavbar({ occupancy, notifications = [], onMarkAllR
         </nav>
 
         {/* Right Actions */}
-        <div className="flex items-center gap-2.5 relative">
+        <div className="flex items-center gap-2.5 relative" ref={notifRef}>
           {/* Notification Bell */}
           <button
             type="button"
             onClick={() => setNotifOpen(!notifOpen)}
             className="relative h-10 w-10 rounded-full bg-white border border-[#E5E1D8] hover:border-[#1B6B3A] flex items-center justify-center text-[#112A1C] transition cursor-pointer"
             aria-label="Notifikasi"
+            title="Notifikasi"
           >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
@@ -103,7 +123,8 @@ export default function TenantNavbar({ occupancy, notifications = [], onMarkAllR
                       type="button"
                       key={n.id}
                       onClick={() => {
-                        navigate(getNotificationPath(n.type, 'tenant'));
+                        onMarkRead?.(n.id);
+                        navigate(getNotificationPath(n.type, 'tenant', n));
                         setNotifOpen(false);
                       }}
                       className={`block w-full text-left py-2.5 px-2 rounded-lg text-xs transition hover:bg-[#F1EDE3] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#1B6B3A] ${!n.read_at ? 'bg-[#E5F1EA]/50' : ''}`}
@@ -140,13 +161,15 @@ export default function TenantNavbar({ occupancy, notifications = [], onMarkAllR
             type="button"
             onClick={handleLogout}
             title="Keluar"
-            className="hidden md:inline-flex h-9 w-9 rounded-full bg-white border border-[#E5E1D8] hover:bg-[#FEE2E2] hover:text-[#B91C1C] hover:border-[#FCA5A5] items-center justify-center text-[#4B5850] transition cursor-pointer"
+            aria-label="Keluar"
+            className="hidden md:inline-flex h-9 items-center gap-1.5 rounded-full bg-white border border-[#E5E1D8] px-3 hover:bg-[#FEE2E2] hover:text-[#B91C1C] hover:border-[#FCA5A5] justify-center text-[#4B5850] transition cursor-pointer"
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
               <polyline points="16 17 21 12 16 7" />
               <line x1="21" y1="12" x2="9" y2="12" />
             </svg>
+            <span className="text-xs font-semibold">Keluar</span>
           </button>
         </div>
       </div>

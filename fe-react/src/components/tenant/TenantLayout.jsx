@@ -16,7 +16,7 @@ export default function TenantLayout() {
     user: currentUser || { name: 'Penghuni' },
     occupancy: null,
   });
-  const { notifications, markAllRead } = useNotifications();
+  const { notifications, markAllRead, markRead } = useNotifications();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -68,6 +68,7 @@ export default function TenantLayout() {
         occupancy={shellData.occupancy}
         notifications={notifications}
         onMarkAllRead={markAllRead}
+        onMarkRead={markRead}
       />
       <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8">
         {/* Error banner jika API gagal (bukan data dummy) */}

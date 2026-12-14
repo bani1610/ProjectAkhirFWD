@@ -22,5 +22,18 @@ export function useNotifications() {
     }
   }, []);
 
-  return { notifications, markAllRead };
+  const markRead = useCallback(async (id) => {
+    const now = new Date().toISOString();
+    setNotifications((prev) =>
+      prev.map((n) => (n.id === id ? { ...n, read_at: n.read_at || now } : n))
+    );
+
+    try {
+      await api.patch(`/notifications/${id}/read`);
+    } catch {
+      // Optimistis: badge sudah diperbarui; server akan menyusul saat dibuka lagi.
+    }
+  }, []);
+
+  return { notifications, markAllRead, markRead };
 }

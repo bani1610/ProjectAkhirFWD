@@ -46,6 +46,16 @@ describe('tenant payment flow', () => {
     )
 
     expect(await screen.findByText('INV-2027-0042')).toBeVisible()
+    // Setelah unggah, backend mengembalikan tagihan berstatus menunggu verifikasi.
+    get.mockImplementation((url) => {
+      if (url === '/tenant/dashboard') {
+        return Promise.resolve({ data: { data: { bank: null } } })
+      }
+
+      return Promise.resolve({
+        data: { data: [{ ...invoice, status: 'pending_verification' }] },
+      })
+    })
     await user.click(screen.getByRole('button', { name: 'Upload Bukti Transfer' }))
 
     const file = new File(['transfer proof'], 'transfer.jpg', { type: 'image/jpeg' })

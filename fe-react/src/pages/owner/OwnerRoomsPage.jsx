@@ -42,6 +42,7 @@ export default function OwnerRoomsPage() {
     status: 'vacant',
   });
 
+  const [roomFormError, setRoomFormError] = useState('');
   const [editRoomForm, setEditRoomForm] = useState({
     id: null,
     number: '',
@@ -204,6 +205,7 @@ export default function OwnerRoomsPage() {
 
   // === CRUD UNIT KAMAR (F-ROOM-02) ===
   const openAddRoomDrawer = () => {
+    setRoomFormError('');
     setNewRoom({
       number: '',
       floor: 1,
@@ -236,9 +238,12 @@ export default function OwnerRoomsPage() {
       });
       await fetchData();
       setDrawerOpen(null);
+      setRoomFormError('');
       notify('Unit kamar baru berhasil ditambahkan ke denah!');
     } catch (err) {
-      notify(getApiErrorMessage(err, 'Gagal menambahkan unit kamar.'));
+      const message =
+        err?.response?.data?.errors?.number?.[0] || getApiErrorMessage(err, 'Gagal menambahkan unit kamar.');
+      setRoomFormError(message);
     } finally {
       setSaving(false);
     }
@@ -557,9 +562,20 @@ export default function OwnerRoomsPage() {
                       maxLength={10}
                       placeholder="Contoh: 206"
                       value={newRoom.number}
-                      onChange={(e) => setNewRoom({ ...newRoom, number: e.target.value })}
-                      className="w-full px-3 py-2.5 rounded-lg border border-[#D9D4C7] bg-white focus:outline-none focus:border-[#1B6B3A] focus:ring-3 focus:ring-[#1B6B3A]/15 text-[13.5px] text-[#112A1C] outline-none focus:border-[#1B6B3A] focus:bg-white"
+                      onChange={(e) => {
+                        setNewRoom({ ...newRoom, number: e.target.value });
+                        if (roomFormError) setRoomFormError('');
+                      }}
+                      aria-invalid={Boolean(roomFormError)}
+                      className={`w-full px-3 py-2.5 rounded-lg border bg-white focus:outline-none focus:border-[#1B6B3A] focus:ring-3 focus:ring-[#1B6B3A]/15 text-[13.5px] text-[#112A1C] ${
+                        roomFormError ? 'border-[#B42318]' : 'border-[#D9D4C7]'
+                      }`}
                     />
+                    {roomFormError && (
+                      <p role="alert" className="text-xs font-semibold text-[#B42318]">
+                        {roomFormError}
+                      </p>
+                    )}
                   </div>
                   <div className="flex flex-col gap-1.5">
                     <label className="text-[13px] font-semibold text-[#112A1C]">Lantai</label>

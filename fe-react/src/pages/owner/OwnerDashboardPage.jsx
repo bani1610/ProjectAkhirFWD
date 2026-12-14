@@ -89,6 +89,7 @@ export default function OwnerDashboardPage() {
     ['submitted', 'accepted', 'in_progress'].includes(c.status)
   );
   const emergencyComplaints = openComplaints.filter((c) => c.urgency === 'emergency');
+  const waitingComplaints = complaints.filter((c) => c.status === 'resolved');
 
   // Build priority queue dynamically
   const priorityQueue = [
@@ -475,6 +476,9 @@ export default function OwnerDashboardPage() {
                     {emergencyComplaints.length} darurat,{' '}
                     {Math.max(0, openComplaints.length - emergencyComplaints.length)} biasa
                   </Link>
+                </dd>
+                <dd className="text-xs text-[#7A867E]">
+                  {waitingComplaints.length} menunggu konfirmasi penyewa
                 </dd>
               </div>
             </dl>

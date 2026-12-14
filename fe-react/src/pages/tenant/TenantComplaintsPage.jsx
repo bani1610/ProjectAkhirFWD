@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { api } from '../../lib/api';
+import { api, openFile } from '../../lib/api';
 import { formatDate, getSafeApiError } from '../../lib/format';
 import { isAuthenticated } from '../../services/auth';
 import { useNavigate } from 'react-router-dom';
@@ -123,6 +123,15 @@ export default function TenantComplaintsPage() {
       alert(getSafeApiError(err, 'Pesan belum dapat dikirim. Silakan coba lagi.'));
     }
   };
+
+  useEffect(() => {
+    const target = window.location.hash?.slice(1);
+    if (!target) return;
+    const element = document.getElementById(target);
+    if (element) {
+      setTimeout(() => element.scrollIntoView({ block: 'center', behavior: 'smooth' }), 50);
+    }
+  }, [complaints]);
 
   if (loading) {
     return <LoadingState message="Memuat daftar keluhan..." />;
@@ -264,7 +273,7 @@ export default function TenantComplaintsPage() {
           {complaints.map((c) => {
             const st = STATUS[c.status] || STATUS.submitted;
             return (
-              <li key={c.id} className="py-7">
+              <li key={c.id} id={`complaint-${c.id}`} className="scroll-mt-24 py-7">
                 <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm">
                   {c.urgency === 'emergency' && (
                     <span className="font-semibold text-[#B42318]">Darurat</span>
@@ -279,6 +288,22 @@ export default function TenantComplaintsPage() {
 
                 <h2 className={`${headingFont} mt-2 text-xl font-bold text-[#112A1C]`}>{c.title}</h2>
                 <p className="mt-1 max-w-prose text-sm leading-relaxed text-[#4B5850]">{c.description}</p>
+                {(c.photos || []).length > 0 && (
+                  <div className="mt-2 flex flex-wrap gap-3">
+                    {c.photos.map((photo, index) => (
+                      <button
+                        key={photo.id}
+                        type="button"
+                        onClick={() =>
+                          openFile(photo.url).catch(() => alert('Gagal membuka foto keluhan.'))
+                        }
+                        className="text-sm font-semibold text-[#1B6B3A] underline underline-offset-4"
+                      >
+                        Foto #{index + 1}
+                      </button>
+                    ))}
+                  </div>
+                )}
 
                 {c.action_taken && (
                   <p className="mt-4 max-w-prose border-l-4 border-[#14532D] bg-[#EEF4EF] px-4 py-3 text-sm text-[#112A1C]">
@@ -324,6 +349,9 @@ export default function TenantComplaintsPage() {
                         >
                           <span className="font-semibold">{cm.author}: </span>
                           <span>{cm.body}</span>
+                          {cm.created_at && (
+                            <span className="ml-2 text-xs text-[#7A867E]">{formatDate(cm.created_at)}</span>
+                          )}
                         </li>
                       ))}
                     </ul>

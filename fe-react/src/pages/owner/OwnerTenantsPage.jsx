@@ -57,6 +57,8 @@ export default function OwnerTenantsPage() {
     }
   };
 
+  const [onboardErrors, setOnboardErrors] = useState({});
+  const [showTempPassword, setShowTempPassword] = useState(false);
   const [onboardForm, setOnboardForm] = useState({
     name: '',
     phone: '',
@@ -131,6 +133,7 @@ export default function OwnerTenantsPage() {
   const handleOnboarding = async (e) => {
     e.preventDefault();
     setSaving(true);
+    setOnboardErrors({});
     try {
       const fd = new FormData();
       fd.append('name', onboardForm.name);
@@ -165,11 +168,20 @@ export default function OwnerTenantsPage() {
         photo: null,
       });
       setSelectedReservation(null);
+      setShowTempPassword(false);
       await fetchData();
       setDrawerOpen(null);
       notify('Akun penyewa dibuat (wajib ganti password saat login pertama) & tagihan pertama langsung diterbitkan!');
     } catch (err) {
-      notify(err?.response?.data?.message || 'Gagal mendaftarkan & menempatkan penyewa.');
+      const errors = err?.response?.data?.errors || {};
+      setOnboardErrors(errors);
+      notify(
+        errors.phone?.[0] ||
+          errors.emergency_phone?.[0] ||
+          errors.room_id?.[0] ||
+          err?.response?.data?.message ||
+          'Gagal mendaftarkan & menempatkan penyewa.'
+      );
     } finally {
       setSaving(false);
     }
@@ -528,15 +540,50 @@ export default function OwnerTenantsPage() {
                 </div>
                 <div>
                   <label htmlFor="ob-phone" className={field.label}>Nomor HP</label>
-                  <input id="ob-phone" type="tel" inputMode="numeric" required placeholder="08xxxxxxxxxx" value={onboardForm.phone}
+                  <input
+                    id="ob-phone"
+                    type="tel"
+                    inputMode="numeric"
+                    required
+                    placeholder="08xxxxxxxxxx"
+                    value={onboardForm.phone}
                     readOnly={Boolean(selectedReservation)}
-                    onChange={(e) => setOnboardForm({ ...onboardForm, phone: e.target.value })} className={field.input} />
-                  <p className={field.hint}>Dipakai penyewa untuk masuk.</p>
+                    aria-invalid={Boolean(onboardErrors.phone)}
+                    onChange={(e) => {
+                      setOnboardForm({ ...onboardForm, phone: e.target.value });
+                      if (onboardErrors.phone) setOnboardErrors({ ...onboardErrors, phone: null });
+                    }}
+                    className={`${field.input} ${onboardErrors.phone ? 'border-[#B42318]' : ''}`}
+                  />
+                  {onboardErrors.phone ? (
+                    <p role="alert" className="text-xs font-semibold text-[#B42318]">
+                      {onboardErrors.phone[0]}
+                    </p>
+                  ) : (
+                    <p className={field.hint}>Dipakai penyewa untuk masuk.</p>
+                  )}
                 </div>
                 <div>
                   <label htmlFor="ob-pw" className={field.label}>Sandi sementara</label>
-                  <input id="ob-pw" type="text" required minLength={8} autoComplete="new-password" value={onboardForm.temp_password}
-                    onChange={(e) => setOnboardForm({ ...onboardForm, temp_password: e.target.value })} className={field.input} />
+                  <div className="relative">
+                    <input
+                      id="ob-pw"
+                      type={showTempPassword ? 'text' : 'password'}
+                      required
+                      minLength={8}
+                      autoComplete="new-password"
+                      value={onboardForm.temp_password}
+                      onChange={(e) => setOnboardForm({ ...onboardForm, temp_password: e.target.value })}
+                      className={`${field.input} pr-16`}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowTempPassword((prev) => !prev)}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 rounded px-2 py-1 text-xs font-semibold text-[#14532D] hover:bg-[#EEF4EF]"
+                    >
+                      {showTempPassword ? 'Sembunyikan' : 'Lihat'}
+                    </button>
+                  </div>
                   <p className={field.hint}>Minimal 8 karakter. Penyewa wajib menggantinya saat masuk pertama.</p>
                 </div>
                 <div>

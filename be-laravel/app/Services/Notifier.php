@@ -15,9 +15,23 @@ use App\Models\User;
  */
 class Notifier
 {
-    public function send(int $userId, string $type, string $title, string $body, ?string $eventKey = null): AppNotification
-    {
-        $values = ['type' => $type, 'title' => $title, 'body' => $body];
+    /**
+     * @param  array<string, mixed>  $data  konteks entitas untuk deep link
+     */
+    public function send(
+        int $userId,
+        string $type,
+        string $title,
+        string $body,
+        ?string $eventKey = null,
+        array $data = [],
+    ): AppNotification {
+        $values = [
+            'type' => $type,
+            'title' => $title,
+            'body' => $body,
+            'data' => $data === [] ? null : $data,
+        ];
 
         if ($eventKey === null) {
             return AppNotification::create(['user_id' => $userId] + $values);
@@ -26,14 +40,23 @@ class Notifier
         return AppNotification::createOrFirst(['user_id' => $userId, 'event_key' => $eventKey], $values);
     }
 
-    /** Kirim ke semua pemilik aktif. */
-    public function toOwners(string $type, string $title, string $body, ?string $eventKey = null): void
-    {
+    /**
+     * Kirim ke semua pemilik aktif.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public function toOwners(
+        string $type,
+        string $title,
+        string $body,
+        ?string $eventKey = null,
+        array $data = [],
+    ): void {
         User::query()
             ->where('role', User::ROLE_OWNER)
             ->where('is_active', true)
             ->pluck('id')
-            ->each(fn (int $id) => $this->send($id, $type, $title, $body, $eventKey));
+            ->each(fn (int $id) => $this->send($id, $type, $title, $body, $eventKey, $data));
     }
 
     public static function rupiah(int|float|string $amount): string

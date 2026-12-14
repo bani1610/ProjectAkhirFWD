@@ -21,7 +21,10 @@ use Illuminate\Support\Facades\DB;
  */
 class PaymentService
 {
-    public function __construct(private readonly ImageStorageService $storage) {}
+    public function __construct(
+        private readonly ImageStorageService $storage,
+        private readonly Notifier $notifier,
+    ) {}
 
     /**
      * Menyimpan percobaan pembayaran transfer dari penyewa.
@@ -40,7 +43,7 @@ class PaymentService
 
         $path = $this->storage->storeImageOrDocument($proof, 'payments');
 
-        return DB::transaction(function () use ($invoice, $data, $path): Payment {
+        $payment = DB::transaction(function () use ($invoice, $data, $path): Payment {
             $lockedInvoice = Invoice::query()->whereKey($invoice->id)->lockForUpdate()->firstOrFail();
             $this->assertPayable($lockedInvoice);
             if ((int) $data['amount'] !== $this->outstandingAmount($lockedInvoice)) {
@@ -63,6 +66,19 @@ class PaymentService
 
             return $payment;
         });
+
+        $invoice->loadMissing('occupancy.user');
+        $tenantName = $invoice->occupancy?->user?->name ?? 'Penyewa';
+
+        $this->notifier->toOwners(
+            'payment_submitted',
+            'Bukti transfer baru',
+            "{$tenantName} mengunggah bukti transfer untuk tagihan {$invoice->number}. Tinjau dan verifikasi pembayaran.",
+            "payment-submitted:{$payment->id}",
+            ['payment_id' => $payment->id, 'invoice_id' => $invoice->id],
+        );
+
+        return $payment;
     }
 
     /**
@@ -77,7 +93,7 @@ class PaymentService
             );
         }
 
-        return DB::transaction(function () use ($payment, $decision, $reason, $owner): Payment {
+        $verified = DB::transaction(function () use ($payment, $decision, $reason, $owner): Payment {
             $payment = Payment::query()->whereKey($payment->id)->lockForUpdate()->firstOrFail();
             $invoice = Invoice::query()->whereKey($payment->invoice_id)->lockForUpdate()->firstOrFail();
 
@@ -111,6 +127,36 @@ class PaymentService
 
             return $payment->fresh();
         });
+
+        $verified->loadMissing('invoice.occupancy');
+        $invoice = $verified->invoice;
+        $tenantId = $invoice?->occupancy?->user_id;
+
+        if ($invoice !== null && $tenantId !== null) {
+            if ($decision === 'accept') {
+                $this->notifier->send(
+                    $tenantId,
+                    'payment_verified',
+                    'Pembayaran diterima',
+                    "Bukti transfer untuk tagihan {$invoice->number} telah diterima.",
+                    "payment-verified:{$verified->id}",
+                    ['payment_id' => $verified->id, 'invoice_id' => $invoice->id],
+                );
+            } else {
+                $reasonText = $reason ? " Alasan: {$reason}" : '';
+
+                $this->notifier->send(
+                    $tenantId,
+                    'payment_rejected',
+                    'Bukti pembayaran ditolak',
+                    "Bukti transfer untuk tagihan {$invoice->number} ditolak.{$reasonText}",
+                    "payment-rejected:{$verified->id}",
+                    ['payment_id' => $verified->id, 'invoice_id' => $invoice->id],
+                );
+            }
+        }
+
+        return $verified;
     }
 
     /**

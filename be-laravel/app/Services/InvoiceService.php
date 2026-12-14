@@ -192,7 +192,8 @@ class InvoiceService
             'Tagihan baru terbit',
             "Tagihan {$invoice->number} periode {$start->format('d/m/Y')} - {$end->format('d/m/Y')} sebesar "
                 .Notifier::rupiah($amount).', jatuh tempo '.$start->format('d/m/Y').'.',
-            "invoice-issued:{$invoice->id}"
+            "invoice-issued:{$invoice->id}",
+            ['invoice_id' => $invoice->id],
         );
 
         return $invoice;

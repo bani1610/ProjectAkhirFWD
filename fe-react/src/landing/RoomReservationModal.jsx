@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { api } from '../lib/api'
 
 const formatRp = (value) => new Intl.NumberFormat('id-ID', {
@@ -32,9 +32,19 @@ export default function RoomReservationModal({ room, periodMonths, onClose, onRe
   })
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
+  const [messageTone, setMessageTone] = useState('info')
   const [phoneError, setPhoneError] = useState('')
   const [paid, setPaid] = useState(false)
   const [verifying, setVerifying] = useState(false)
+
+  useEffect(() => {
+    const onKey = (event) => {
+      if (event.key === 'Escape' && !busy && !verifying) onClose()
+    }
+
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [busy, verifying, onClose])
 
   const syncPaymentStatus = async (bookingCode) => {
     for (let attempt = 0; attempt < 3; attempt += 1) {
@@ -43,10 +53,12 @@ export default function RoomReservationModal({ room, periodMonths, onClose, onRe
         const status = response.data?.data?.status
         if (status === 'paid') {
           setPaid(true)
+          setMessageTone('success')
           setMessage('DP berhasil dibayar. Pemilik akan meninjau reservasi dan menghubungi Anda.')
           return
         }
         if (status === 'expired' || status === 'cancelled') {
+          setMessageTone('error')
           setMessage('Reservasi sudah tidak aktif. Silakan pilih kamar kembali.')
           return
         }
@@ -56,6 +68,7 @@ export default function RoomReservationModal({ room, periodMonths, onClose, onRe
       if (attempt < 2) await sleep(1500)
     }
 
+    setMessageTone('info')
     setMessage('Pembayaran diterima. Status reservasi akan diperbarui otomatis setelah gateway mengonfirmasi.')
   }
 
@@ -70,6 +83,7 @@ export default function RoomReservationModal({ room, periodMonths, onClose, onRe
     setPhoneError('')
     setBusy(true)
     setMessage('')
+    setMessageTone('info')
 
     try {
       const response = await api.post('/reservations', {
@@ -84,15 +98,26 @@ export default function RoomReservationModal({ room, periodMonths, onClose, onRe
       window.snap.pay(data.token, {
         onSuccess: async () => {
           setVerifying(true)
+          setMessageTone('info')
           setMessage('Pembayaran diterima. Memverifikasi status reservasi…')
           await syncPaymentStatus(data.booking_code)
           setVerifying(false)
         },
-        onPending: () => setMessage('Pembayaran masih diproses. Kamar ditahan sementara selama 24 jam.'),
-        onError: () => setMessage('Pembayaran belum berhasil. Kamar ditahan sementara selama 24 jam.'),
-        onClose: () => setMessage('Jendela pembayaran ditutup. Reservasi menunggu pembayaran selama 24 jam.'),
+        onPending: () => {
+          setMessageTone('info')
+          setMessage('Pembayaran masih diproses. Kamar ditahan sementara selama 24 jam.')
+        },
+        onError: () => {
+          setMessageTone('error')
+          setMessage('Pembayaran belum berhasil. Kamar ditahan sementara selama 24 jam.')
+        },
+        onClose: () => {
+          setMessageTone('info')
+          setMessage('Jendela pembayaran ditutup. Reservasi menunggu pembayaran selama 24 jam.')
+        },
       })
     } catch (error) {
+      setMessageTone('error')
       setMessage(error?.response?.data?.message || error.message || 'Reservasi gagal dibuat. Silakan coba lagi.')
     } finally {
       setBusy(false)
@@ -118,7 +143,20 @@ export default function RoomReservationModal({ room, periodMonths, onClose, onRe
           <p className="mt-2 text-xs">Selesaikan pembayaran dalam 24 jam. Jika tidak dibayar, kamar otomatis tersedia kembali.</p>
         </div>
 
-        {message && <p role="status" className="mt-4 rounded-lg bg-green-50 p-3 text-sm text-green-800">{message}</p>}
+        {message && (
+          <p
+            role={messageTone === 'error' ? 'alert' : 'status'}
+            className={`mt-4 rounded-lg p-3 text-sm ${
+              messageTone === 'error'
+                ? 'bg-red-50 text-red-700'
+                : messageTone === 'success'
+                  ? 'bg-green-50 text-green-800'
+                  : 'bg-[#F6F1E7] text-gray-700'
+            }`}
+          >
+            {message}
+          </p>
+        )}
 
         <form className="mt-5 space-y-4" onSubmit={reserve}>
           <label className="block text-sm font-medium text-gray-700">

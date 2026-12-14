@@ -7,7 +7,7 @@ import OwnerNavbar from './OwnerNavbar';
 export default function OwnerLayout({ children }) {
   const [counts, setCounts] = useState({ pendingPayments: 0, activeComplaints: 0 });
   const [toast, setToast] = useState('');
-  const { notifications, markAllRead } = useNotifications();
+  const { notifications, markAllRead, markRead } = useNotifications();
 
   useEffect(() => {
     api
@@ -33,8 +33,8 @@ export default function OwnerLayout({ children }) {
       <OwnerNavbar
         notifications={notifications}
         onMarkAllRead={markAllRead}
-        pendingPaymentsCount={counts.pendingPayments}
-        activeComplaintsCount={counts.activeComplaints}
+        onMarkRead={markRead}
+        badges={{ unpaidBills: counts.pendingPayments, openComplaints: counts.activeComplaints }}
       />
 
       <main className="max-w-345 mx-auto px-4 sm:px-8 pt-8 pb-16">
