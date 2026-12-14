@@ -5,6 +5,16 @@ import { isAuthenticated } from '../../services/auth';
 import { useNavigate } from 'react-router-dom';
 import { LoadingState, ErrorState } from '../../components/states';
 
+// Kondisi fasilitas: titik warna + label, sama gayanya dengan halaman Fasilitas milik pemilik.
+const CONDITIONS = {
+  good: { label: 'Baik', dot: 'bg-[#14532D]' },
+  fair: { label: 'Kurang baik', dot: 'bg-[#C27803]' },
+  damaged: { label: 'Rusak', dot: 'bg-[#B42318]' },
+};
+const conditionOf = (status) => CONDITIONS[status] ?? CONDITIONS.damaged;
+
+const headingFont = "font-['Fraunces',Georgia,serif]";
+
 export default function TenantRoomPage() {
   const navigate = useNavigate();
   const [roomData, setRoomData] = useState(null);
@@ -30,12 +40,6 @@ export default function TenantRoomPage() {
       .finally(() => setLoading(false));
   }, [navigate]);
 
-  const conditionBadge = (status) => {
-    if (status === 'good') return { label: 'Baik', cls: 'bg-[#E5F1EA] text-[#14532D]' };
-    if (status === 'fair') return { label: 'Kurang Baik', cls: 'bg-[#FEF3C7] text-[#B45309]' };
-    return { label: 'Rusak', cls: 'bg-[#FEE2E2] text-[#B91C1C]' };
-  };
-
   if (loading) {
     return <LoadingState message="Memuat detail kamar..." />;
   }
@@ -45,107 +49,124 @@ export default function TenantRoomPage() {
   }
 
   const room = roomData.occupancy?.room;
-  return (
-    <>
-      {/* Header Info Kamar */}
-      <section className="rounded-3xl bg-white border border-[#E5E1D8] p-6 sm:p-8 shadow-sm mb-6">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <span className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-[#1B6B3A]">
-              <span className="h-0.5 w-4 rounded-full bg-[#F5A623]" />
-              KAMAR SAYA
-            </span>
-            <h1 className="font-['Fraunces',Georgia,serif] text-2xl sm:text-3xl font-bold text-[#112A1C] mt-1">
-              Kamar {room?.number} — Tipe {room?.room_type?.name}
-            </h1>
-            <p className="text-sm text-[#4B5850] mt-1">{room?.room_type?.description}</p>
-          </div>
-          <div className="rounded-2xl bg-[#E5F1EA] border border-[#1B6B3A]/20 px-5 py-3.5 text-right">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-[#14532D]">
-              Sewa Aktif Sampai
-            </div>
-            <div className="font-['JetBrains_Mono',monospace] text-lg font-bold text-[#0B331C]">
-              {formatDateOnly(roomData.occupancy?.active_until)}
-            </div>
-            <div className="text-[11px] text-[#4B5850]">
-              Masuk sejak {formatDateOnly(roomData.occupancy?.start_date)} · Lantai {room?.floor}
-            </div>
-          </div>
-        </div>
-      </section>
+  // Backend mengirim type_name; room_type dipertahankan sebagai cadangan.
+  const typeName = room?.type_name ?? room?.room_type?.name;
+  const typeDescription = room?.room_type?.description;
+  const facilities = roomData.room_facilities || [];
+  const sharedFacilities = roomData.shared_facilities || [];
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Inventaris Fasilitas Kamar & Kondisi Awal */}
-        <div className="lg:col-span-2 rounded-[22px] bg-white border border-[#E5E1D8] p-6 shadow-sm">
-          <div className="mb-4">
-            <h2 className="font-['Fraunces',Georgia,serif] text-xl font-bold text-[#112A1C]">
-              Fasilitas Kamar
-            </h2>
-            <p className="text-xs text-[#4B5850] mt-0.5">
-              Kondisi fasilitas saat Anda mulai tinggal di kamar ini.
-            </p>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            {(roomData.room_facilities || []).map((item) => {
-              const badge = conditionBadge(item.condition_status);
-              return (
-                <div
-                  key={item.id}
-                  className="rounded-2xl border border-[#E5E1D8] bg-[#F8F6F1] p-4 flex flex-col justify-between gap-2"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-sm text-[#112A1C]">{item.name}</span>
-                    <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${badge.cls}`}>
-                      {badge.label}
-                    </span>
-                  </div>
-                  <p className="text-xs text-[#4B5850]">{item.note || 'Tidak ada catatan khusus.'}</p>
-                  <div className="flex items-center justify-between text-[11px] text-[#7A867E] pt-1 border-t border-[#E5E1D8]">
-                    <span>Dicatat: {formatDate(item.recorded_at) || '-'}</span>
-                    {item.photo_url ? (
-                      <button
- type="button"
- onClick={() => openFile(item.photo_url).catch(() => alert('Gagal membuka foto.'))}
- className="font-bold text-[#1B6B3A] hover:underline cursor-pointer"
- >
-                        Lihat Foto Awal
-                      </button>
-                    ) : (
-                      <span>Belum ada foto</span>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-          {/* Fasilitas Bersama */}
-          <div className="mt-6 pt-5 border-t border-[#E5E1D8]">
-            <h3 className="text-sm font-bold text-[#112A1C] mb-3">Fasilitas Bersama Kost</h3>
-            <div className="flex flex-wrap gap-2">
-              {(roomData.shared_facilities || []).map((sf) => (
-                <span
-                  key={sf.id}
-                  className="rounded-full bg-[#F1EDE3] border border-[#E5E1D8] px-3.5 py-1.5 text-xs font-semibold text-[#112A1C]"
-                >
-                  ✓ {sf.name}
-                </span>
-              ))}
+  return (
+    <div className="grid gap-x-14 gap-y-12 lg:grid-cols-[minmax(0,1fr)_21rem]">
+      <div>
+        {/* Identitas kamar */}
+        <header className="border-b border-[#E5E1D8] pb-6">
+          <h1 className={`${headingFont} text-3xl font-bold text-[#112A1C] sm:text-4xl`}>
+            Kamar {room?.number}
+          </h1>
+          <p className="mt-1 text-[#4B5850]">
+            {typeName ? `Tipe ${typeName}, ` : ''}lantai {room?.floor}
+          </p>
+          {typeDescription && (
+            <p className="mt-2 max-w-prose text-sm leading-relaxed text-[#4B5850]">{typeDescription}</p>
+          )}
+          <dl className="mt-5 flex flex-wrap gap-x-12 gap-y-3 text-sm">
+            <div>
+              <dt className="text-[#7A867E]">Masuk sejak</dt>
+              <dd className="mt-0.5 font-semibold text-[#112A1C]">
+                {formatDateOnly(roomData.occupancy?.start_date) || '-'}
+              </dd>
             </div>
-          </div>
-        </div>
-        {/* Peraturan Kost */}
-        <div className="rounded-[22px] bg-white border border-[#E5E1D8] p-6 shadow-sm">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-[#1B6B3A]">
-            Tata Tertib Hunian
-          </span>
-          <h2 className="font-['Fraunces',Georgia,serif] text-xl font-bold text-[#112A1C] mt-0.5 mb-4">
-            Peraturan Kost
+            <div>
+              <dt className="text-[#7A867E]">Sewa aktif sampai</dt>
+              <dd className="mt-0.5 font-semibold text-[#112A1C]">
+                {formatDateOnly(roomData.occupancy?.active_until) || '-'}
+              </dd>
+            </div>
+          </dl>
+        </header>
+
+        {/* Inventaris serah terima kamar */}
+        <section aria-labelledby="inventaris-kamar" className="pt-7">
+          <h2 id="inventaris-kamar" className={`${headingFont} text-xl font-bold text-[#112A1C]`}>
+            Inventaris saat Anda masuk
           </h2>
-          <div className="rounded-2xl bg-[#F8F6F1] border border-[#E5E1D8] p-4 space-y-2.5 text-xs text-[#112A1C] leading-relaxed whitespace-pre-line">
+          <p className="mt-1 max-w-prose text-sm text-[#4B5850]">
+            Kondisi tiap fasilitas yang dicatat saat serah terima kamar. Kalau nanti ada keluhan, catatan ini
+            jadi pembandingnya.
+          </p>
+
+          {facilities.length === 0 ? (
+            <p className="mt-5 text-sm text-[#7A867E]">Belum ada fasilitas yang tercatat untuk kamar ini.</p>
+          ) : (
+            <ul className="mt-5 divide-y divide-[#E5E1D8] border-y border-[#E5E1D8]">
+              {facilities.map((item) => {
+                const condition = conditionOf(item.condition_status);
+                return (
+                  <li
+                    key={item.id}
+                    className="grid gap-x-6 gap-y-1 py-4 sm:grid-cols-[8rem_7rem_minmax(0,1fr)_auto] sm:items-baseline"
+                  >
+                    <span className="font-semibold text-[#112A1C]">{item.name}</span>
+                    <span className="inline-flex items-center gap-2 text-sm text-[#112A1C]">
+                      <span className={`size-2 rounded-full ${condition.dot}`} aria-hidden="true" />
+                      {condition.label}
+                    </span>
+                    <span className="text-sm text-[#4B5850]">
+                      {item.note || 'Tidak ada catatan khusus.'}
+                      <span className="block text-xs text-[#7A867E]">
+                        Dicatat {formatDate(item.recorded_at) || '-'}
+                      </span>
+                    </span>
+                    <span className="text-sm sm:text-right">
+                      {item.photo_url ? (
+                        <button
+                          type="button"
+                          onClick={() => openFile(item.photo_url).catch(() => alert('Gagal membuka foto.'))}
+                          className="cursor-pointer font-semibold text-[#1B6B3A] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B6B3A]"
+                        >
+                          Lihat Foto Awal
+                        </button>
+                      ) : (
+                        <span className="text-[#7A867E]">Belum ada foto</span>
+                      )}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+
+        {/* Fasilitas bersama */}
+        <section aria-labelledby="fasilitas-bersama" className="pt-9">
+          <h2 id="fasilitas-bersama" className={`${headingFont} text-xl font-bold text-[#112A1C]`}>
+            Fasilitas bersama
+          </h2>
+          {sharedFacilities.length === 0 ? (
+            <p className="mt-3 text-sm text-[#7A867E]">Belum ada fasilitas bersama yang tercatat.</p>
+          ) : (
+            <ul className="mt-3 columns-2 gap-8 text-sm text-[#112A1C] sm:columns-3">
+              {sharedFacilities.map((sf) => (
+                <li key={sf.id} className="break-inside-avoid py-1">
+                  {sf.name}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
+
+      {/* Peraturan kost */}
+      <aside className="lg:border-l lg:border-[#E5E1D8] lg:pl-8">
+        <h2 className={`${headingFont} text-xl font-bold text-[#112A1C]`}>Peraturan kost</h2>
+        {roomData.kost_rules ? (
+          <div className="mt-3 max-w-prose whitespace-pre-line text-sm leading-7 text-[#112A1C]">
             {roomData.kost_rules}
           </div>
-        </div>
-      </div>
-    </>
+        ) : (
+          <p className="mt-3 text-sm text-[#7A867E]">Pemilik belum menuliskan peraturan kost.</p>
+        )}
+      </aside>
+    </div>
   );
 }

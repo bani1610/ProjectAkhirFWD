@@ -2,6 +2,12 @@ import { useState, useEffect, useCallback } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { api } from '../../lib/api';
 
+const headingFont = "font-['Fraunces',Georgia,serif]";
+const focusRing =
+  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B6B3A]';
+const dateClass = `h-10 rounded-md border border-[#CFC9BC] bg-white px-3 text-sm tabular-nums text-[#112A1C] ${focusRing}`;
+const downloadButton = `inline-flex shrink-0 cursor-pointer items-center justify-center rounded-md border border-[#CFC9BC] px-4 py-2 text-sm font-semibold text-[#112A1C] transition hover:bg-[#F1EDE3] ${focusRing}`;
+
 export default function OwnerReportsPage() {
   const outlet = useOutletContext() || {};
   const notify = outlet.notify || ((m) => alert(m));
@@ -63,120 +69,89 @@ export default function OwnerReportsPage() {
     }
   };
 
+  const reports = [
+    {
+      type: 'payments',
+      filename: 'Laporan_Pembayaran_KostKuy.csv',
+      title: 'Laporan pembayaran',
+      description: 'Total pembayaran terverifikasi Lunas',
+      total: totalPaid,
+    },
+    {
+      type: 'arrears',
+      filename: 'Laporan_Tunggakan_KostKuy.csv',
+      title: 'Laporan tunggakan',
+      description: 'Total tagihan melewati jatuh tempo',
+      total: totalOverdue,
+    },
+    {
+      type: 'repairs',
+      filename: 'Laporan_Biaya_Perbaikan_KostKuy.csv',
+      title: 'Laporan biaya perbaikan',
+      description: 'Akumulasi biaya keluhan selesai',
+      total: totalRepairs,
+    },
+  ];
+
   return (
     <>
-      <div className="flex items-end justify-between flex-wrap gap-5 pb-6.5 mb-7 border-b border-[#E5E1D8]">
-        <div>
-          <h1 className="font-['Fraunces',Georgia,serif] text-[32px] font-bold text-[#112A1C] leading-[1.15] tracking-tight">
-            Laporan Keuangan & Ekspor Excel
-          </h1>
-          <p className="text-[14.5px] text-[#4B5850] mt-1.5 max-w-155">
-            Unduh rekapitulasi pemasukan lunas, daftar tunggakan aktif, dan biaya perawatan kamar sesuai rentang tanggal.
-          </p>
+      <header className="border-b border-[#E5E1D8] pb-6">
+        <h1 className={`${headingFont} text-3xl font-bold text-[#112A1C] sm:text-4xl`}>
+          Laporan keuangan dan ekspor Excel
+        </h1>
+        <p className="mt-2 max-w-prose text-sm leading-relaxed text-[#4B5850]">
+          Unduh rekapitulasi pemasukan lunas, daftar tunggakan aktif, dan biaya perawatan kamar sesuai rentang tanggal.
+        </p>
+      </header>
+
+      <fieldset className="mt-7">
+        <legend className={`${headingFont} text-xl font-bold text-[#112A1C]`}>Periode laporan</legend>
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <label className="sr-only" htmlFor="laporan-dari">Dari tanggal</label>
+          <input
+            id="laporan-dari"
+            type="date"
+            value={dateFrom}
+            onChange={(e) => setDateFrom(e.target.value)}
+            className={dateClass}
+          />
+          <span className="text-sm text-[#7A867E]">sampai</span>
+          <label className="sr-only" htmlFor="laporan-sampai">Sampai tanggal</label>
+          <input
+            id="laporan-sampai"
+            type="date"
+            value={dateTo}
+            onChange={(e) => setDateTo(e.target.value)}
+            className={dateClass}
+          />
         </div>
-      </div>
+      </fieldset>
 
-      <div className="bg-white border border-[#E5E1D8] rounded-2xl overflow-hidden">
-        <div className="px-6.5 py-5 border-b border-[#E5E1D8] flex items-center justify-between flex-wrap gap-3.5">
-          <h2 className="font-['Fraunces',Georgia,serif] text-[19px] font-bold text-[#112A1C]">
-            Pilih Periode Laporan
-          </h2>
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <input
-              type="date"
-              value={dateFrom}
-              onChange={(e) => setDateFrom(e.target.value)}
-              className="bg-white border border-[#D9D4C7] rounded-lg px-3 h-10 text-[13px] tabular-nums text-[#112A1C] outline-none"
-            />
-            <span className="text-[13px] text-[#7A867E]">sampai</span>
-            <input
-              type="date"
-              value={dateTo}
-              onChange={(e) => setDateTo(e.target.value)}
-              className="bg-white border border-[#D9D4C7] rounded-lg px-3 h-10 text-[13px] tabular-nums text-[#112A1C] outline-none"
-            />
-          </div>
-        </div>
-
-        <div className="p-6 sm:px-6.5">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            {/* Laporan Pembayaran */}
-            <div className="bg-[#FDFCF9] border border-[#E5E1D8] rounded-2xl p-6 sm:px-6.5 flex flex-col justify-between">
-              <div>
-                <span className="px-2.75 py-1 rounded-full text-[11.5px] font-bold bg-[#E5F1EA] text-[#14532D]">
-                  Pemasukan Lunas
-                </span>
-                <h3 className="font-['Fraunces',Georgia,serif] text-[20px] font-bold text-[#112A1C] mt-3 mb-1.5">
-                  Laporan Pembayaran
-                </h3>
-                <p className="text-[13px] mb-4">
-                  Total pembayaran terverifikasi Lunas:{' '}
-                  <strong className="tabular-nums text-[#112A1C]">
-                    {loading ? '...' : formatRp(totalPaid)}
-                  </strong>
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => handleExport('payments', 'Laporan_Pembayaran_KostKuy.csv')}
-                className="self-start px-3.25 py-1.5 rounded-full text-[12px] font-bold bg-[#14532D] text-white hover:bg-[#0B331C] cursor-pointer"
-              >
-                Unduh CSV (Excel)
-              </button>
+      <ul className="mt-6 divide-y divide-[#E5E1D8] border-y border-[#E5E1D8]">
+        {reports.map((report) => (
+          <li
+            key={report.type}
+            className="flex flex-col gap-3 py-5 sm:flex-row sm:items-center sm:justify-between sm:gap-8"
+          >
+            <div>
+              <h2 className={`${headingFont} text-lg font-bold text-[#112A1C]`}>{report.title}</h2>
+              <p className="mt-0.5 text-sm text-[#4B5850]">
+                {report.description}:{' '}
+                <strong className="tabular-nums text-[#112A1C]">
+                  {loading ? '...' : formatRp(report.total)}
+                </strong>
+              </p>
             </div>
-
-            {/* Laporan Tunggakan */}
-            <div className="bg-[#FDFCF9] border border-[#E5E1D8] rounded-2xl p-6 sm:px-6.5 flex flex-col justify-between">
-              <div>
-                <span className="px-2.75 py-1 rounded-full text-[11.5px] font-bold bg-[#FEE2E2] text-[#B91C1C]">
-                  Piutang Berjalan
-                </span>
-                <h3 className="font-['Fraunces',Georgia,serif] text-[20px] font-bold text-[#112A1C] mt-3 mb-1.5">
-                  Laporan Tunggakan
-                </h3>
-                <p className="text-[13px] mb-4">
-                  Total tagihan melewati jatuh tempo:{' '}
-                  <strong className="tabular-nums text-[#112A1C]">
-                    {loading ? '...' : formatRp(totalOverdue)}
-                  </strong>
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => handleExport('arrears', 'Laporan_Tunggakan_KostKuy.csv')}
-                className="self-start px-3.25 py-1.5 rounded-full text-[12px] font-bold bg-white text-[#112A1C] border border-[#D3CEC2] hover:border-[#14532D] cursor-pointer"
-              >
-                Unduh CSV (Excel)
-              </button>
-            </div>
-
-            {/* Laporan Biaya Perbaikan */}
-            <div className="bg-[#FDFCF9] border border-[#E5E1D8] rounded-2xl p-6 sm:px-6.5 flex flex-col justify-between">
-              <div>
-                <span className="px-2.75 py-1 rounded-full text-[11.5px] font-bold bg-[#FDF0D5] text-[#9A5B00]">
-                  Biaya Maintenance
-                </span>
-                <h3 className="font-['Fraunces',Georgia,serif] text-[20px] font-bold text-[#112A1C] mt-3 mb-1.5">
-                  Laporan Biaya Perbaikan
-                </h3>
-                <p className="text-[13px] mb-4">
-                  Akumulasi biaya keluhan selesai:{' '}
-                  <strong className="tabular-nums text-[#112A1C]">
-                    {loading ? '...' : formatRp(totalRepairs)}
-                  </strong>
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => handleExport('repairs', 'Laporan_Biaya_Perbaikan_KostKuy.csv')}
-                className="self-start px-3.25 py-1.5 rounded-full text-[12px] font-bold bg-white text-[#112A1C] border border-[#D3CEC2] hover:border-[#14532D] cursor-pointer"
-              >
-                Unduh CSV (Excel)
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
+            <button
+              type="button"
+              onClick={() => handleExport(report.type, report.filename)}
+              className={downloadButton}
+            >
+              Unduh CSV (Excel)
+            </button>
+          </li>
+        ))}
+      </ul>
     </>
   );
 }

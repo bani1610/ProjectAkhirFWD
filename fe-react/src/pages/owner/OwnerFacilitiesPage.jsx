@@ -4,7 +4,13 @@ import { api, openFile } from '../../lib/api';
 import Modal from '../../components/owner/Modal';
 import ActionMenu from '../../components/owner/ActionMenu';
 import ConditionHistoryModal from '../../components/owner/ConditionHistoryModal';
+import PhotoPicker from '../../components/owner/PhotoPicker';
+import { btn } from '../../components/owner/modalStyles';
 
+const headingFont = "font-['Fraunces',Georgia,serif]";
+const focusRing =
+  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B6B3A]';
+const filterField = `h-10 rounded-md border border-[#CFC9BC] bg-white px-3 text-sm text-[#112A1C] ${focusRing}`;
 const CONDITION_LABEL = { good: 'Baik', fair: 'Kurang baik', damaged: 'Rusak' };
 const CONDITION_DOT = { good: 'bg-[#14532D]', fair: 'bg-[#C27803]', damaged: 'bg-[#B42318]' };
 
@@ -33,7 +39,8 @@ export default function OwnerFacilitiesPage() {
     facility_id: '',
     facility_name: '',
     condition_status: 'good',
-    photo_path: '',
+    photo: null, // File yang dipilih untuk diunggah
+    has_photo: false,
     note: '',
     recorded_at: new Date().toISOString().slice(0, 10),
   });
@@ -158,7 +165,8 @@ export default function OwnerFacilitiesPage() {
   };
 
   // === CRUD KONDISI AWAL FASILITAS KAMAR (F-ROOM-04) ===
-  // Catatan Backend: RoomFacilityManagementController menerima JSON (facility_id, condition_status, photo_path, note, recorded_at)
+  // Catatan Backend: data teks lewat JSON (facility_id, condition_status, note, recorded_at).
+  // Foto diunggah terpisah sebagai file ke POST /owner/rooms/{room}/facilities/{id}/photo (field: photo).
   const openAddBaselineDrawer = () => {
     const roomScopedFac = facilities.filter((f) => f.scope === 'room');
     const preselectedRoom =
@@ -173,7 +181,8 @@ export default function OwnerFacilitiesPage() {
       facility_id: roomScopedFac[0]?.id || '',
       facility_name: roomScopedFac[0]?.name || '',
       condition_status: 'good',
-      photo_path: '',
+      photo: null,
+      has_photo: false,
       note: '',
       recorded_at: new Date().toISOString().slice(0, 10),
     });
@@ -192,7 +201,8 @@ export default function OwnerFacilitiesPage() {
       facility_id: item.facility_id,
       facility_name: item.facility_name,
       condition_status: item.condition_status || 'good',
-      photo_path: item.photo_path || '',
+      photo: null,
+      has_photo: Boolean(item.photo_url || item.photo_path),
       note: item.note || '',
       recorded_at: dateVal,
     });
@@ -210,25 +220,42 @@ export default function OwnerFacilitiesPage() {
     try {
       const payload = {
         condition_status: baselineForm.condition_status,
-        photo_path: baselineForm.photo_path.trim() || null,
         note: baselineForm.note.trim() || null,
         recorded_at: baselineForm.recorded_at || null,
       };
 
-      if (drawerOpen === 'editBaseline' && baselineForm.id) {
+      let recordId = baselineForm.id;
+      const isEdit = drawerOpen === 'editBaseline' && baselineForm.id;
+
+      if (isEdit) {
         await api.put(
           `/owner/rooms/${baselineForm.room_id}/facilities/${baselineForm.id}`,
           payload
         );
-        setDrawerOpen(null);
-        notify('Catatan kondisi fasilitas kamar berhasil diperbarui!');
       } else {
-        await api.post(`/owner/rooms/${baselineForm.room_id}/facilities`, {
+        const res = await api.post(`/owner/rooms/${baselineForm.room_id}/facilities`, {
           facility_id: Number(baselineForm.facility_id),
           ...payload,
         });
-        setDrawerOpen(null);
-        notify('Kondisi awal fasilitas kamar berhasil direkam!');
+        recordId = res.data?.data?.id;
+      }
+
+      // Data teks sudah tersimpan. Foto (kalau ada) diunggah sebagai file terpisah.
+      let photoFailed = false;
+      if (baselineForm.photo && recordId) {
+        try {
+          const fd = new FormData();
+          fd.append('photo', baselineForm.photo);
+          await api.post(`/owner/rooms/${baselineForm.room_id}/facilities/${recordId}/photo`, fd);
+        } catch (photoErr) {
+          photoFailed = true;
+          notify(getApiErrorMessage(photoErr, 'Data tersimpan, tetapi foto gagal diunggah. Buka lagi catatan ini untuk mengunggah ulang.'));
+        }
+      }
+
+      setDrawerOpen(null);
+      if (!photoFailed) {
+        notify(isEdit ? 'Catatan kondisi fasilitas kamar berhasil diperbarui!' : 'Kondisi awal fasilitas kamar berhasil direkam!');
       }
 
       fetchData();
@@ -272,92 +299,84 @@ export default function OwnerFacilitiesPage() {
 
   return (
     <>
-      <div className="flex items-end justify-between flex-wrap gap-5 pb-6.5 mb-7 border-b border-[#E5E1D8]">
+      <header className="flex flex-wrap items-end justify-between gap-5 border-b border-[#E5E1D8] pb-6">
         <div>
-          <h1 className="font-['Fraunces',Georgia,serif] text-[32px] font-bold text-[#112A1C] leading-[1.15] tracking-tight">
-            Fasilitas & Dokumentasi Kondisi Awal
+          <h1 className={`${headingFont} text-3xl font-bold text-[#112A1C] sm:text-4xl`}>
+            Fasilitas dan dokumentasi kondisi awal
           </h1>
-          <p className="text-[14.5px] text-[#4B5850] mt-1.5 max-w-155">
+          <p className="mt-2 max-w-prose text-sm leading-relaxed text-[#4B5850]">
             Kelola master fasilitas (Kamar & Bersama) serta catat kondisi awal tiap inventaris kamar sebagai pembanding saat ada keluhan.
           </p>
         </div>
-        <div className="flex items-center gap-2.5 flex-wrap">
+        <div className="flex flex-wrap items-center gap-3">
           <button
             type="button"
             onClick={() => {
               setMasterForm({ id: null, name: '', scope: 'room' });
               setDrawerOpen('master');
             }}
-            className="px-4.5 py-2.5 rounded-lg text-[13px] font-semibold bg-white text-[#112A1C] border border-[#D3CEC2] hover:border-[#14532D] hover:bg-[#F2F8F4] cursor-pointer"
+            className={btn.secondary}
           >
             Tambah fasilitas
           </button>
-          <button
-            type="button"
-            onClick={openAddBaselineDrawer}
-            className="px-4.5 py-2.5 rounded-lg text-[13px] font-semibold bg-[#14532D] text-white hover:bg-[#0B331C] cursor-pointer"
-          >
+          <button type="button" onClick={openAddBaselineDrawer} className={btn.primary}>
             Catat kondisi awal
           </button>
         </div>
-      </div>
+      </header>
 
       {loading ? (
         <div className="py-12 text-center text-sm text-[#4B5850]">Memuat master fasilitas & kondisi kamar...</div>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-[0.9fr_1.25fr] gap-5.5">
-          {/* Master Fasilitas (CRUD) */}
-          <div className="bg-white border border-[#E5E1D8] rounded-2xl overflow-hidden self-start">
-            <div className="px-6.5 py-5 border-b border-[#E5E1D8] flex items-center justify-between flex-wrap gap-3">
-              <h2 className="font-['Fraunces',Georgia,serif] text-[19px] font-bold text-[#112A1C]">
-                Master Fasilitas ({facilities.length})
+        <div className="mt-8 grid gap-x-14 gap-y-12 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.25fr)]">
+          {/* Master fasilitas */}
+          <section aria-labelledby="master-fasilitas" className="self-start">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 id="master-fasilitas" className={`${headingFont} text-xl font-bold text-[#112A1C]`}>
+                Master fasilitas ({facilities.length})
               </h2>
+              <label htmlFor="filter-cakupan" className="sr-only">Filter cakupan</label>
               <select
+                id="filter-cakupan"
                 value={scopeFilter}
                 onChange={(e) => setScopeFilter(e.target.value)}
-                className="bg-[#F8F6F1] border border-[#E5E1D8] rounded-full px-3.5 py-1.5 text-[12.5px] text-[#112A1C] outline-none"
+                className={filterField}
               >
                 <option value="all">Semua Cakupan</option>
                 <option value="room">Kamar</option>
                 <option value="shared">Bersama</option>
               </select>
             </div>
-            <div className="relative w-full overflow-x-auto">
-              <table className="w-full border-collapse">
+            <div className="relative mt-3 w-full overflow-x-auto">
+              <table className="w-full border-collapse text-sm">
                 <thead>
-                  <tr>
-                    <th className="bg-[#FDFCF9] text-[#7A867E] text-[12.5px] font-semibold py-3 px-5 border-b border-[#E5E1D8] text-left">
-                      Fasilitas
-                    </th>
-                    <th className="bg-[#FDFCF9] text-[#7A867E] text-[12.5px] font-semibold py-3 px-5 border-b border-[#E5E1D8] text-left">
-                      Cakupan
-                    </th>
-                    <th className="bg-[#FDFCF9] text-[#7A867E] text-[12.5px] font-semibold py-3 px-5 border-b border-[#E5E1D8] text-right">
+                  <tr className="border-y border-[#E5E1D8] text-[#7A867E]">
+                    <th scope="col" className="px-3 py-3 text-left font-medium">Fasilitas</th>
+                    <th scope="col" className="px-3 py-3 text-left font-medium">Cakupan</th>
+                    <th scope="col" className="px-3 py-3 text-right font-medium">
                       <span className="sr-only">Aksi</span>
                     </th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="divide-y divide-[#E5E1D8] border-b border-[#E5E1D8]">
                   {filteredMaster.length === 0 ? (
                     <tr>
-                      <td colSpan={3} className="py-8 px-5 text-center text-[13px] text-[#7A867E]">
+                      <td colSpan={3} className="px-3 py-8 text-center text-[#7A867E]">
                         Belum ada master fasilitas terdaftar.
                       </td>
                     </tr>
                   ) : (
                     filteredMaster.map((f) => (
-                      <tr key={f.id} className="hover:bg-[#FDFCF9] border-b border-[#E5E1D8] last:border-b-0">
-                        <td className="py-3.5 px-5 text-[13.5px] font-bold text-[#112A1C]">{f.name}</td>
-                        <td className="py-3.5 px-5 text-[13.5px]">
-                          {f.scope === 'room' ? (
-                            <span className="px-2.75 py-1 rounded-full text-[11.5px] font-bold bg-[#E5F1EA] text-[#14532D]">
-                              Kamar
-                            </span>
-                          ) : (
-                            <span className="px-2.75 py-1 rounded-full text-[11.5px] font-bold bg-[#FDF0D5] text-[#9A5B00]">
-                              Bersama
-                            </span>
-                          )}
+                      <tr key={f.id} className="hover:bg-[#FDFCF9]">
+                        <td className="px-3 py-3 font-semibold text-[#112A1C]">{f.name}</td>
+                        <td className="px-3 py-3">
+                          <span className="inline-flex items-center gap-2 text-[#112A1C]">
+                            <span
+                              aria-hidden="true"
+                              className={`size-2 rounded-full ${f.scope === 'room' ? 'bg-[#14532D]' : 'bg-[#C27803]'}`}
+                            />
+                            {f.scope === 'room' ? 'Kamar' : 'Bersama'}
+                          </span>
                         </td>
                         <td className="py-2 pl-2 pr-3 text-right">
                           <ActionMenu
@@ -390,23 +409,25 @@ export default function OwnerFacilitiesPage() {
                 </tbody>
               </table>
             </div>
-          </div>
+          </section>
 
-          {/* Log Kondisi Awal per Kamar (CRUD) */}
-          <div className="bg-white border border-[#E5E1D8] rounded-2xl overflow-hidden">
-            <div className="px-6.5 py-5 border-b border-[#E5E1D8] flex items-center justify-between flex-wrap gap-3">
+          {/* Inventaris dan kondisi awal per kamar */}
+          <section aria-labelledby="inventaris-kamar" className="lg:border-l lg:border-[#E5E1D8] lg:pl-14">
+            <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
-                <h2 className="font-['Fraunces',Georgia,serif] text-[19px] font-bold text-[#112A1C]">
-                  Inventaris & Kondisi Awal per Kamar
+                <h2 id="inventaris-kamar" className={`${headingFont} text-xl font-bold text-[#112A1C]`}>
+                  Inventaris dan kondisi awal per kamar
                 </h2>
-                <p className="text-[12px] text-[#7A867E] mt-0.5">
+                <p className="mt-0.5 text-xs text-[#7A867E]">
                   Menampilkan {filteredLogs.length} pencatatan fasilitas kamar
                 </p>
               </div>
+              <label htmlFor="filter-kamar-fasilitas" className="sr-only">Filter kamar</label>
               <select
+                id="filter-kamar-fasilitas"
                 value={roomFilter}
                 onChange={(e) => setRoomFilter(e.target.value)}
-                className="bg-white border border-[#D9D4C7] rounded-lg px-3 h-10 text-[13px] text-[#112A1C] outline-none"
+                className={filterField}
               >
                 <option value="all">Semua Kamar ({rooms.length})</option>
                 {rooms.map((r) => (
@@ -416,20 +437,14 @@ export default function OwnerFacilitiesPage() {
                 ))}
               </select>
             </div>
-            <div className="relative w-full overflow-x-auto">
-              <table className="w-full border-collapse">
+            <div className="relative mt-3 w-full overflow-x-auto">
+              <table className="w-full border-collapse text-sm">
                 <thead>
-                  <tr>
-                    <th className="bg-[#FDFCF9] text-[#7A867E] text-[12.5px] font-semibold py-3 px-5 border-b border-[#E5E1D8] text-left">
-                      Fasilitas
-                    </th>
-                    <th className="bg-[#FDFCF9] text-[#7A867E] text-[12.5px] font-semibold py-3 px-5 border-b border-[#E5E1D8] text-left">
-                      Kondisi
-                    </th>
-                    <th className="bg-[#FDFCF9] text-[#7A867E] text-[12.5px] font-semibold py-3 px-5 border-b border-[#E5E1D8] text-left">
-                      Dicatat
-                    </th>
-                    <th className="bg-[#FDFCF9] text-[#7A867E] text-[12.5px] font-semibold py-3 px-5 border-b border-[#E5E1D8] text-right">
+                  <tr className="border-y border-[#E5E1D8] text-[#7A867E]">
+                    <th scope="col" className="px-3 py-3 text-left font-medium">Fasilitas</th>
+                    <th scope="col" className="px-3 py-3 text-left font-medium">Kondisi</th>
+                    <th scope="col" className="px-3 py-3 text-left font-medium">Dicatat</th>
+                    <th scope="col" className="px-3 py-3 text-right font-medium">
                       <span className="sr-only">Aksi</span>
                     </th>
                   </tr>
@@ -437,7 +452,7 @@ export default function OwnerFacilitiesPage() {
                 <tbody>
                   {filteredLogs.length === 0 ? (
                     <tr>
-                      <td colSpan={4} className="py-8 px-5 text-center text-[13px] text-[#7A867E]">
+                      <td colSpan={4} className="px-3 py-8 text-center text-[#7A867E]">
                         Belum ada catatan kondisi awal untuk filter kamar ini.
                       </td>
                     </tr>
@@ -454,25 +469,31 @@ export default function OwnerFacilitiesPage() {
                         <Fragment key={item.id}>
                           {newRoom && (
                             <tr>
-                              <th colSpan={4} scope="colgroup" className="text-left bg-[#F6F4EE] px-5 py-2 text-[13px] font-semibold text-[#112A1C] border-b border-[#E5E1D8]">
+                              <th
+                                colSpan={4}
+                                scope="colgroup"
+                                className={`${headingFont} border-b border-[#E5E1D8] px-3 pb-2 text-left text-base font-bold text-[#112A1C] ${
+                                  i === 0 ? 'pt-3' : 'pt-7'
+                                }`}
+                              >
                                 Kamar {item.room_number}
                               </th>
                             </tr>
                           )}
-                          <tr onClick={openHistory} className="hover:bg-[#FBFAF7] border-b border-[#ECE8DF] last:border-b-0 cursor-pointer">
-                            <td className="py-3 px-5 text-[13.5px]">
-                              <span className="text-[#112A1C] block">{item.facility_name}</span>
+                          <tr onClick={openHistory} className="cursor-pointer border-b border-[#ECE8DF] hover:bg-[#FBFAF7]">
+                            <td className="px-3 py-3">
+                              <span className="block text-[#112A1C]">{item.facility_name}</span>
                               {item.note && item.note !== 'Kondisi awal saat pendataan.' && (
-                                <span className="text-[12.5px] text-[#6B766F] block mt-0.5">{item.note}</span>
+                                <span className="mt-0.5 block text-xs text-[#6B766F]">{item.note}</span>
                               )}
                             </td>
-                            <td className="py-3 px-5 text-[13.5px] whitespace-nowrap">
+                            <td className="whitespace-nowrap px-3 py-3">
                               <span className="inline-flex items-center gap-2">
-                                <span aria-hidden="true" className={`w-2 h-2 rounded-full ${CONDITION_DOT[item.condition_status] || 'bg-[#C9C3B5]'}`} />
+                                <span aria-hidden="true" className={`size-2 rounded-full ${CONDITION_DOT[item.condition_status] || 'bg-[#C9C3B5]'}`} />
                                 {CONDITION_LABEL[item.condition_status] || item.condition_status}
                               </span>
                             </td>
-                            <td className="py-3 px-5 text-[13px] text-[#6B766F] whitespace-nowrap">
+                            <td className="whitespace-nowrap px-3 py-3 text-xs text-[#6B766F]">
                               {formatDate(item.recorded_at || item.created_at)}
                               {item.photo_url && (
                                 <button
@@ -481,7 +502,7 @@ export default function OwnerFacilitiesPage() {
                                     e.stopPropagation();
                                     openFile(item.photo_url).catch(() => notify('Gagal membuka foto.'));
                                   }}
-                                  className="ml-2 font-semibold text-[#14532D] hover:underline cursor-pointer"
+                                  className={`ml-2 cursor-pointer font-semibold text-[#14532D] hover:underline ${focusRing}`}
                                 >
                                   Foto
                                 </button>
@@ -505,7 +526,7 @@ export default function OwnerFacilitiesPage() {
                 </tbody>
               </table>
             </div>
-          </div>
+          </section>
         </div>
       )}
 
@@ -634,22 +655,13 @@ export default function OwnerFacilitiesPage() {
                   </div>
                 </div>
 
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-[13px] font-semibold text-[#112A1C]">
-                    Path / URL Foto Kondisi Awal (Opsional)
-                  </label>
-                  <input
-                    type="text"
-                    maxLength={255}
-                    placeholder="Contoh: facilities/kamar-101-ac.jpg atau https://..."
-                    value={baselineForm.photo_path}
-                    onChange={(e) => setBaselineForm({ ...baselineForm, photo_path: e.target.value })}
-                    className="w-full px-3 py-2.5 rounded-lg border border-[#D9D4C7] bg-white focus:outline-none focus:border-[#1B6B3A] focus:ring-3 focus:ring-[#1B6B3A]/15 tabular-nums text-[12.5px] text-[#112A1C]"
-                  />
-                  <span className="text-[11.5px] text-[#7A867E]">
-                    Sesuai kontrak API backend (<code>photo_path</code> berupa teks path/URL gambar).
-                  </span>
-                </div>
+                <PhotoPicker
+                  label="Foto Kondisi Awal (Opsional)"
+                  file={baselineForm.photo}
+                  hasPhoto={baselineForm.has_photo}
+                  onChange={(file) => setBaselineForm({ ...baselineForm, photo: file })}
+                  onError={notify}
+                />
 
                 <div className="flex flex-col gap-1.5">
                   <label className="text-[13px] font-semibold text-[#112A1C]">Catatan Kondisi</label>

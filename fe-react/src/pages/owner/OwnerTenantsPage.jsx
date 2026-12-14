@@ -12,6 +12,23 @@ const formatDate = (val) => {
   return Number.isNaN(d.getTime()) ? val : d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
 };
 
+const headingFont = "font-['Fraunces',Georgia,serif]";
+const focusRing =
+  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B6B3A]';
+const filterField = `h-10 rounded-md border border-[#CFC9BC] bg-white px-3 text-sm text-[#112A1C] ${focusRing}`;
+
+// Status reservasi dan hunian: titik warna + label.
+const RESERVATION_STATUS = {
+  paid: { label: 'DP dibayar', dot: 'bg-[#14532D]' },
+  payment_conflict: { label: 'Perlu tindak lanjut', dot: 'bg-[#B42318]' },
+  pending: { label: 'Menunggu pembayaran', dot: 'bg-[#C27803]' },
+};
+const OCCUPANCY_STATUS = {
+  active: { label: 'Aktif', dot: 'bg-[#14532D]' },
+  moved: { label: 'Pindah', dot: 'bg-[#C27803]' },
+  ended: { label: 'Keluar', dot: 'bg-[#7A867E]' },
+};
+
 export default function OwnerTenantsPage() {
   const outlet = useOutletContext() || {};
   const notify = outlet.notify || ((m) => alert(m));
@@ -247,93 +264,100 @@ export default function OwnerTenantsPage() {
 
   return (
     <>
-      <div className="flex items-end justify-between flex-wrap gap-5 pb-6.5 mb-7 border-b border-[#E5E1D8]">
+      <header className="flex flex-wrap items-end justify-between gap-5 border-b border-[#E5E1D8] pb-6">
         <div>
-          <h1 className="font-['Fraunces',Georgia,serif] text-[32px] font-bold text-[#112A1C] leading-[1.15] tracking-tight">
-            Penyewa & Manajemen Hunian
+          <h1 className={`${headingFont} text-3xl font-bold text-[#112A1C] sm:text-4xl`}>
+            Penyewa dan manajemen hunian
           </h1>
-          <p className="text-[14.5px] text-[#4B5850] mt-1.5 max-w-155">
+          <p className="mt-2 max-w-prose text-sm leading-relaxed text-[#4B5850]">
             Tinjau reservasi DP, tempatkan penyewa, proses pindah kamar, dan pantau saldo kredit sewa.
           </p>
         </div>
-        <div className="flex items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => {
-              setSelectedReservation(null);
-              setOnboardForm((prev) => ({ ...prev, reservation_id: '' }));
-              setDrawerOpen('onboarding');
-            }}
-            className={btn.primary}
-          >
-            Tambah penyewa
-          </button>
-        </div>
-      </div>
+        <button
+          type="button"
+          onClick={() => {
+            setSelectedReservation(null);
+            setOnboardForm((prev) => ({ ...prev, reservation_id: '' }));
+            setDrawerOpen('onboarding');
+          }}
+          className={btn.primary}
+        >
+          Tambah penyewa
+        </button>
+      </header>
 
       {reservations.length > 0 && (
-        <section className="mb-7 rounded-2xl border border-[#E5E1D8] bg-white p-5 sm:p-6">
-          <div className="mb-4">
-            <h2 className="font-['Fraunces',Georgia,serif] text-[19px] font-bold text-[#112A1C]">Reservasi kamar</h2>
-            <p className="mt-1 text-[13px] text-[#6B766F]">DP yang sudah dibayar akan menjadi kredit pada tagihan sewa.</p>
-          </div>
-          <div className="grid gap-3 md:grid-cols-2">
-            {reservations.map((reservation) => (
-              <article key={reservation.id} className="rounded-xl border border-[#E5E1D8] bg-[#FDFCF9] p-4">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="font-semibold text-[#112A1C]">{reservation.guest_name}</p>
-                    <p className="text-[12.5px] text-[#6B766F]">{reservation.guest_phone}</p>
-                  </div>
-                  <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${
-                    reservation.status === 'paid' ? 'bg-[#E5F1EA] text-[#14532D]' : reservation.status === 'payment_conflict' ? 'bg-[#FEE2E2] text-[#B42318]' : 'bg-[#FEF3C7] text-[#92400E]'
-                  }`}>
-                    {reservation.status === 'paid' ? 'DP dibayar' : reservation.status === 'payment_conflict' ? 'Perlu tindak lanjut' : 'Menunggu pembayaran'}
-                  </span>
-                </div>
-                <p className="mt-3 text-[13px] text-[#3F4A43]">
-                  Kamar {reservation.room?.number} · {reservation.period_months} bulan · masuk {formatDate(reservation.start_date)}
-                </p>
-                <p className="mt-1 text-[12px] text-[#6B766F]">DP Rp500.000</p>
-                <div className="mt-4 flex flex-wrap gap-2">
-                  {reservation.status === 'paid' ? (
-                    <>
+        <section aria-labelledby="reservasi-kamar" className="mt-8">
+          <h2 id="reservasi-kamar" className={`${headingFont} text-xl font-bold text-[#112A1C]`}>Reservasi kamar</h2>
+          <p className="mt-1 text-sm text-[#6B766F]">DP yang sudah dibayar akan menjadi kredit pada tagihan sewa.</p>
+          <ul className="mt-3 divide-y divide-[#E5E1D8] border-y border-[#E5E1D8]">
+            {reservations.map((reservation) => {
+              const status = RESERVATION_STATUS[reservation.status] ?? RESERVATION_STATUS.pending;
+              return (
+                <li
+                  key={reservation.id}
+                  className="grid gap-x-6 gap-y-3 py-5 md:grid-cols-[minmax(0,1fr)_auto] md:items-center"
+                >
+                  <article>
+                    <p className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+                      <span className="font-semibold text-[#112A1C]">{reservation.guest_name}</span>
+                      <span className="text-sm tabular-nums text-[#6B766F]">{reservation.guest_phone}</span>
+                      <span className="inline-flex items-center gap-2 text-sm text-[#112A1C]">
+                        <span className={`size-2 rounded-full ${status.dot}`} aria-hidden="true" />
+                        {status.label}
+                      </span>
+                    </p>
+                    <p className="mt-1 text-sm text-[#3F4A43]">
+                      Kamar {reservation.room?.number}, {reservation.period_months} bulan, masuk{' '}
+                      {formatDate(reservation.start_date)}. DP Rp500.000.
+                    </p>
+                    {reservation.status === 'payment_conflict' && (
+                      <p className="mt-1 text-sm font-semibold text-[#B42318]">
+                        Pembayaran diterima setelah reservasi berakhir; periksa dan tindak lanjuti secara manual.
+                      </p>
+                    )}
+                    {reservation.status !== 'paid' && reservation.status !== 'payment_conflict' && (
+                      <p className="mt-1 text-sm text-[#92400E]">
+                        Kamar ditahan sampai {formatDate(reservation.expires_at)}
+                      </p>
+                    )}
+                  </article>
+                  {reservation.status === 'paid' && (
+                    <div className="flex flex-wrap gap-2">
                       <button type="button" onClick={() => openReservation(reservation)} className={btn.primary}>
                         Buat akun & tempatkan
                       </button>
                       <button type="button" onClick={() => cancelReservation(reservation)} className={btn.secondary}>
                         Batalkan (DP hangus)
                       </button>
-                    </>
-                  ) : reservation.status === 'payment_conflict' ? (
-                    <span className="text-[12px] font-semibold text-[#B42318]">Pembayaran diterima setelah reservasi berakhir; periksa dan tindak lanjuti secara manual.</span>
-                  ) : (
-                    <span className="text-[12px] text-[#92400E]">Kamar ditahan sampai {formatDate(reservation.expires_at)}</span>
+                    </div>
                   )}
-                </div>
-              </article>
-            ))}
-          </div>
+                </li>
+              );
+            })}
+          </ul>
         </section>
       )}
 
-      <div className="bg-white border border-[#E5E1D8] rounded-2xl overflow-hidden">
-        <div className="px-6.5 py-5 border-b border-[#E5E1D8] flex items-center justify-between flex-wrap gap-3.5">
-          <h2 className="font-['Fraunces',Georgia,serif] text-[19px] font-bold text-[#112A1C]">
-            Daftar Penyewa
-          </h2>
-          <div className="flex items-center gap-2.5 flex-wrap">
+      <section aria-labelledby="daftar-penyewa" className="mt-9">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="daftar-penyewa" className={`${headingFont} text-xl font-bold text-[#112A1C]`}>Daftar penyewa</h2>
+          <div className="flex flex-wrap items-center gap-3">
+            <label htmlFor="cari-penyewa" className="sr-only">Cari penyewa</label>
             <input
-              type="text"
-              placeholder="Cari nama, nomor HP, atau kamar..."
+              id="cari-penyewa"
+              type="search"
+              placeholder="Cari nama, nomor HP, atau kamar"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="bg-white border border-[#D9D4C7] rounded-lg px-3 h-10 text-[13px] text-[#112A1C] outline-none focus:border-[#1B6B3A] focus:bg-white"
+              className={`${filterField} w-64`}
             />
+            <label htmlFor="filter-status-penyewa" className="sr-only">Filter status hunian</label>
             <select
+              id="filter-status-penyewa"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="bg-white border border-[#D9D4C7] rounded-lg px-3 h-10 text-[13px] text-[#112A1C] outline-none"
+              className={filterField}
             >
               <option value="all">Semua Status</option>
               <option value="active">Aktif</option>
@@ -343,40 +367,30 @@ export default function OwnerTenantsPage() {
           </div>
         </div>
 
-        <div className="relative w-full overflow-x-auto">
-          <table className="w-full border-collapse">
+        <div className="relative mt-4 w-full overflow-x-auto">
+          <table className="w-full border-collapse text-sm">
             <thead>
-              <tr>
-                <th className="bg-[#FDFCF9] text-[#7A867E] text-[12.5px] font-semibold py-3 px-5.5 border-b border-[#E5E1D8] text-left">
-                  Penyewa
-                </th>
-                <th className="bg-[#FDFCF9] text-[#7A867E] text-[12.5px] font-semibold py-3 px-5.5 border-b border-[#E5E1D8] text-left">
-                  Pekerjaan / Kontak Darurat
-                </th>
-                <th className="bg-[#FDFCF9] text-[#7A867E] text-[12.5px] font-semibold py-3 px-5.5 border-b border-[#E5E1D8] text-left">
-                  Kamar
-                </th>
-                <th className="bg-[#FDFCF9] text-[#7A867E] text-[12.5px] font-semibold py-3 px-5.5 border-b border-[#E5E1D8] text-left">
-                  Kredit Sewa
-                </th>
-                <th className="bg-[#FDFCF9] text-[#7A867E] text-[12.5px] font-semibold py-3 px-5.5 border-b border-[#E5E1D8] text-left">
-                  Status
-                </th>
-                <th className="bg-[#FDFCF9] text-[#7A867E] text-[12.5px] font-semibold py-3 px-5.5 border-b border-[#E5E1D8] text-left">
+              <tr className="border-y border-[#E5E1D8] text-left text-[#7A867E]">
+                <th scope="col" className="px-3 py-3 font-medium">Penyewa</th>
+                <th scope="col" className="px-3 py-3 font-medium">Pekerjaan dan kontak darurat</th>
+                <th scope="col" className="px-3 py-3 font-medium">Kamar</th>
+                <th scope="col" className="px-3 py-3 font-medium">Kredit sewa</th>
+                <th scope="col" className="px-3 py-3 font-medium">Status</th>
+                <th scope="col" className="px-3 py-3 font-medium">
                   <span className="sr-only">Aksi</span>
                 </th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-[#E5E1D8] border-b border-[#E5E1D8]">
               {loading ? (
                 <tr>
-                  <td colSpan={6} className="py-10 px-5.5 text-center text-[13.5px] text-[#4B5850]">
-                    Memuat data penghuni & hunian...
+                  <td colSpan={6} className="px-3 py-10 text-center text-[#4B5850]">
+                    Memuat data penghuni dan hunian...
                   </td>
                 </tr>
               ) : filteredOccupancies.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-10 px-5.5 text-center text-[13.5px] text-[#7A867E]">
+                  <td colSpan={6} className="px-3 py-10 text-center text-[#7A867E]">
                     Belum ada data hunian yang sesuai filter.
                   </td>
                 </tr>
@@ -385,75 +399,61 @@ export default function OwnerTenantsPage() {
                   const user = occ.user || {};
                   const profile = user.tenant_profile || user.profile || occ.tenant_profile || {};
                   const roomNum = occ.room?.number || occ.room_number || '-';
+                  const status = OCCUPANCY_STATUS[occ.status];
 
                   return (
                     <tr
                       key={occ.id}
                       onClick={() => setDetail({ tenantId: user.id || occ.user_id })}
-                      className="hover:bg-[#FBFAF7] border-b border-[#E5E1D8] last:border-b-0 cursor-pointer"
+                      className="cursor-pointer align-top hover:bg-[#FBFAF7]"
                     >
-                      <td className="py-4 px-5.5 text-[13.5px]">
+                      <td className="px-3 py-4">
                         <button
                           type="button"
                           onClick={() => setDetail({ tenantId: user.id || occ.user_id })}
-                          className="font-semibold text-[#112A1C] block text-left hover:text-[#1B6B3A] hover:underline cursor-pointer"
+                          className={`block cursor-pointer text-left font-semibold text-[#112A1C] hover:text-[#1B6B3A] hover:underline ${focusRing}`}
                         >
                           {user.name || occ.tenant_name}
                         </button>
-                        <span className="text-[12px] text-[#7A867E] tabular-nums block mt-0.5">
+                        <span className="mt-0.5 block text-xs tabular-nums text-[#7A867E]">
                           {user.phone || occ.tenant_phone}
                         </span>
                       </td>
-                      <td className="py-4 px-5.5 text-[13.5px]">
+                      <td className="px-3 py-4">
                         <span className={profile.occupation ? '' : 'text-[#7A867E]'}>
                           {profile.occupation || 'Belum diisi'}
                         </span>
                         {profile.emergency_name && (
-                          <span className="text-[12px] text-[#7A867E] block mt-0.5">
-                            {profile.emergency_name} ({profile.emergency_relation}) · {profile.emergency_phone}
+                          <span className="mt-0.5 block text-xs text-[#7A867E]">
+                            {profile.emergency_name} ({profile.emergency_relation}), {profile.emergency_phone}
                           </span>
                         )}
                       </td>
-                      <td className="py-4 px-5.5 text-[13.5px]">
-                        <span
-                          className={`inline-flex items-center px-2.75 py-1 rounded-full text-[11.5px] font-bold tabular-nums ${
-                            occ.status === 'active'
-                              ? 'bg-[#E5F1EA] text-[#14532D]'
-                              : 'bg-[#F1EDE3] text-[#4B5850]'
-                          }`}
-                        >
-                          Kamar {roomNum}
-                        </span>
-                        <span className="text-[12px] text-[#7A867E] block mt-0.5">
+                      <td className="px-3 py-4">
+                        <span className="font-semibold tabular-nums text-[#112A1C]">Kamar {roomNum}</span>
+                        <span className="mt-0.5 block text-xs text-[#7A867E]">
                           {occ.status === 'active'
                             ? `Sejak ${formatDate(occ.start_date)}`
                             : `${formatDate(occ.start_date)} – ${formatDate(occ.end_date) || 'selesai'}`}
                         </span>
                       </td>
-                      <td className="py-4 px-5.5 text-[13.5px]">
-                        <span className="tabular-nums font-bold text-[#112A1C] block">
+                      <td className="px-3 py-4">
+                        <span className="block font-semibold tabular-nums text-[#112A1C]">
                           {formatRp(occ.rent_credit_balance)}
                         </span>
-                        <span className="text-[12px] text-[#7A867E] block mt-0.5">Sisa DP/deposit yang siap mengurangi tagihan</span>
+                        <span className="mt-0.5 block text-xs text-[#7A867E]">
+                          Sisa DP/deposit yang siap mengurangi tagihan
+                        </span>
                       </td>
-                      <td className="py-4 px-5.5 text-[13.5px]">
-                        {occ.status === 'active' && (
-                          <span className="px-2.75 py-1 rounded-full text-[11.5px] font-bold bg-[#E5F1EA] text-[#14532D]">
-                            Aktif
-                          </span>
-                        )}
-                        {occ.status === 'moved' && (
-                          <span className="px-2.75 py-1 rounded-full text-[11.5px] font-bold bg-[#FDF0D5] text-[#9A5B00]">
-                            Pindah
-                          </span>
-                        )}
-                        {occ.status === 'ended' && (
-                          <span className="px-2.75 py-1 rounded-full text-[11.5px] font-bold bg-[#F1EDE3] text-[#4B5850]">
-                            Keluar
+                      <td className="px-3 py-4">
+                        {status && (
+                          <span className="inline-flex items-center gap-2 text-[#112A1C]">
+                            <span className={`size-2 rounded-full ${status.dot}`} aria-hidden="true" />
+                            {status.label}
                           </span>
                         )}
                       </td>
-                      <td className="py-4 pl-2 pr-4 text-right" onClick={(e) => e.stopPropagation()}>
+                      <td className="py-4 pl-2 pr-3 text-right" onClick={(e) => e.stopPropagation()}>
                         <ActionMenu
                           label={`Aksi untuk ${user.name || occ.tenant_name}`}
                           items={[
@@ -475,7 +475,7 @@ export default function OwnerTenantsPage() {
             </tbody>
           </table>
         </div>
-      </div>
+      </section>
 
       {drawerOpen === 'onboarding' && (
         <Modal

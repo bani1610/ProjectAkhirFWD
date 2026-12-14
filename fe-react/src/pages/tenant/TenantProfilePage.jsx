@@ -3,6 +3,13 @@ import { api } from '../../lib/api';
 import { getSafeApiError } from '../../lib/format';
 import { getCurrentUser, changePassword } from '../../services/auth';
 
+const headingFont = "font-['Fraunces',Georgia,serif]";
+const focusRing =
+  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B6B3A]';
+const primaryButton = `inline-flex cursor-pointer items-center justify-center rounded-md bg-[#14532D] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#0B331C] disabled:cursor-not-allowed disabled:opacity-60 ${focusRing}`;
+const fieldClass = `w-full rounded-md border border-[#CFC9BC] bg-white px-3 py-2 text-sm text-[#112A1C] ${focusRing}`;
+const labelClass = 'mb-1 block text-sm font-medium text-[#112A1C]';
+
 export default function TenantProfilePage() {
   const currentUser = getCurrentUser();
 
@@ -93,177 +100,157 @@ export default function TenantProfilePage() {
   };
 
   return (
-    <>
-      <section className="rounded-3xl bg-white border border-[#E5E1D8] p-6 sm:p-8 shadow-sm mb-6">
-        <span className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-[#1B6B3A]">
-          <span className="h-0.5 w-4 rounded-full bg-[#F5A623]" />
-          AKUN & PROFIL PENGHUNI
-        </span>
-        <h1 className="font-['Fraunces',Georgia,serif] text-2xl sm:text-3xl font-bold text-[#112A1C] mt-1">
-          Profil & Keamanan Akun
+    <div className="max-w-5xl">
+      <header className="border-b border-[#E5E1D8] pb-6">
+        <h1 className={`${headingFont} text-3xl font-bold text-[#112A1C] sm:text-4xl`}>
+          Profil dan keamanan akun
         </h1>
-        <p className="text-xs sm:text-sm text-[#4B5850] mt-1">
+        <p className="mt-2 max-w-prose text-sm leading-relaxed text-[#4B5850]">
           Untuk memperbarui nama atau nomor telepon, silakan hubungi pemilik kost.
         </p>
-      </section>
+      </header>
 
-      {/* Feedback message dengan warna sesuai tipe */}
+      {/* Pesan hasil simpan, warna mengikuti jenisnya */}
       {msg && (
-        <div
-          className={`mb-5 rounded-2xl border px-4 py-3 text-xs font-bold ${msgType === 'success'
-              ? 'bg-[#E5F1EA] border-[#1B6B3A]/25 text-[#14532D]'
-              : 'bg-[#FEE2E2] border-[#FCA5A5] text-[#B91C1C]'
-            }`}
+        <p
+          role={msgType === 'error' ? 'alert' : 'status'}
+          className={`mt-6 border-l-4 px-4 py-3 text-sm ${
+            msgType === 'success'
+              ? 'border-[#14532D] bg-[#EEF4EF] text-[#112A1C]'
+              : 'border-[#B42318] bg-[#FDF1F0] text-[#B42318]'
+          }`}
         >
           {msg}
-        </div>
+        </p>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Data Diri & Kontak Darurat */}
-        <form
-          onSubmit={handleSaveProfile}
-          className="rounded-[22px] bg-white border border-[#E5E1D8] p-6 shadow-sm space-y-4"
-        >
-          <h2 className="font-['Fraunces',Georgia,serif] text-xl font-bold text-[#112A1C]">
-            Data Penghuni & Kontak Darurat
+      <div className="mt-8 grid gap-x-14 gap-y-12 lg:grid-cols-2">
+        {/* Data diri dan kontak darurat */}
+        <form onSubmit={handleSaveProfile} className="space-y-5">
+          <h2 className={`${headingFont} text-xl font-bold text-[#112A1C]`}>
+            Data penghuni dan kontak darurat
           </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+
+          <dl className="grid gap-4 text-sm sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-bold text-[#7A867E] mb-1">
-                Nama Lengkap
-              </label>
-              <input
-                type="text"
-                readOnly
-                value={profile.name}
-                className="w-full rounded-xl border border-[#E5E1D8] bg-[#F1EDE3] px-3.5 py-2.5 text-sm text-[#4B5850] cursor-not-allowed"
-              />
+              <dt className="text-[#7A867E]">Nama lengkap</dt>
+              <dd className="mt-0.5 font-semibold text-[#112A1C]">{profile.name || '-'}</dd>
             </div>
             <div>
-              <label className="block text-xs font-bold text-[#7A867E] mb-1">
-                Nomor Telepon
-              </label>
-              <input
-                type="text"
-                readOnly
-                value={profile.phone}
-                className="w-full rounded-xl border border-[#E5E1D8] bg-[#F1EDE3] px-3.5 py-2.5 font-['JetBrains_Mono',monospace] text-sm text-[#4B5850] cursor-not-allowed"
-              />
+              <dt className="text-[#7A867E]">Nomor telepon</dt>
+              <dd className="mt-0.5 font-semibold tabular-nums text-[#112A1C]">{profile.phone || '-'}</dd>
             </div>
-          </div>
+          </dl>
+
           <div>
-            <label className="block text-xs font-bold text-[#112A1C] mb-1">Pekerjaan</label>
+            <label htmlFor="profil-pekerjaan" className={labelClass}>Pekerjaan</label>
             <input
+              id="profil-pekerjaan"
               type="text"
               required
               value={profile.occupation}
               onChange={(e) => setProfile({ ...profile, occupation: e.target.value })}
-              className="w-full rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] px-3.5 py-2.5 text-sm"
+              className={fieldClass}
             />
           </div>
-          <div className="pt-2 border-t border-[#E5E1D8]">
-            <div className="text-xs font-extrabold uppercase tracking-wider text-[#1B6B3A] mb-3">
-              Kontak Darurat
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+
+          <fieldset className="space-y-4 border-t border-[#E5E1D8] pt-5">
+            <legend className="pr-2 text-sm font-semibold text-[#112A1C]">Kontak darurat</legend>
+            <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <label className="block text-xs font-bold text-[#112A1C] mb-1">Nama</label>
+                <label htmlFor="darurat-nama" className={labelClass}>Nama</label>
                 <input
+                  id="darurat-nama"
                   type="text"
                   required
                   value={profile.emergency_name}
                   onChange={(e) => setProfile({ ...profile, emergency_name: e.target.value })}
-                  className="w-full rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] px-3 py-2 text-sm"
+                  className={fieldClass}
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-[#112A1C] mb-1">Hubungan</label>
+                <label htmlFor="darurat-hubungan" className={labelClass}>Hubungan</label>
                 <input
+                  id="darurat-hubungan"
                   type="text"
                   required
                   value={profile.emergency_relation}
                   onChange={(e) => setProfile({ ...profile, emergency_relation: e.target.value })}
-                  className="w-full rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] px-3 py-2 text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-[#112A1C] mb-1">No. HP Darurat</label>
-                <input
-                  type="tel"
-                  required
-                  value={profile.emergency_phone}
-                  onChange={(e) => setProfile({ ...profile, emergency_phone: e.target.value })}
-                  className="w-full rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] px-3 py-2 font-['JetBrains_Mono',monospace] text-sm"
+                  className={fieldClass}
                 />
               </div>
             </div>
-          </div>
-          <button
-            type="submit"
-            disabled={loadingProfile}
-            className="rounded-full bg-[#14532D] hover:bg-[#0B331C] text-white font-bold text-xs px-6 py-3 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-          >
+            <div>
+              <label htmlFor="darurat-telepon" className={labelClass}>Nomor HP darurat</label>
+              <input
+                id="darurat-telepon"
+                type="tel"
+                required
+                value={profile.emergency_phone}
+                onChange={(e) => setProfile({ ...profile, emergency_phone: e.target.value })}
+                className={`${fieldClass} tabular-nums`}
+              />
+            </div>
+          </fieldset>
+
+          <button type="submit" disabled={loadingProfile} className={primaryButton}>
             {loadingProfile ? 'Menyimpan...' : 'Simpan Perubahan Profil'}
           </button>
         </form>
 
-        {/* Ganti Password */}
-        <form
-          onSubmit={handleChangePassword}
-          className="rounded-[22px] bg-white border border-[#E5E1D8] p-6 shadow-sm space-y-4"
-        >
-          <h2 className="font-['Fraunces',Georgia,serif] text-xl font-bold text-[#112A1C]">
-            Ganti Kata Sandi
-          </h2>
-          <p className="text-xs text-[#4B5850]">
-            Gunakan kata sandi yang kuat dan tidak digunakan pada akun lain.
-          </p>
+        {/* Ganti kata sandi */}
+        <form onSubmit={handleChangePassword} className="space-y-5 lg:border-l lg:border-[#E5E1D8] lg:pl-14">
           <div>
-            <label className="block text-xs font-bold text-[#112A1C] mb-1">Kata Sandi Saat Ini</label>
+            <h2 className={`${headingFont} text-xl font-bold text-[#112A1C]`}>Ganti kata sandi</h2>
+            <p className="mt-1 text-sm text-[#4B5850]">
+              Gunakan kata sandi yang kuat dan tidak dipakai di akun lain. Minimal 8 karakter.
+            </p>
+          </div>
+          <div>
+            <label htmlFor="sandi-lama" className={labelClass}>Kata sandi saat ini</label>
             <input
+              id="sandi-lama"
               type="password"
               required
+              autoComplete="current-password"
               value={passwords.current_password}
               onChange={(e) => setPasswords({ ...passwords, current_password: e.target.value })}
-              className="w-full rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] px-3.5 py-2.5 text-sm"
+              className={fieldClass}
             />
           </div>
           <div>
-            <label className="block text-xs font-bold text-[#112A1C] mb-1">Kata Sandi Baru</label>
+            <label htmlFor="sandi-baru" className={labelClass}>Kata sandi baru</label>
             <input
+              id="sandi-baru"
               type="password"
               required
               minLength={8}
+              autoComplete="new-password"
               value={passwords.password}
               onChange={(e) => setPasswords({ ...passwords, password: e.target.value })}
-              className="w-full rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] px-3.5 py-2.5 text-sm"
+              className={fieldClass}
             />
           </div>
           <div>
-            <label className="block text-xs font-bold text-[#112A1C] mb-1">
-              Konfirmasi Kata Sandi Baru
-            </label>
+            <label htmlFor="sandi-konfirmasi" className={labelClass}>Ulangi kata sandi baru</label>
             <input
+              id="sandi-konfirmasi"
               type="password"
               required
               minLength={8}
+              autoComplete="new-password"
               value={passwords.password_confirmation}
               onChange={(e) =>
                 setPasswords({ ...passwords, password_confirmation: e.target.value })
               }
-              className="w-full rounded-xl border border-[#E5E1D8] bg-[#F8F6F1] px-3.5 py-2.5 text-sm"
+              className={fieldClass}
             />
           </div>
-          <button
-            type="submit"
-            disabled={loadingPassword}
-            className="rounded-full bg-[#14532D] hover:bg-[#0B331C] text-white font-bold text-xs px-6 py-3 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-          >
+          <button type="submit" disabled={loadingPassword} className={primaryButton}>
             {loadingPassword ? 'Mengubah...' : 'Perbarui Kata Sandi'}
           </button>
         </form>
       </div>
-    </>
+    </div>
   );
 }
