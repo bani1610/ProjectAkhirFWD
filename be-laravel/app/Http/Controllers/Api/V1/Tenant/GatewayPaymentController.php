@@ -68,10 +68,16 @@ class GatewayPaymentController extends Controller
                 'status' => Payment::STATUS_PENDING,
             ]);
 
-            // Selama transaksi gateway berjalan, tagihan ditandai menunggu
-            // pembayaran agar jalur transfer dan tunai tidak dapat dipakai
-            // bersamaan. Ini mencegah satu tagihan dibayar dua kali.
-            $invoice->update(['status' => Invoice::STATUS_PENDING]);
+            // Membuka Snap belum berarti membayar: status tagihan tidak diubah
+            // sampai Midtrans mengonfirmasi. Tagihan lama yang terlanjur
+            // "menunggu verifikasi" karena Snap dikembalikan ke status tunggakan.
+            if ($invoice->status === Invoice::STATUS_PENDING) {
+                $invoice->update([
+                    'status' => $invoice->due_date->lt(today())
+                        ? Invoice::STATUS_OVERDUE
+                        : Invoice::STATUS_UNPAID,
+                ]);
+            }
 
             return $payment;
         });

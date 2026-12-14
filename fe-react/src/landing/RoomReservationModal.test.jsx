@@ -8,15 +8,21 @@ vi.mock('../lib/api', () => ({ api: { post: vi.fn() } }))
 
 describe('RoomReservationModal', () => {
   beforeEach(() => {
-    api.post.mockResolvedValue({
-      data: {
+    api.post.mockImplementation((url) => {
+      if (url === '/reservations/booking-code/sync') {
+        return Promise.resolve({ data: { data: { status: 'paid', paid: true, found: true } } })
+      }
+
+      return Promise.resolve({
         data: {
-          booking_code: 'booking-code',
-          client_key: 'client-key',
-          snap_js_url: 'https://app.sandbox.midtrans.com/snap/snap.js',
-          token: 'snap-token',
+          data: {
+            booking_code: 'booking-code',
+            client_key: 'client-key',
+            snap_js_url: 'https://app.sandbox.midtrans.com/snap/snap.js',
+            token: 'snap-token',
+          },
         },
-      },
+      })
     })
     window.snap = {
       pay: vi.fn((_token, callbacks) => callbacks.onSuccess()),
@@ -53,6 +59,9 @@ describe('RoomReservationModal', () => {
       expect(window.snap.pay).toHaveBeenCalledWith('snap-token', expect.any(Object))
     })
     expect(onReserved).toHaveBeenCalledWith(8)
-    expect(screen.getByRole('status')).toHaveTextContent('DP berhasil dibayar.')
+    expect(api.post).toHaveBeenCalledWith('/reservations/booking-code/sync')
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent('DP berhasil dibayar.')
+    })
   })
 })

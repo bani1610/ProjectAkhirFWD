@@ -71,7 +71,8 @@ class ComplaintService
             'complaint_created',
             $prefix.'Keluhan baru',
             "{$tenant->name} melaporkan: {$complaint->title}.",
-            "complaint-created:{$complaint->id}"
+            "complaint-created:{$complaint->id}",
+            ['complaint_id' => $complaint->id],
         );
 
         return $complaint;
@@ -157,8 +158,8 @@ class ComplaintService
         $body = "{$author->name}: \"{$complaint->title}\"";
 
         $author->isOwner()
-            ? $this->notifier->send($complaint->user_id, 'complaint_comment', $title, $body)
-            : $this->notifier->toOwners('complaint_comment', $title, $body);
+            ? $this->notifier->send($complaint->user_id, 'complaint_comment', $title, $body, null, ['complaint_id' => $complaint->id])
+            : $this->notifier->toOwners('complaint_comment', $title, $body, null, ['complaint_id' => $complaint->id]);
     }
 
     private function history(Complaint $complaint, ?string $from, string $to, ?int $by, ?string $note = null): void
@@ -180,11 +181,11 @@ class ComplaintService
             : "\"{$complaint->title}\" kini berstatus ".self::LABELS[$to].'.';
 
         if ($actor === null || $actor->isOwner()) {
-            $this->notifier->send($complaint->user_id, 'complaint_status', $title, $body);
+            $this->notifier->send($complaint->user_id, 'complaint_status', $title, $body, null, ['complaint_id' => $complaint->id]);
         }
 
         if ($actor === null || $actor->isTenant()) {
-            $this->notifier->toOwners('complaint_status', $title, $body);
+            $this->notifier->toOwners('complaint_status', $title, $body, null, ['complaint_id' => $complaint->id]);
         }
     }
 }

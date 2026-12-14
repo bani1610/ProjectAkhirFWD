@@ -94,7 +94,7 @@ export function Hero({ vacantCount, minPrice, totalRooms }) {
           [totalRooms ?? '–', 'Total kamar'],
           [vacantLabel, 'Kamar kosong'],
           ['1/6/12', 'Pilihan bulan bayar'],
-          ['<24 jam', 'Keluhan ditanggapi'],
+          ['Terpantau', 'Status keluhan'],
         ].map(([value, label]) => (
           <div key={label} className="flex flex-col-reverse">
             <dt className="text-xs text-brand-100">{label}</dt>

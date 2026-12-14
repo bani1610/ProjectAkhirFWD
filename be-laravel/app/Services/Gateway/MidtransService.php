@@ -18,12 +18,20 @@ use Illuminate\Http\Client\ConnectionException;
  */
 class MidtransService
 {
-    /** Base URL API sesuai environment. */
+    /** Base URL Snap sesuai environment. */
     private function baseUrl(): string
     {
         return config('midtrans.is_production')
             ? 'https://app.midtrans.com'
             : 'https://app.sandbox.midtrans.com';
+    }
+
+    /** Base URL Core API (status transaksi) sesuai environment. */
+    private function apiBaseUrl(): string
+    {
+        return config('midtrans.is_production')
+            ? 'https://api.midtrans.com'
+            : 'https://api.sandbox.midtrans.com';
     }
 
     /** Memastikan konfigurasi lengkap sebelum memanggil gateway. */
@@ -208,6 +216,59 @@ class MidtransService
             'token' => $token,
             'redirect_url' => $redirectUrl,
         ];
+    }
+
+    /**
+     * Mengambil status transaksi dari Midtrans Core API.
+     *
+     * Dipakai untuk sinkronisasi setelah Snap sukses, karena webhook tidak
+     * dapat menjangkau server lokal saat pengembangan.
+     *
+     * @return array<string, mixed>|null null bila transaksi belum dikenal Midtrans
+     */
+    public function transactionStatus(string $orderId): ?array
+    {
+        if (! $this->isConfigured() || $orderId === '') {
+            return null;
+        }
+
+        try {
+            $response = Http::withBasicAuth((string) config('midtrans.server_key'), '')
+                ->acceptJson()
+                ->timeout(20)
+                ->get($this->apiBaseUrl().'/v2/'.rawurlencode($orderId).'/status');
+        } catch (ConnectionException $exception) {
+            Log::warning('Midtrans status API gagal dihubungi.', [
+                'order_id' => $orderId,
+                'message' => $exception->getMessage(),
+            ]);
+
+            throw ApiException::conflict(
+                'Status pembayaran belum dapat diperiksa. Silakan coba lagi.',
+                'GATEWAY_REQUEST_FAILED',
+            );
+        }
+
+        if ($response->status() === 404) {
+            return null;
+        }
+
+        if ($response->failed()) {
+            Log::warning('Midtrans status API mengembalikan error.', [
+                'order_id' => $orderId,
+                'status' => $response->status(),
+                'body' => $response->json() ?: $response->body(),
+            ]);
+
+            throw ApiException::conflict(
+                'Status pembayaran belum dapat diperiksa. Silakan coba lagi.',
+                'GATEWAY_REQUEST_FAILED',
+            );
+        }
+
+        $payload = $response->json();
+
+        return is_array($payload) ? $payload : null;
     }
 
     /**

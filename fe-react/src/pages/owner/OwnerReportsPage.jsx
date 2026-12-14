@@ -13,8 +13,10 @@ export default function OwnerReportsPage() {
   const notify = outlet.notify || ((m) => alert(m));
 
   const now = new Date();
-  const firstDay = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0, 10);
-  const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0).toISOString().slice(0, 10);
+  // Tanggal lokal: toISOString() memakai UTC sehingga tanggal 1 WIB mundur sehari.
+  const pad = (n) => String(n).padStart(2, '0');
+  const firstDay = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-01`;
+  const lastDay = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 
   const [dateFrom, setDateFrom] = useState(firstDay);
   const [dateTo, setDateTo] = useState(lastDay);

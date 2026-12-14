@@ -7,6 +7,7 @@ use App\Http\Responses\ApiResponse;
 use App\Models\Invoice;
 use App\Models\Occupancy;
 use App\Models\Payment;
+use App\Services\InvoiceStatusService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -18,8 +19,10 @@ use Illuminate\Support\Facades\Gate;
  */
 class InvoiceController extends Controller
 {
-    public function index(Request $request): JsonResponse
+    public function index(Request $request, InvoiceStatusService $statuses): JsonResponse
     {
+        $statuses->markOverdue();
+
         $occupancy = $this->activeOccupancy($request);
 
         if ($occupancy === null) {

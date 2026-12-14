@@ -22,6 +22,45 @@ const STATUS = {
 };
 const statusOf = (status) => STATUS[status] ?? STATUS.unpaid;
 
+// Batas dan format harus sama dengan backend (config/kostkuy.php -> upload).
+const PROOF_MAX_BYTES = 5 * 1024 * 1024;
+const PROOF_MIMES = ['image/jpeg', 'image/png', 'application/pdf'];
+
+/** Memeriksa file bukti sebelum dikirim. Mengembalikan pesan error atau string kosong. */
+function validateProofFile(file) {
+  if (!file) return 'Pilih file bukti transfer terlebih dahulu.';
+
+  const name = (file.name || '').toLowerCase();
+  const extensionAllowed = /\.(jpe?g|png|pdf)$/.test(name);
+
+  if (!PROOF_MIMES.includes(file.type) && !extensionAllowed) {
+    return 'File bukti harus berformat JPG, PNG, atau PDF.';
+  }
+
+  if (file.size > PROOF_MAX_BYTES) {
+    return 'Ukuran file bukti maksimal 5 MB. Kompres atau pilih file yang lebih kecil.';
+  }
+
+  return '';
+}
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Memuat Snap.js sekali saja; transaksi tetap dibuat di backend. */
+function loadSnapScript(url, clientKey) {
+  if (window.snap) return Promise.resolve();
+
+  return new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = `${url}?clientKey=${encodeURIComponent(clientKey)}`;
+    script.dataset.midtransSnap = 'true';
+    script.setAttribute('data-client-key', clientKey);
+    script.onload = resolve;
+    script.onerror = () => reject(new Error('Gagal memuat halaman pembayaran.'));
+    document.head.appendChild(script);
+  });
+}
+
 export default function TenantBillsPage() {
   const navigate = useNavigate();
   const [invoices, setInvoices] = useState([]);
@@ -29,8 +68,12 @@ export default function TenantBillsPage() {
   const [selectedInvoice, setSelectedInvoice] = useState(null);
   const [paidAt, setPaidAt] = useState(new Date().toISOString().slice(0, 10));
   const [proofFile, setProofFile] = useState(null);
+  const [proofError, setProofError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState('');
+  const [onlineFeedback, setOnlineFeedback] = useState('');
+  const [onlineTone, setOnlineTone] = useState('info');
+  const [payingId, setPayingId] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
 
@@ -58,6 +101,24 @@ export default function TenantBillsPage() {
       .finally(() => setLoading(false));
   }, [navigate]);
 
+  useEffect(() => {
+    const target = window.location.hash?.slice(1);
+    if (!target) return;
+    const element = document.getElementById(target);
+    if (element) {
+      setTimeout(() => element.scrollIntoView({ block: 'center', behavior: 'smooth' }), 50);
+    }
+  }, [invoices]);
+
+  useEffect(() => {
+    if (!selectedInvoice) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape' && !submitting) setSelectedInvoice(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [selectedInvoice, submitting]);
+
   const formatRp = (n) =>
     new Intl.NumberFormat('id-ID', {
       style: 'currency',
@@ -72,15 +133,29 @@ export default function TenantBillsPage() {
       alert('Kuitansi belum tersedia.');
       return;
     }
+
+    setFeedback(`Mengunduh kuitansi ${inv.number}…`);
     openFile(`/tenant/payments/${approved.id}/receipt`, `Kuitansi_${inv.number}.pdf`)
-      .catch(() => alert('Gagal mengunduh kuitansi.'));
+      .then(() => setFeedback(`Kuitansi ${inv.number} berhasil diunduh.`))
+      .catch(() => {
+        setFeedback('');
+        alert('Gagal mengunduh kuitansi.');
+      });
   };
 
   const handleUploadProof = async (e) => {
     e.preventDefault();
-    if (!selectedInvoice || !proofFile) return;
+    if (!selectedInvoice) return;
+
+    const problem = validateProofFile(proofFile);
+    if (problem) {
+      setProofError(problem);
+      return;
+    }
+
     setSubmitting(true);
     setFeedback('');
+    setProofError('');
     try {
       const fd = new FormData();
       fd.append('amount', selectedInvoice.balance);
@@ -88,24 +163,118 @@ export default function TenantBillsPage() {
       fd.append('proof', proofFile);
       await api.post(`/tenant/invoices/${selectedInvoice.id}/payments`, fd, {
         headers: { 'Content-Type': 'multipart/form-data' },
+        // Jangan biarkan tombol berputar tanpa batas saat koneksi lambat.
+        timeout: 60_000,
       });
       setInvoices((prev) =>
         prev.map((inv) =>
           inv.id === selectedInvoice.id ? { ...inv, status: 'pending_verification' } : inv
         )
       );
+      // Muat ulang agar daftar pembayaran (dan banner penolakan lama) ikut segar.
+      await reloadInvoices();
       setSelectedInvoice(null);
       setProofFile(null);
       setFeedback('Bukti transfer berhasil diunggah. Status berubah menjadi Menunggu Verifikasi.');
     } catch (err) {
-      setFeedback(
-        getSafeApiError(
-          err,
-          'Bukti pembayaran belum dapat dikirim. Pastikan file JPG, PNG, atau PDF berukuran maksimal 5 MB.'
-        )
-      );
+      if (err?.code === 'ECONNABORTED') {
+        setFeedback(
+          'Unggahan melebihi batas waktu. Periksa koneksi, lalu pilih file berukuran maksimal 5 MB.'
+        );
+      } else {
+        setFeedback(
+          getSafeApiError(
+            err,
+            'Bukti pembayaran belum dapat dikirim. Pastikan file JPG, PNG, atau PDF berukuran maksimal 5 MB.'
+          )
+        );
+      }
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const reloadInvoices = () =>
+    api
+      .get('/tenant/invoices')
+      .then((res) => setInvoices(res.data?.data || []))
+      .catch(() => {});
+
+  /** Menanyakan status transaksi gateway ke backend setelah Snap selesai. */
+  const verifyGatewayPayment = async (paymentId) => {
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      try {
+        const res = await api.post(`/tenant/payments/${paymentId}/sync`);
+        const status = res.data?.data?.payment?.status;
+        if (status === 'approved') return 'approved';
+        if (status === 'rejected') return 'rejected';
+      } catch {
+        // Gateway mungkin belum mencatat settlement; ulangi sebentar lagi.
+      }
+      if (attempt < 2) await sleep(1500);
+    }
+
+    return null;
+  };
+
+  const payOnline = async (inv) => {
+    setPayingId(inv.id);
+    setOnlineFeedback('');
+    setOnlineTone('info');
+
+    try {
+      const res = await api.post(`/tenant/invoices/${inv.id}/snap-token`);
+      const data = res.data?.data;
+
+      await loadSnapScript(data.snap_js_url, data.client_key);
+
+      window.snap.pay(data.token, {
+        onSuccess: async () => {
+          setOnlineFeedback('Pembayaran diterima. Memverifikasi status ke gateway…');
+          const status = await verifyGatewayPayment(data.payment_id);
+          await reloadInvoices();
+          setPayingId(null);
+
+          if (status === 'approved') {
+            setOnlineTone('success');
+            setOnlineFeedback('Pembayaran online berhasil. Tagihan sudah lunas.');
+          } else if (status === 'rejected') {
+            setOnlineTone('error');
+            setOnlineFeedback('Pembayaran gateway gagal. Silakan coba lagi atau gunakan transfer manual.');
+          } else {
+            setOnlineTone('info');
+            setOnlineFeedback(
+              'Pembayaran diterima dan sedang diproses. Status tagihan diperbarui otomatis setelah gateway mengonfirmasi.'
+            );
+          }
+        },
+        onPending: () => {
+          setPayingId(null);
+          setOnlineTone('info');
+          setOnlineFeedback('Pembayaran masih menunggu penyelesaian di gateway.');
+          reloadInvoices();
+        },
+        onError: () => {
+          setPayingId(null);
+          setOnlineTone('error');
+          setOnlineFeedback('Pembayaran online belum berhasil. Silakan coba lagi atau gunakan transfer manual.');
+        },
+        onClose: () => {
+          setPayingId(null);
+          setOnlineTone('info');
+          setOnlineFeedback('Jendela pembayaran ditutup. Tagihan belum dibayar dan masih dapat dibayar kapan saja.');
+          reloadInvoices();
+        },
+      });
+    } catch (err) {
+      setPayingId(null);
+      setOnlineTone('error');
+      setOnlineFeedback(
+        getSafeApiError(
+          err,
+          'Pembayaran online belum tersedia. Gunakan transfer manual dan unggah bukti pembayaran.'
+        )
+      );
     }
   };
 
@@ -142,6 +311,21 @@ export default function TenantBillsPage() {
             </p>
           )}
 
+          {onlineFeedback && (
+            <p
+              role={onlineTone === 'error' ? 'alert' : 'status'}
+              className={`mt-4 border-l-4 px-4 py-3 text-sm ${
+                onlineTone === 'error'
+                  ? 'border-[#B42318] bg-[#FDF1F0] text-[#B42318]'
+                  : onlineTone === 'success'
+                    ? 'border-[#14532D] bg-[#EEF4EF] text-[#112A1C]'
+                    : 'border-[#CFC9BC] bg-[#F8F6F1] text-[#4B5850]'
+              }`}
+            >
+              {onlineFeedback}
+            </p>
+          )}
+
           {invoices.length === 0 ? (
             <div className="mt-6">
               <EmptyState message="Belum ada tagihan." />
@@ -158,12 +342,14 @@ export default function TenantBillsPage() {
                 const creditUsed = (inv.payments || [])
                   .filter((payment) => payment.method === 'rent_credit' && payment.status === 'approved')
                   .reduce((total, payment) => total + Number(payment.amount || 0), 0);
-                const lastPayment = inv.payments?.at(-1);
+                // Transaksi Snap yang batal/kedaluwarsa bukan "bukti ditolak".
+                const lastPayment = inv.payments?.filter((p) => p.method !== 'gateway').at(-1);
 
                 return (
                   <li
                     key={inv.id}
-                    className="grid gap-x-8 gap-y-4 py-6 md:grid-cols-[minmax(0,1fr)_auto] md:items-center"
+                    id={`invoice-${inv.id}`}
+                    className="grid scroll-mt-24 gap-x-8 gap-y-4 py-6 md:grid-cols-[minmax(0,1fr)_auto] md:items-center"
                   >
                     <div>
                       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
@@ -197,14 +383,24 @@ export default function TenantBillsPage() {
                         <p className="text-xl font-semibold tabular-nums text-[#14532D]">{formatRp(balance)}</p>
                       </div>
                       {canPay && (
-                        <button
-                          type="button"
-                          onClick={() => setSelectedInvoice({ ...inv, balance })}
-                          aria-label="Upload Bukti Transfer"
-                          className={primaryButton}
-                        >
-                          Bayar Sisa
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => payOnline(inv)}
+                            disabled={payingId === inv.id}
+                            className={primaryButton}
+                          >
+                            {payingId === inv.id ? 'Membuka pembayaran…' : 'Bayar Online'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedInvoice({ ...inv, balance })}
+                            aria-label="Upload Bukti Transfer"
+                            className={secondaryButton}
+                          >
+                            Unggah Bukti Transfer
+                          </button>
+                        </>
                       )}
                       {inv.status === 'paid' && (
                         <button
@@ -281,6 +477,10 @@ export default function TenantBillsPage() {
               </div>
             </dl>
 
+            <p className="mt-3 text-xs text-[#7A867E]">
+              Nominal transfer harus sama dengan sisa tagihan. Pembayaran sebagian belum didukung.
+            </p>
+
             <form onSubmit={handleUploadProof} className="mt-4 space-y-4">
               <div>
                 <label htmlFor="tanggal-transfer" className="mb-1 block text-sm font-medium text-[#112A1C]">
@@ -304,12 +504,22 @@ export default function TenantBillsPage() {
                   type="file"
                   required
                   accept=".jpg,.jpeg,.png,.pdf"
-                  onChange={(e) => setProofFile(e.target.files?.[0] || null)}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0] || null;
+                    setProofFile(file);
+                    setProofError(validateProofFile(file));
+                  }}
                   className={`${fieldClass} text-xs`}
                 />
-                <p className="mt-1 text-xs text-[#7A867E]">JPG, PNG, atau PDF, maksimal 5 MB.</p>
+                <p className={`mt-1 text-xs ${proofError ? 'font-semibold text-[#B42318]' : 'text-[#7A867E]'}`}>
+                  {proofError || 'JPG, PNG, atau PDF, maksimal 5 MB.'}
+                </p>
               </div>
-              <button type="submit" disabled={submitting} className={`${primaryButton} w-full`}>
+              <button
+                type="submit"
+                disabled={submitting || Boolean(proofError) || !proofFile}
+                className={`${primaryButton} w-full`}
+              >
                 {submitting ? 'Mengunggah Bukti...' : 'Kirim Bukti Pembayaran'}
               </button>
             </form>

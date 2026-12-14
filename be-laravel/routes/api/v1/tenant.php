@@ -42,6 +42,10 @@ Route::middleware(['auth:sanctum', 'active', 'password.changed', 'role:tenant'])
         Route::post('/invoices/{invoice}/snap-token', [GatewayPaymentController::class, 'snapToken'])
             ->name('invoices.snap-token');
 
+        // Sinkronisasi status pembayaran gateway setelah Snap sukses.
+        Route::post('/payments/{payment}/sync', [PaymentController::class, 'sync'])
+            ->name('payments.sync');
+
         // Detail pembayaran dan kuitansi milik sendiri.
         Route::get('/payments/{payment}', [PaymentController::class, 'show'])->name('payments.show');
         Route::get('/payments/{payment}/receipt', [ReceiptController::class, 'show'])->name('payments.receipt');

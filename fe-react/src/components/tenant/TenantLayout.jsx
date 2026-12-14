@@ -9,14 +9,15 @@ import TenantFooter from './TenantFooter';
 
 export default function TenantLayout() {
   const navigate = useNavigate();
-  const currentUser = getCurrentUser();
+  // Dibaca sekali: objek baru tiap render membuat efek di bawah memanggil API berulang-ulang.
+  const [currentUser] = useState(getCurrentUser);
 
   // State awal: user dari auth, occupancy & notifications KOSONG (bukan dummy)
   const [shellData, setShellData] = useState({
     user: currentUser || { name: 'Penghuni' },
     occupancy: null,
   });
-  const { notifications, markAllRead } = useNotifications();
+  const { notifications, markAllRead, markRead } = useNotifications();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -32,6 +33,7 @@ export default function TenantLayout() {
       .get('/tenant/dashboard')
       .then((res) => {
         const data = res.data?.data;
+        setError('');
         if (data) {
           setShellData({
             user: data.user || currentUser || { name: 'Penghuni' },
@@ -68,6 +70,7 @@ export default function TenantLayout() {
         occupancy={shellData.occupancy}
         notifications={notifications}
         onMarkAllRead={markAllRead}
+        onMarkRead={markRead}
       />
       <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8">
         {/* Error banner jika API gagal (bukan data dummy) */}

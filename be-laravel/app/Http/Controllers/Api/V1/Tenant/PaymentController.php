@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Responses\ApiResponse;
 use App\Models\Invoice;
 use App\Models\Payment;
+use App\Services\Gateway\MidtransReconciler;
 use App\Services\PaymentService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -18,6 +19,7 @@ class PaymentController extends Controller
 {
     public function __construct(
         private readonly PaymentService $payments,
+        private readonly MidtransReconciler $reconciler,
     ) {}
 
     /** POST /tenant/invoices/{invoice}/payments — unggah bukti transfer. */
@@ -47,6 +49,32 @@ class PaymentController extends Controller
             'Bukti pembayaran berhasil dikirim dan menunggu verifikasi.',
             201,
         );
+    }
+
+    /**
+     * Menyinkronkan status pembayaran gateway dengan Midtrans.
+     *
+     * POST /tenant/payments/{payment}/sync
+     */
+    public function sync(Payment $payment): JsonResponse
+    {
+        $payment->load('invoice.occupancy');
+
+        if ($payment->invoice?->occupancy?->user_id !== request()->user()->id) {
+            return ApiResponse::error('Pembayaran tidak ditemukan.', 404, 'NOT_FOUND');
+        }
+
+        $result = $this->reconciler->syncPayment($payment);
+        $payment = $payment->fresh();
+
+        return ApiResponse::success([
+            'payment' => $this->present($payment),
+            'invoice_status' => $payment->invoice?->status,
+            'paid' => $result['paid'],
+            'found' => $result['found'],
+        ], $result['found']
+            ? 'Status pembayaran diperbarui.'
+            : 'Transaksi belum ditemukan di Midtrans.');
     }
 
     /** GET /tenant/payments/{payment} — detail pembayaran milik sendiri. */

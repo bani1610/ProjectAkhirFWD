@@ -10,6 +10,7 @@ use App\Models\Room;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Data demo penyewa. Setiap penyewa mewakili satu skenario uji:
@@ -166,19 +167,63 @@ class DemoTenantSeeder extends Seeder
     {
         $paid = CarbonImmutable::parse($paidAt);
         $verified = $status === Payment::STATUS_PENDING ? null : $paid->setTime(20, 0);
+        $proofPath = $method === 'transfer' ? "payments/demo/{$invoice->number}.jpg" : null;
+
+        if ($proofPath !== null) {
+            $this->writeDemoProof($proofPath, $invoice->number);
+        }
 
         return Payment::create([
             'invoice_id' => $invoice->id,
             'method' => $method,
             'amount' => $rejectReason ? $invoice->amount - 100_000 : $invoice->amount,
             'paid_at' => $paid,
-            // Path contoh. File aslinya diunggah lewat aplikasi ke disk privat.
-            'proof_path' => $method === 'transfer' ? "payments/demo/{$invoice->number}.jpg" : null,
+            'proof_path' => $proofPath,
             'status' => $status,
             'reject_reason' => $rejectReason,
             'verified_by' => $verified ? $this->owner->id : null,
             'verified_at' => $verified,
         ]);
+    }
+
+    /**
+     * Membuat berkas bukti transfer demo agar tautan lampiran benar-benar
+     * dapat dibuka saat pengujian (tidak hanya path yang tidak ada).
+     */
+    private function writeDemoProof(string $path, string $invoiceNumber): void
+    {
+        $disk = Storage::disk('local');
+
+        if ($disk->exists($path)) {
+            return;
+        }
+
+        $disk->makeDirectory('payments/demo');
+
+        if (function_exists('imagecreatetruecolor')) {
+            $image = imagecreatetruecolor(720, 480);
+            $background = imagecolorallocate($image, 246, 241, 231);
+            $ink = imagecolorallocate($image, 20, 83, 45);
+            $muted = imagecolorallocate($image, 107, 118, 111);
+
+            imagefill($image, 0, 0, $background);
+            imagestring($image, 5, 40, 48, 'KostKuy - Bukti Transfer Demo', $ink);
+            imagestring($image, 5, 40, 110, $invoiceNumber, $ink);
+            imagestring($image, 4, 40, 160, 'Dokumen contoh untuk pengujian lokal.', $muted);
+            imagestring($image, 4, 40, 190, 'Bukan bukti pembayaran yang sah.', $muted);
+
+            ob_start();
+            imagejpeg($image, null, 80);
+            $contents = (string) ob_get_clean();
+            imagedestroy($image);
+        } else {
+            // Fallback tanpa ekstensi GD: JPEG 1x1 piksel yang tetap valid.
+            $contents = (string) base64_decode(
+                '/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////2wBDAf//////////////////////////////////////////////////////////////////////////////////////wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAf/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIQAxAAAAF//8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABBQJ//8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAgBAwEBPwF//8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAgBAgEBPwF//8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQAGPwJ//8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPyF//9oADAMBAAIAAwAAABD/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oACAEDAQE/EH//xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oACAECAQE/EH//xAAUEAEAAAAAAAAAAAAAAAAAAAAA/9oACAEBAAE/EH//2Q=='
+            );
+        }
+
+        $disk->put($path, $contents);
     }
 
     private function notify(User $user, string $type, string $title, string $body, string $at): void

@@ -36,12 +36,12 @@ class OwnerOperationsTest extends TestCase
         Carbon::setTestNow('2027-03-10 08:00:00');
 
         $this->owner = User::create([
-            'role' => User::ROLE_OWNER, 'name' => 'Pemilik', 'phone' => '0811',
+            'role' => User::ROLE_OWNER, 'name' => 'Pemilik', 'phone' => '081100000011',
             'password' => bin2hex(random_bytes(8)), 'is_active' => true, 'must_change_password' => false,
         ]);
 
         [$this->tenant] = User::createTenant([
-            'name' => 'Budi', 'phone' => '0822', 'password' => bin2hex(random_bytes(8)), 'occupation' => 'Mahasiswa',
+            'name' => 'Budi', 'phone' => '082200000022', 'password' => bin2hex(random_bytes(8)), 'occupation' => 'Mahasiswa',
             'emergency_name' => 'Ibu', 'emergency_relation' => 'Ibu', 'emergency_phone' => '0833',
         ]);
 
@@ -67,15 +67,15 @@ class OwnerOperationsTest extends TestCase
     public function test_crud_penyewa_riwayat_dan_aktivasi(): void
     {
         $created = $this->postJson('/api/v1/owner/tenants', [
-            'name' => 'Siti', 'phone' => '0844', 'occupation' => 'Karyawan',
+            'name' => 'Siti', 'phone' => '084400000044', 'occupation' => 'Karyawan',
             'emergency_name' => 'Ayah', 'emergency_relation' => 'Ayah', 'emergency_phone' => '0855',
         ])->assertCreated()->assertJsonPath('data.must_change_password', true);
 
         // Password sementara dibuat backend dan bisa dipakai login.
-        $siti = User::where('phone', '0844')->firstOrFail();
+        $siti = User::where('phone', '084400000044')->firstOrFail();
         $this->assertTrue(password_verify($created->json('data.temporary_password'), $siti->password));
 
-        $this->postJson('/api/v1/owner/tenants', ['name' => 'X', 'phone' => '0844'])
+        $this->postJson('/api/v1/owner/tenants', ['name' => 'X', 'phone' => '084400000044'])
             ->assertStatus(422)->assertJsonValidationErrors(['phone', 'occupation']);
 
         $this->getJson('/api/v1/owner/tenants?q=bud')->assertOk()
@@ -85,7 +85,7 @@ class OwnerOperationsTest extends TestCase
         $this->putJson("/api/v1/owner/tenants/{$this->tenant->id}", ['name' => 'Budi S', 'occupation' => 'Dosen'])
             ->assertOk()->assertJsonPath('data.name', 'Budi S')->assertJsonPath('data.occupation', 'Dosen');
 
-        $this->putJson("/api/v1/owner/tenants/{$this->tenant->id}", ['phone' => '0844'])->assertStatus(422);
+        $this->putJson("/api/v1/owner/tenants/{$this->tenant->id}", ['phone' => '084400000044'])->assertStatus(422);
 
         $this->getJson("/api/v1/owner/tenants/{$this->tenant->id}")->assertOk()
             ->assertJsonPath('data.active_occupancy.room.room_type.name', 'AC');
@@ -212,5 +212,13 @@ class OwnerOperationsTest extends TestCase
         foreach (['/api/v1/owner/dashboard', '/api/v1/owner/tenants', '/api/v1/owner/settings', '/api/v1/owner/reports/payments'] as $url) {
             $this->getJson($url)->assertForbidden();
         }
+    }
+
+    public function test_nomor_hp_penyewa_baru_harus_berformat_08(): void
+    {
+        // AUDIT-009: nomor seperti "123" sebelumnya lolos.
+        $this->postJson('/api/v1/owner/tenants', ['name' => 'X', 'phone' => '123'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('phone');
     }
 }

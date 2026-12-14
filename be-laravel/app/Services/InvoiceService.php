@@ -108,6 +108,13 @@ class InvoiceService
             ->max(fn (Invoice $invoice) => $invoice->period_end->toDateString());
     }
 
+    /** Akhir periode tagihan terakhir yang sudah diterbitkan (lunas atau belum). */
+    public function currentPeriodEnd(Occupancy $occupancy): ?string
+    {
+        return $this->chainInvoices($occupancy)
+            ->max(fn (Invoice $invoice) => $invoice->period_end->toDateString());
+    }
+
     /**
      * Nomor tagihan dengan format INV-YYYYMM-XXXX, sama seperti yang dipakai
      * pada pembatalan dan penerbitan ulang tagihan.
@@ -185,7 +192,8 @@ class InvoiceService
             'Tagihan baru terbit',
             "Tagihan {$invoice->number} periode {$start->format('d/m/Y')} - {$end->format('d/m/Y')} sebesar "
                 .Notifier::rupiah($amount).', jatuh tempo '.$start->format('d/m/Y').'.',
-            "invoice-issued:{$invoice->id}"
+            "invoice-issued:{$invoice->id}",
+            ['invoice_id' => $invoice->id],
         );
 
         return $invoice;

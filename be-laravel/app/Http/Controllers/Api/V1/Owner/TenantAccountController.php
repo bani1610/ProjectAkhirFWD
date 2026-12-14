@@ -83,7 +83,7 @@ class TenantAccountController extends Controller
 
         $validated = $request->validate([
             'name' => ['sometimes', 'required', 'string', 'max:100'],
-            'phone' => ['sometimes', 'required', 'string', 'max:20', Rule::unique('users', 'phone')->ignore($tenant->id)],
+            'phone' => ['sometimes', 'required', 'string', 'max:20', 'regex:/^08[0-9]{8,13}$/', Rule::unique('users', 'phone')->ignore($tenant->id)],
             'occupation' => ['sometimes', 'required', 'string', 'max:100'],
             'emergency_name' => ['sometimes', 'required', 'string', 'max:100'],
             'emergency_relation' => ['sometimes', 'required', 'string', 'max:50'],

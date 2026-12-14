@@ -19,6 +19,7 @@ class AppNotification extends Model
         'event_key',
         'title',
         'body',
+        'data',
         'read_at',
         'wa_status',
         'wa_attempts',
@@ -27,6 +28,7 @@ class AppNotification extends Model
     protected function casts(): array
     {
         return [
+            'data' => 'array',
             'read_at' => 'datetime',
             'wa_attempts' => 'integer',
         ];

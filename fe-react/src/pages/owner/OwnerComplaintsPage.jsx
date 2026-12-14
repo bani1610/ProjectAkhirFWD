@@ -194,6 +194,15 @@ export default function OwnerComplaintsPage() {
   );
   const canSubmit = hasStatusChange || Boolean(form.comment.trim());
 
+  useEffect(() => {
+    const target = window.location.hash?.slice(1);
+    if (!target) return;
+    const element = document.getElementById(target);
+    if (element) {
+      setTimeout(() => element.scrollIntoView({ block: 'center', behavior: 'smooth' }), 50);
+    }
+  }, [complaints]);
+
   return (
     <>
       <header className="flex flex-wrap items-end justify-between gap-5 border-b border-[#E5E1D8] pb-6">
@@ -290,7 +299,7 @@ export default function OwnerComplaintsPage() {
               const urgent = c.urgency === 'emergency' && isOpen;
 
               return (
-                <li key={c.id}>
+                <li key={c.id} id={`complaint-${c.id}`} className="scroll-mt-24">
                   <article
                     className={`grid gap-x-6 gap-y-3 py-6 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start ${
                       urgent ? 'border-l-4 border-[#B42318] pl-4' : ''
@@ -475,6 +484,29 @@ export default function OwnerComplaintsPage() {
                     <p className={field.hint}>Isi catatan dan tindakan perbaikan sebelum menyelesaikan tiket.</p>
                   )}
                 </div>
+                {(selected.comments || []).length > 0 && (
+                  <div>
+                    <h3 className="text-sm font-semibold text-[#112A1C]">Riwayat diskusi</h3>
+                    <ul className="mt-2 space-y-2">
+                      {(selected.comments || []).map((comment) => (
+                        <li
+                          key={comment.id}
+                          className={`border-l-2 py-0.5 pl-3 text-sm text-[#112A1C] ${
+                            comment.role === 'owner' ? 'border-[#14532D]' : 'border-[#CFC9BC]'
+                          }`}
+                        >
+                          <span className="font-semibold">{comment.author}: </span>
+                          <span>{comment.body}</span>
+                          {comment.created_at && (
+                            <span className="ml-2 text-xs text-[#7A867E]">
+                              {formatDate(comment.created_at)}
+                            </span>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
                 <div>
                   <label htmlFor="complaint-comment" className={field.label}>
                     Pesan untuk penghuni <span className="font-normal text-[#7A867E]">(opsional)</span>

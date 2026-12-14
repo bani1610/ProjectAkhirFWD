@@ -51,7 +51,8 @@ class BillingReminders
                 'Pilih periode bayar berikutnya',
                 'Periode baru mulai '.Carbon::parse($start)->format('d/m/Y').'. Pilih 1, 6, atau 12 bulan paling lambat '
                     .Carbon::parse($start)->subDays(15)->format('d/m/Y').'. Jika tidak memilih, periode sebelumnya dipakai.',
-                "period-choice:{$start}"
+                "period-choice:{$start}",
+                ['occupancy_id' => $occupancy->id],
             );
             $count++;
         });
@@ -79,7 +80,8 @@ class BillingReminders
                 "Tagihan jatuh tempo {$when}",
                 "Tagihan {$invoice->number} sebesar ".Notifier::rupiah($invoice->amount)
                     .' jatuh tempo '.$invoice->due_date->format('d/m/Y').'.',
-                "due:{$invoice->id}:H-{$milestone}"
+                "due:{$invoice->id}:H-{$milestone}",
+                ['invoice_id' => $invoice->id],
             );
             $count++;
         }
@@ -108,13 +110,15 @@ class BillingReminders
                 'invoice_overdue',
                 'Tagihan terlambat',
                 "Tagihan {$invoice->number} sebesar {$amount} sudah terlambat {$late} hari. Segera lakukan pembayaran.",
-                $key
+                $key,
+                ['invoice_id' => $invoice->id],
             );
             $this->notifier->toOwners(
                 'invoice_overdue',
                 "Tagihan {$tenant->name} terlambat",
                 "Kamar {$invoice->occupancy->room->number}: tagihan {$invoice->number} sebesar {$amount} terlambat {$late} hari.",
-                $key
+                $key,
+                ['invoice_id' => $invoice->id],
             );
             $count++;
         }

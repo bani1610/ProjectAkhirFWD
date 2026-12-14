@@ -62,7 +62,7 @@ class TenantBillingTest extends TestCase
         Sanctum::actingAs($this->owner);
 
         return $this->postJson('/api/v1/owner/occupancies', array_merge([
-            'name' => 'Budi', 'phone' => '0822', 'password' => bin2hex(random_bytes(8)),
+            'name' => 'Budi', 'phone' => '082200000022', 'password' => bin2hex(random_bytes(8)),
             'occupation' => 'Mahasiswa', 'emergency_name' => 'Ibu Budi',
             'emergency_relation' => 'Ibu', 'emergency_phone' => '0833',
             'room_id' => $this->room->id, 'start_date' => '2027-01-15',
@@ -74,7 +74,7 @@ class TenantBillingTest extends TestCase
     {
         $this->onboard()->assertCreated();
 
-        $tenant = User::where('phone', '0822')->firstOrFail();
+        $tenant = User::where('phone', '082200000022')->firstOrFail();
         $this->assertTrue($tenant->must_change_password);
         $this->assertSame('Mahasiswa', $tenant->tenantProfile->occupation);
 
@@ -93,7 +93,7 @@ class TenantBillingTest extends TestCase
 
         $this->onboard(['next_period_months' => 6])->assertStatus(422);
 
-        $this->assertDatabaseMissing('users', ['phone' => '0822']);
+        $this->assertDatabaseMissing('users', ['phone' => '082200000022']);
         $this->assertSame(0, Occupancy::count());
         $this->assertSame(Room::STATUS_VACANT, $this->room->fresh()->status);
     }
@@ -104,7 +104,7 @@ class TenantBillingTest extends TestCase
 
         $this->onboard()->assertStatus(409);
 
-        $this->assertDatabaseMissing('users', ['phone' => '0822']);
+        $this->assertDatabaseMissing('users', ['phone' => '082200000022']);
     }
 
     public function test_siklus_tanggal_31_tidak_bergeser_permanen(): void
@@ -184,7 +184,7 @@ class TenantBillingTest extends TestCase
         Setting::put('kost_rules', 'Jam malam 22.00');
         Setting::put('bank_name', 'BCA');
 
-        $tenant = User::where('phone', '0822')->firstOrFail();
+        $tenant = User::where('phone', '082200000022')->firstOrFail();
         $tenant->update(['must_change_password' => false]);
         Sanctum::actingAs($tenant);
 
@@ -246,7 +246,7 @@ class TenantBillingTest extends TestCase
         $this->getJson('/api/v1/owner/invoices')->assertOk();
 
         $this->onboard()->assertCreated();
-        $tenant = User::where('phone', '0822')->firstOrFail();
+        $tenant = User::where('phone', '082200000022')->firstOrFail();
         $tenant->update(['must_change_password' => false]);
         Sanctum::actingAs($tenant);
         $this->getJson('/api/v1/owner/invoices')->assertForbidden();

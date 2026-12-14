@@ -11,13 +11,25 @@ const NOTIFICATION_ROUTES = {
   },
 };
 
-export function getNotificationPath(type, role) {
+/**
+ * Menentukan halaman (dan item) tujuan notifikasi.
+ * Data konteks dari backend dipakai untuk menambahkan anchor item.
+ */
+export function getNotificationPath(type, role, notification = null) {
   const routes = NOTIFICATION_ROUTES[role];
 
   if (!routes) return '/';
-  if (type?.startsWith('complaint_')) return routes.complaints;
+
+  const data = notification?.data || {};
+  const anchor = data.complaint_id
+    ? `#complaint-${data.complaint_id}`
+    : data.invoice_id
+      ? `#invoice-${data.invoice_id}`
+      : '';
+
+  if (type?.startsWith('complaint_')) return routes.complaints + anchor;
   if (type?.startsWith('reservation_') && role === 'owner') return '/owner/penghuni';
-  if (type?.startsWith('invoice_') || type?.startsWith('payment_')) return routes.billing;
+  if (type?.startsWith('invoice_') || type?.startsWith('payment_')) return routes.billing + anchor;
 
   return routes.dashboard;
 }

@@ -79,8 +79,8 @@ export default function OwnerSettingsPage() {
     try {
       // HouseRuleManagementController@update membutuhkan field `rules` (required|string|max:10000)
       await api.put('/owner/house-rules', { rules: settings.kost_rules });
-      await api.put('/owner/settings', settings).catch(() => null);
-      notify('Peraturan kost berhasil disimpan!');
+      await api.put('/owner/settings', settings);
+      notify('Pengaturan kost berhasil disimpan.');
     } catch (err) {
       const firstErr = Object.values(err?.response?.data?.errors || {}).flat()[0];
       notify(firstErr || err?.response?.data?.message || 'Gagal menyimpan pengaturan kost.');
