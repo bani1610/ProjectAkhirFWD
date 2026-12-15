@@ -88,15 +88,17 @@ class PaymentService
      */
     public function verify(Payment $payment, string $decision, ?string $reason, User $owner): Payment
     {
-        if ($payment->status !== Payment::STATUS_PENDING) {
-            throw ApiException::conflict(
-                'Pembayaran ini sudah diproses sebelumnya.',
-                'PAYMENT_ALREADY_PROCESSED',
-            );
-        }
-
         $verified = DB::transaction(function () use ($payment, $decision, $reason, $owner): Payment {
             $payment = Payment::query()->whereKey($payment->id)->lockForUpdate()->firstOrFail();
+
+            // Diperiksa setelah lock: dua keputusan yang masuk bersamaan tidak saling menimpa.
+            if ($payment->status !== Payment::STATUS_PENDING) {
+                throw ApiException::conflict(
+                    'Pembayaran ini sudah diproses sebelumnya.',
+                    'PAYMENT_ALREADY_PROCESSED',
+                );
+            }
+
             $invoice = Invoice::query()->whereKey($payment->invoice_id)->lockForUpdate()->firstOrFail();
 
             if ($decision === 'accept') {
