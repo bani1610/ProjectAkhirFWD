@@ -10,7 +10,7 @@ class OwnerSeeder extends Seeder
 {
     public function run(): void
     {
-        $password = env('OWNER_PASSWORD', 'password');
+        $password = env('OWNER_PASSWORD', '@Siapakeye12');
 
         // Nilai bawaan "password" ada di .env.example, jadi ikut ditolak di produksi.
         throw_if(
@@ -21,7 +21,7 @@ class OwnerSeeder extends Seeder
 
         // firstOrCreate: seed ulang tidak menimpa password owner yang sudah diganti.
         User::firstOrCreate(
-            ['phone' => env('OWNER_PHONE', '081200000001')],
+            ['phone' => env('OWNER_PHONE', '085158658225')],
             [
                 'role' => User::ROLE_OWNER,
                 'name' => env('OWNER_NAME', 'Pemilik KostKuy'),
