@@ -6,6 +6,7 @@ import { LoadingState } from '../../components/states';
 import Modal from '../../components/owner/Modal';
 import { formatDate } from '../../lib/format';
 import { btn, field } from '../../components/owner/modalStyles';
+import FilterChips from '../../components/FilterChips';
 
 const headingFont = "font-sans";
 const focusRing =
@@ -210,22 +211,29 @@ export default function OwnerBillsPage() {
               onChange={(e) => setSearch(e.target.value)}
               className={`${filterField} w-full sm:w-80`}
             />
-            <label htmlFor="filter-status-tagihan" className="sr-only">Filter status</label>
-            <select
-              id="filter-status-tagihan"
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className={filterField}
-            >
-              <option value="all">Semua status</option>
-              <option value="pending_verification">Menunggu verifikasi</option>
-              <option value="unpaid">Belum bayar</option>
-              <option value="overdue">Terlambat</option>
-              <option value="paid">Lunas</option>
-              <option value="cancelled">Dibatalkan</option>
-            </select>
           </div>
         </div>
+        <FilterChips
+          label="Filter status tagihan"
+          className="mt-4"
+          value={statusFilter}
+          onChange={setStatusFilter}
+          options={[
+            { value: 'all', label: 'Semua', count: invoices.length },
+            ...[
+              ['pending_verification', 'Menunggu verifikasi', true],
+              ['overdue', 'Terlambat', true],
+              ['unpaid', 'Belum bayar'],
+              ['paid', 'Lunas'],
+              ['cancelled', 'Dibatalkan'],
+            ].map(([value, label, alert]) => ({
+              value,
+              label,
+              alert,
+              count: invoices.filter((inv) => inv.status === value).length,
+            })),
+          ]}
+        />
 
         <p className="mt-2 hidden text-xs text-[#5F6B63] md:block lg:hidden">Geser tabel ke samping untuk melihat kolom lain.</p>
         <div className={`mt-2 overflow-hidden lg:mt-4 ${panel}`}>

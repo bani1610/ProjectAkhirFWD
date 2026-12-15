@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { api, openFile } from '../../lib/api';
 import { formatDate, getSafeApiError } from '../../lib/format';
+import { compressImage } from '../../lib/compressImage';
 import { isAuthenticated } from '../../services/auth';
 import { useNavigate } from 'react-router-dom';
 import { LoadingState, ErrorState, EmptyState } from '../../components/states';
@@ -95,30 +96,56 @@ export default function TenantComplaintsPage() {
 
   const handleCreateComplaint = async (e) => {
     e.preventDefault();
-    if (submitting) return;
+    if (submitting || busyRef.current) return;
+    busyRef.current = true;
     setSubmitting(true);
     setActionError('');
     setCreated(false);
+    const startedAt = Date.now();
+    const finishCreated = () => {
+      setShowForm(false);
+      setCreated(true);
+      setForm({ category: 'damage', facility_id: '', urgency: 'normal', title: '', description: '', photos: [] });
+    };
     try {
+      const photos = await Promise.all(Array.from(form.photos).slice(0, 3).map(compressImage));
       const fd = new FormData();
       fd.append('category', form.category);
       if (form.facility_id) fd.append('facility_id', form.facility_id);
       fd.append('urgency', form.urgency);
       fd.append('title', form.title);
       fd.append('description', form.description);
-      Array.from(form.photos)
-        .slice(0, 3)
-        .forEach((file) => fd.append('photos[]', file));
+      photos.forEach((file) => fd.append('photos[]', file));
       const res = await api.post('/tenant/complaints', fd, {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
       if (res.data?.data) {
         setComplaints((prev) => [res.data.data, ...prev]);
       }
-      setShowForm(false);
-      setCreated(true);
-      setForm({ category: 'damage', facility_id: '', urgency: 'normal', title: '', description: '', photos: [] });
+      finishCreated();
     } catch (err) {
+      // Koneksi putus atau server lambat (tanpa jawaban 4xx): keluhan bisa saja sudah
+      // tersimpan. Muat ulang daftar dan cek sebelum menyatakan gagal.
+      const status = err?.response?.status;
+      if (!status || status >= 500) {
+        try {
+          const res = await api.get('/tenant/complaints');
+          const list = res.data?.data?.complaints || [];
+          const saved = list.find(
+            (c) =>
+              c.title === form.title &&
+              c.description === form.description &&
+              new Date(c.created_at).getTime() >= startedAt - 60_000
+          );
+          if (saved) {
+            setComplaints(list);
+            finishCreated();
+            return;
+          }
+        } catch {
+          // Tetap tampilkan pesan gagal di bawah.
+        }
+      }
       setActionError(
         getSafeApiError(
           err,
@@ -126,6 +153,7 @@ export default function TenantComplaintsPage() {
         )
       );
     } finally {
+      busyRef.current = false;
       setSubmitting(false);
     }
   };
@@ -250,13 +278,20 @@ export default function TenantComplaintsPage() {
           onSubmit={handleCreateComplaint}
           className={`${panel} ${panelBody} mt-3 space-y-5`}
         >
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className={`grid gap-4 ${form.category === 'other' ? 'sm:grid-cols-2' : 'sm:grid-cols-3'}`}>
             <div>
               <label htmlFor="keluhan-kategori" className={labelClass}>Kategori</label>
               <select
                 id="keluhan-kategori"
                 value={form.category}
-                onChange={(e) => setForm({ ...form, category: e.target.value })}
+                // Kategori Lainnya tidak butuh fasilitas; pilihan lama dikosongkan.
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    category: e.target.value,
+                    facility_id: e.target.value === 'other' ? '' : form.facility_id,
+                  })
+                }
                 className={fieldClass}
               >
                 <option value="damage">Kerusakan</option>
@@ -266,15 +301,18 @@ export default function TenantComplaintsPage() {
                 <option value="other">Lainnya</option>
               </select>
             </div>
+            {/* Server mewajibkan fasilitas kecuali kategori Lainnya, jadi field hanya muncul saat perlu. */}
+            {form.category !== 'other' && (
             <div>
-              <label htmlFor="keluhan-fasilitas" className={labelClass}>Fasilitas terkait</label>
+              <label htmlFor="keluhan-fasilitas" className={labelClass}>Apa yang bermasalah?</label>
               <select
                 id="keluhan-fasilitas"
+                required
                 value={form.facility_id}
                 onChange={(e) => setForm({ ...form, facility_id: e.target.value })}
                 className={fieldClass}
               >
-                <option value="">Tidak ada / lainnya</option>
+                <option value="" disabled>Pilih barang atau fasilitas</option>
                 {facilities.map((f) => (
                   <option key={f.id} value={f.id}>
                     {f.name} ({f.scope === 'room' ? 'Kamar' : 'Bersama'})
@@ -282,6 +320,7 @@ export default function TenantComplaintsPage() {
                 ))}
               </select>
             </div>
+            )}
             <div>
               <label htmlFor="keluhan-urgensi" className={labelClass}>Seberapa mendesak?</label>
               <select
@@ -296,7 +335,7 @@ export default function TenantComplaintsPage() {
             </div>
           </div>
           <div>
-            <label htmlFor="keluhan-judul" className={labelClass}>Judul keluhan</label>
+            <label htmlFor="keluhan-judul" className={labelClass}>Judul keluhan (singkat)</label>
             <input
               id="keluhan-judul"
               type="text"
@@ -309,14 +348,14 @@ export default function TenantComplaintsPage() {
             />
           </div>
           <div>
-            <label htmlFor="keluhan-deskripsi" className={labelClass}>Deskripsi</label>
+            <label htmlFor="keluhan-deskripsi" className={labelClass}>Ceritakan masalahnya</label>
             <textarea
               id="keluhan-deskripsi"
               required
               rows={3}
               value={form.description}
               onChange={(e) => setForm({ ...form, description: e.target.value })}
-              placeholder="Jelaskan kondisi atau kronologi kendalanya"
+              placeholder="Contoh: Sejak kemarin malam kipas berbunyi keras di kecepatan 2 dan 3."
               className={fieldClass}
             />
           </div>
@@ -333,7 +372,9 @@ export default function TenantComplaintsPage() {
               className={fieldClass}
             />
             <p id="bantuan-keluhan-foto" className="mt-1 text-xs text-[#5F6B63]">
-              Pilih 1–3 foto, maksimal 5 MB per foto. Foto keempat dan seterusnya tidak dikirim.
+              {form.photos.length > 0
+                ? `${Math.min(form.photos.length, 3)} foto dipilih${form.photos.length > 3 ? ' (hanya 3 pertama yang dikirim)' : ''}.`
+                : 'Foto langsung dari kamera HP boleh, ukurannya diperkecil otomatis.'}
             </p>
           </div>
           {/* Galat tepat di atas tombol kirim agar terlihat di ponsel. */}

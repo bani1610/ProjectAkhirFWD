@@ -18,6 +18,18 @@ const INVOICE_STATUS = {
   pending_verification: { label: 'Menunggu verifikasi', dot: 'bg-[#C27803]' },
   overdue: { label: 'Terlambat', dot: 'bg-[#B42318]' },
 };
+// "5 hari lagi" / "hari ini" / "terlambat 2 hari": lebih mudah dipahami daripada tanggal saja.
+const dueHint = (due) => {
+  const match = String(due || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!match) return null;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const days = Math.round((new Date(+match[1], +match[2] - 1, +match[3]) - today) / 86_400_000);
+  if (days > 0) return { text: `${days} hari lagi`, late: false };
+  if (days === 0) return { text: 'hari ini', late: true };
+  return { text: `terlambat ${-days} hari`, late: true };
+};
+
 const invoiceStatusOf = (status) =>
   INVOICE_STATUS[status] ?? { label: 'Lunas', dot: 'bg-[#14532D]' };
 
@@ -170,23 +182,13 @@ export default function TenantDashboardPage() {
             </div>
             {Number(data.occupancy?.rent_credit_balance) > 0 && (
               <div>
-                <dt className="text-[#5F6B63]">Kredit sewa tersisa</dt>
+                <dt className="text-[#5F6B63]">Saldo sewa (memotong tagihan berikutnya)</dt>
                 <dd className="mt-0.5 font-semibold tabular-nums text-[#112A1C]">
                   {formatRp(data.occupancy.rent_credit_balance)}
                 </dd>
               </div>
             )}
           </dl>
-          <div className="mt-5 flex flex-wrap gap-3">
-            <Link to="/penghuni/tagihan" className={primaryButton}>
-              {invoice && invoice.status !== 'pending_verification'
-                ? 'Bayar atau unggah bukti'
-                : 'Lihat tagihan'}
-            </Link>
-            <Link to="/penghuni/keluhan" className={secondaryButton}>
-              Buat keluhan
-            </Link>
-          </div>
         </header>
 
         {/* Tagihan aktif */}
@@ -219,7 +221,14 @@ export default function TenantDashboardPage() {
                   </div>
                   <div className="flex flex-wrap gap-x-3">
                     <dt className="w-44 shrink-0 text-[#5F6B63]">Jatuh tempo</dt>
-                    <dd className="font-semibold text-[#112A1C]">{formatDateOnly(invoice.due_date)}</dd>
+                    <dd className="font-semibold text-[#112A1C]">
+                      {formatDateOnly(invoice.due_date)}
+                      {invoice.status !== 'pending_verification' && dueHint(invoice.due_date) && (
+                        <span className={`ml-2 font-medium ${dueHint(invoice.due_date).late ? 'text-[#B42318]' : 'text-[#5F6B63]'}`}>
+                          ({dueHint(invoice.due_date).text})
+                        </span>
+                      )}
+                    </dd>
                   </div>
                 </dl>
               </div>
@@ -235,7 +244,7 @@ export default function TenantDashboardPage() {
             </div>
           ) : (
             <p className={`${panel} ${panelBody} mt-3 text-sm text-[#4B5850]`}>
-              Tidak ada tagihan yang perlu dibayar saat ini. Riwayat dan kuitansi tersedia di menu Tagihan.
+              Semua tagihan sudah lunas. Riwayat dan kuitansi ada di menu Tagihan.
             </p>
           )}
         </section>
@@ -246,7 +255,7 @@ export default function TenantDashboardPage() {
             Lama sewa berikutnya
           </h2>
           <p className="mt-1 text-sm text-[#4B5850]">
-            Pilih lama sewa yang Anda inginkan untuk tagihan berikutnya.
+            Mau bayar untuk berapa bulan ke depan? Pilihan ini dipakai saat tagihan berikutnya dibuat.
           </p>
 
           <div className={`${panel} ${panelBody} mt-3`}>
@@ -280,7 +289,12 @@ export default function TenantDashboardPage() {
                       </span>
                     )}
                   </span>
-                  <span className="mt-0.5 block text-xs tabular-nums text-[#4B5850]">{formatRp(p.price)}</span>
+                  <span className="mt-0.5 block text-xs tabular-nums text-[#4B5850]">
+                    {formatRp(p.price)}
+                    {p.period_months > 1 && (
+                      <span className="block text-[#5F6B63]">≈ {formatRp(Math.round(p.price / p.period_months))}/bulan</span>
+                    )}
+                  </span>
                 </button>
               );
             })}
@@ -334,7 +348,7 @@ export default function TenantDashboardPage() {
         </p>
         <div className="mt-5 flex flex-col items-start gap-3">
           <Link to="/penghuni/keluhan" className={primaryButton}>
-            Lihat keluhan
+            Lihat atau buat keluhan
           </Link>
           <Link
             to="/penghuni/kamar"

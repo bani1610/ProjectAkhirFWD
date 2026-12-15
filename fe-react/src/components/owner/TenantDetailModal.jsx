@@ -144,7 +144,7 @@ export default function TenantDetailModal({ tenantId, notify, onClose, onChanged
 
   const tabs = [
     { id: 'profile', label: 'Profil' },
-    ...(occ ? [{ id: 'deposit', label: 'Kredit sewa' }] : []),
+    ...(occ ? [{ id: 'deposit', label: 'Saldo sewa' }] : []),
     { id: 'history', label: 'Riwayat hunian', count: history.length },
   ];
 
@@ -322,7 +322,7 @@ export default function TenantDetailModal({ tenantId, notify, onClose, onChanged
         <div className="space-y-5">
           <div className="grid grid-cols-2 gap-px rounded-xl overflow-hidden border border-[#ECE8DF] bg-[#ECE8DF]">
             <div className="bg-[#FBFAF7] px-4 py-3">
-              <p className="text-[12.5px] text-[#5F6B63]">Saldo kredit sewa</p>
+              <p className="text-[12.5px] text-[#5F6B63]">Saldo sewa</p>
               <p className="text-[18px] font-semibold text-[#112A1C] tabular-nums mt-0.5">{formatRp(occ.rent_credit_balance)}</p>
             </div>
             <div className="bg-[#FBFAF7] px-4 py-3">

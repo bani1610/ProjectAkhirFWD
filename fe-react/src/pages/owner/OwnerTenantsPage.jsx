@@ -7,6 +7,8 @@ import { panel, panelList, panelRow } from '../../components/surface';
 import { LoadingState } from '../../components/states';
 import Modal from '../../components/owner/Modal';
 import { btn, field } from '../../components/owner/modalStyles';
+import { compressImage } from '../../lib/compressImage';
+import FilterChips from '../../components/FilterChips';
 
 // Tanggal lokal (WIB), bukan UTC: toISOString() mundur sehari sebelum pukul 07.00.
 const todayLocal = () => new Date().toLocaleDateString('en-CA');
@@ -167,7 +169,7 @@ export default function OwnerTenantsPage() {
       fd.append('start_date', onboardForm.start_date);
       fd.append('next_period_months', onboardForm.period_months);
       if (onboardForm.reservation_id) fd.append('reservation_id', onboardForm.reservation_id);
-      if (onboardForm.photo) fd.append('photo', onboardForm.photo);
+      if (onboardForm.photo) fd.append('photo', await compressImage(onboardForm.photo));
 
       await api.post('/owner/occupancies', fd, {
         headers: { 'Content-Type': 'multipart/form-data' },
@@ -303,7 +305,7 @@ export default function OwnerTenantsPage() {
             Penyewa
           </h1>
           <p className="mt-2 max-w-prose text-sm leading-relaxed text-[#4B5850]">
-            Tinjau reservasi DP, tempatkan penyewa, proses pindah kamar, dan pantau saldo kredit sewa.
+            Tinjau reservasi DP, tempatkan penyewa, proses pindah kamar, dan pantau saldo sewa penyewa.
           </p>
         </div>
         <button
@@ -324,7 +326,7 @@ export default function OwnerTenantsPage() {
       {reservations.length > 0 && (
         <section aria-labelledby="reservasi-kamar" className="mt-8">
           <h2 id="reservasi-kamar" className={`${headingFont} text-xl font-bold text-[#112A1C]`}>Reservasi kamar</h2>
-          <p className="mt-1 text-sm text-[#5F6B63]">DP yang sudah dibayar akan menjadi kredit pada tagihan sewa.</p>
+          <p className="mt-1 text-sm text-[#5F6B63]">DP yang sudah dibayar otomatis memotong tagihan sewa pertama.</p>
           <ul className={`mt-3 ${panel} ${panelList}`}>
             {reservations.map((reservation) => {
               const status = RESERVATION_STATUS[reservation.status] ?? RESERVATION_STATUS.pending;
@@ -394,20 +396,24 @@ export default function OwnerTenantsPage() {
               onChange={(e) => setSearch(e.target.value)}
               className={`${filterField} w-full sm:w-80`}
             />
-            <label htmlFor="filter-status-penyewa" className="sr-only">Filter status hunian</label>
-            <select
-              id="filter-status-penyewa"
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className={filterField}
-            >
-              <option value="all">Semua status</option>
-              <option value="active">Aktif</option>
-              <option value="moved">Pindah kamar</option>
-              <option value="ended">Sudah keluar</option>
-            </select>
           </div>
         </div>
+        <FilterChips
+          label="Filter status penyewa"
+          className="mt-4"
+          value={statusFilter}
+          onChange={setStatusFilter}
+          options={[
+            ['active', 'Masih tinggal'],
+            ['moved', 'Pindah kamar'],
+            ['ended', 'Sudah keluar'],
+            ['all', 'Semua'],
+          ].map(([value, label]) => ({
+            value,
+            label,
+            count: value === 'all' ? occupancies.length : occupancies.filter((o) => o.status === value).length,
+          }))}
+        />
 
         <p className="mt-2 hidden text-xs text-[#5F6B63] md:block lg:hidden">Geser tabel ke samping untuk melihat kolom lain.</p>
         <div className={`mt-2 overflow-hidden lg:mt-4 ${panel}`}>
@@ -424,7 +430,7 @@ export default function OwnerTenantsPage() {
                 <th scope="col" className="py-3 pl-4 pr-3 font-medium sm:pl-5">Penyewa</th>
                 <th scope="col" className="px-3 py-3 font-medium">Pekerjaan dan kontak darurat</th>
                 <th scope="col" className="px-3 py-3 font-medium">Kamar</th>
-                <th scope="col" className="px-3 py-3 font-medium">Kredit sewa</th>
+                <th scope="col" className="px-3 py-3 font-medium">Saldo sewa</th>
                 <th scope="col" className="px-3 py-3 font-medium">Status</th>
                 <th scope="col" className="py-3 pl-3 pr-4 font-medium sm:pr-5 md:max-lg:sticky md:max-lg:right-0 md:max-lg:bg-[#F8F6F1] md:max-lg:shadow-[-6px_0_6px_-6px_rgba(17,42,28,0.2)]">
                   <span className="sr-only">Aksi</span>
@@ -497,7 +503,7 @@ export default function OwnerTenantsPage() {
                       </td>
                       <td className="px-3 py-4 max-md:p-0 max-md:order-5 max-md:col-span-2">
                         <span className="block font-semibold tabular-nums text-[#112A1C]">
-                          <span className="text-xs font-normal text-[#5F6B63] md:hidden">Kredit sewa: </span>
+                          <span className="text-xs font-normal text-[#5F6B63] md:hidden">Saldo sewa: </span>
                           {formatRp(occ.rent_credit_balance)}
                         </span>
                         <span className="mt-0.5 block text-xs text-[#5F6B63] max-md:hidden">
@@ -675,7 +681,7 @@ export default function OwnerTenantsPage() {
                 <div className="rounded-xl border border-[#CFE0D4] bg-[#F0F7F2] p-4 text-[13px] text-[#14532D]">
                   <p className="font-semibold">Kamar {selectedReservation.room?.number} Â· {selectedReservation.period_months} bulan</p>
                   <p className="mt-1">Tanggal masuk: {formatDate(selectedReservation.start_date)} Â· DP reservasi: Rp500.000</p>
-                  <p className="mt-1 text-[12px]">DP akan digunakan untuk tagihan pertama dan saldo berlebih menjadi kredit sewa berikutnya.</p>
+                  <p className="mt-1 text-[12px]">DP langsung memotong tagihan pertama. Kalau DP lebih besar, sisanya jadi saldo untuk tagihan berikutnya.</p>
                 </div>
               ) : vacantRooms.length === 0 ? (
                 <p className="rounded-lg bg-[#FEF6E7] text-[#8A5300] text-[13.5px] px-4 py-3">
@@ -805,17 +811,17 @@ export default function OwnerTenantsPage() {
 
             <div className="rounded-lg border border-[#E5E1D8] bg-[#FBFAF7] p-4">
               <p className="text-[13px] font-semibold text-[#112A1C]">
-                Kredit sewa tersisa: {formatRp(selectedOcc.rent_credit_balance)}
+                Saldo sewa tersisa: {formatRp(selectedOcc.rent_credit_balance)}
               </p>
               <p className="mt-1 text-xs text-[#5F6B63]">
-                Sejak DP reservasi dialihkan menjadi kredit sewa, deposit tidak dicatat sebagai transaksi terpisah.
-                Sisa kredit diselesaikan dengan penyewa saat akhir masa sewa.
+                DP reservasi sudah masuk ke saldo sewa, jadi tidak dicatat lagi sebagai deposit terpisah.
+                Sisa saldo diselesaikan dengan penyewa saat masa sewa berakhir.
               </p>
             </div>
 
             {Number(selectedOcc.rent_credit_balance) > 0 && (
               <p className="rounded-lg bg-[#FEF6E7] px-4 py-3 text-[13px] text-[#8A5300]">
-                Masih ada kredit sewa {formatRp(selectedOcc.rent_credit_balance)}. Kredit tidak hangus otomatis saat sewa diakhiri; selesaikan dengan penyewa secara terpisah.
+                Penyewa masih punya saldo sewa {formatRp(selectedOcc.rent_credit_balance)}. Saldo ini tidak hilang otomatis saat sewa diakhiri, jadi kembalikan atau selesaikan langsung dengan penyewa.
               </p>
             )}
           </form>

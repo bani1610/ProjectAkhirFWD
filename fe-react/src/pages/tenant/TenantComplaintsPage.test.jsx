@@ -44,4 +44,31 @@ describe('tenant complaint replies', () => {
     expect(screen.getByText(/14\.05 WIB/)).toBeInTheDocument()
     await waitFor(() => expect(screen.getByRole('button', { name: 'Kirim' })).toBeEnabled())
   })
+
+  it('treats a dropped connection as success when the complaint was actually saved', async () => {
+    const post = vi.spyOn(api, 'post').mockRejectedValue(new Error('Network Error'))
+    render(
+      <MemoryRouter>
+        <TenantComplaintsPage />
+      </MemoryRouter>,
+    )
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Buat keluhan' }))
+    fireEvent.change(screen.getByLabelText('Kategori'), { target: { value: 'other' } })
+    fireEvent.change(screen.getByLabelText('Judul keluhan (singkat)'), { target: { value: 'Lampu mati' } })
+    fireEvent.change(screen.getByLabelText('Ceritakan masalahnya'), { target: { value: 'Lampu kamar mandi mati.' } })
+    fireEvent.change(screen.getByLabelText('Foto (wajib, 1–3)'), {
+      target: { files: [new File(['x'], 'foto.jpg', { type: 'image/jpeg' })] },
+    })
+
+    // Server sempat menyimpan keluhan meski jawabannya tidak sampai ke browser.
+    const saved = { ...complaint, id: 8, status: 'submitted', title: 'Lampu mati', description: 'Lampu kamar mandi mati.', created_at: new Date().toISOString() }
+    api.get.mockResolvedValue({ data: { data: { complaints: [saved, complaint], facilities: [] } } })
+
+    fireEvent.submit(screen.getByLabelText('Judul keluhan (singkat)').closest('form'))
+
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(1))
+    expect(await screen.findByText(/Keluhan terkirim/)).toBeInTheDocument()
+    expect(screen.queryByText(/belum dapat dikirim/)).not.toBeInTheDocument()
+  })
 })

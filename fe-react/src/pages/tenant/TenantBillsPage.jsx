@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { api, openFile } from '../../lib/api';
 import { formatDateOnly, getSafeApiError } from '../../lib/format';
+import { compressImage } from '../../lib/compressImage';
 import { isAuthenticated } from '../../services/auth';
 import { useNavigate } from 'react-router-dom';
 import { LoadingState, ErrorState, EmptyState } from '../../components/states';
@@ -216,7 +217,7 @@ export default function TenantBillsPage() {
       const fd = new FormData();
       fd.append('amount', selectedInvoice.balance);
       fd.append('paid_at', paidAt);
-      fd.append('proof', proofFile);
+      fd.append('proof', await compressImage(proofFile));
       await api.post(`/tenant/invoices/${selectedInvoice.id}/payments`, fd, {
         headers: { 'Content-Type': 'multipart/form-data' },
         // Jangan biarkan tombol berputar tanpa batas saat koneksi lambat.
@@ -355,7 +356,7 @@ export default function TenantBillsPage() {
               Tagihan sewa
             </h1>
             <p className="mt-2 max-w-prose text-sm leading-relaxed text-[#4B5850]">
-              DP reservasi dan kredit sewa otomatis mengurangi tagihan. Bayar sisanya secara online, atau
+              DP dan saldo sewa otomatis memotong tagihan. Bayar sisanya secara online, atau
               transfer manual lalu unggah buktinya.
             </p>
           </header>
@@ -460,7 +461,7 @@ export default function TenantBillsPage() {
                       )}
                       {creditUsed > 0 && (
                         <p className="mt-2 text-sm text-[#14532D]">
-                          Kredit sewa terpakai: {formatRp(creditUsed)}
+                          Dipotong dari saldo sewa: {formatRp(creditUsed)}
                         </p>
                       )}
                     </div>

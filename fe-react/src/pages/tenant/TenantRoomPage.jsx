@@ -114,12 +114,12 @@ export default function TenantRoomPage() {
         {/* DP/kredit sewa yang masih tersisa */}
         <section aria-labelledby="kredit-sewa" className="pt-7">
           <h2 id="kredit-sewa" className={`${headingFont} text-xl font-bold text-[#112A1C]`}>
-            Kredit sewa
+            Saldo sewa
           </h2>
           <p className={`${panel} ${panelBody} mt-3 text-sm text-[#4B5850]`}>
-            Sisa DP reservasi yang menjadi kredit sewa:{' '}
+            Sisa DP yang belum terpakai:{' '}
             <strong className="tabular-nums text-[#112A1C]">{formatRp(roomData.occupancy?.rent_credit_balance)}</strong>.
-            Kredit ini otomatis mengurangi tagihan berikutnya. Sisa kredit diselesaikan pada akhir masa sewa.
+            Saldo ini otomatis memotong tagihan berikutnya. Kalau masih ada sisa saat masa sewa berakhir, diselesaikan dengan pemilik kost.
           </p>
         </section>
 

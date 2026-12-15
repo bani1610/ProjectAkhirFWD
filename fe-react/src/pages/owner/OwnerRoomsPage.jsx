@@ -7,6 +7,7 @@ import { LoadingState } from '../../components/states';
 import Modal from '../../components/owner/Modal';
 import { formatDate } from '../../lib/format';
 import { btn } from '../../components/owner/modalStyles';
+import FilterChips from '../../components/FilterChips';
 
 const headingFont = "font-sans";
 const focusRing =
@@ -468,21 +469,21 @@ export default function OwnerRoomsPage() {
                 </select>
               </>
             )}
-            <label htmlFor="filter-status-kamar" className="sr-only">Filter status kamar</label>
-            <select
-              id="filter-status-kamar"
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className={filterField}
-            >
-              <option value="all">Semua status ({rooms.length} kamar)</option>
-              <option value="vacant">Kosong ({countVacant})</option>
-              <option value="reserved">Dipesan ({countReserved})</option>
-              <option value="occupied">Terisi ({countOccupied})</option>
-              <option value="maintenance">Perbaikan ({countMaint})</option>
-            </select>
           </div>
         </div>
+        <FilterChips
+          label="Filter status kamar"
+          className="mt-4"
+          value={statusFilter}
+          onChange={setStatusFilter}
+          options={[
+            { value: 'all', label: 'Semua', count: rooms.length },
+            { value: 'vacant', label: 'Kosong', count: countVacant },
+            { value: 'reserved', label: 'Dipesan', count: countReserved },
+            { value: 'occupied', label: 'Terisi', count: countOccupied },
+            { value: 'maintenance', label: 'Perbaikan', count: countMaint },
+          ]}
+        />
 
         {filteredRooms.length === 0 ? (
           <div className={`mt-3 ${panel} py-10 text-center text-sm text-[#5F6B63]`}>Tidak ada kamar yang sesuai filter.</div>

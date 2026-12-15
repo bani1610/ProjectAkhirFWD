@@ -8,6 +8,7 @@ import ActionMenu from '../../components/owner/ActionMenu';
 import ConditionHistoryModal from '../../components/owner/ConditionHistoryModal';
 import PhotoPicker from '../../components/owner/PhotoPicker';
 import { btn } from '../../components/owner/modalStyles';
+import { compressImage } from '../../lib/compressImage';
 
 const headingFont = "font-sans";
 const focusRing =
@@ -264,7 +265,7 @@ export default function OwnerFacilitiesPage() {
       if (baselineForm.photo && recordId) {
         try {
           const fd = new FormData();
-          fd.append('photo', baselineForm.photo);
+          fd.append('photo', await compressImage(baselineForm.photo));
           await api.post(`/owner/rooms/${baselineForm.room_id}/facilities/${recordId}/photo`, fd);
         } catch (photoErr) {
           photoFailed = true;
@@ -356,14 +357,14 @@ export default function OwnerFacilitiesPage() {
               <h2 id="master-fasilitas" className={`${headingFont} text-xl font-bold text-[#112A1C]`}>
                 Daftar fasilitas ({facilities.length})
               </h2>
-              <label htmlFor="filter-cakupan" className="sr-only">Filter cakupan</label>
+              <label htmlFor="filter-cakupan" className="sr-only">Filter letak fasilitas</label>
               <select
                 id="filter-cakupan"
                 value={scopeFilter}
                 onChange={(e) => setScopeFilter(e.target.value)}
                 className={filterField}
               >
-                <option value="all">Semua cakupan</option>
+                <option value="all">Semua letak</option>
                 <option value="room">Kamar</option>
                 <option value="shared">Bersama</option>
               </select>
@@ -374,7 +375,7 @@ export default function OwnerFacilitiesPage() {
                 <thead>
                   <tr className="border-b border-[#E5E1D8] bg-[#F8F6F1] text-[#5F6B63]">
                     <th scope="col" className="py-3 pl-4 pr-3 text-left font-medium sm:pl-5">Fasilitas</th>
-                    <th scope="col" className="px-3 py-3 text-left font-medium">Cakupan</th>
+                    <th scope="col" className="px-3 py-3 text-left font-medium">Letak</th>
                     <th scope="col" className="py-3 pl-3 pr-4 text-right font-medium sm:pr-5">
                       <span className="sr-only">Aksi</span>
                     </th>
@@ -584,7 +585,7 @@ export default function OwnerFacilitiesPage() {
                   />
                 </div>
                 <div className="flex flex-col gap-1.5">
-                  <label htmlFor="facilities-f2" className="text-[13px] font-semibold text-[#112A1C]">Cakupan</label>
+                  <label htmlFor="facilities-f2" className="text-[13px] font-semibold text-[#112A1C]">Letak fasilitas</label>
                   <select id="facilities-f2"
                     value={masterForm.scope}
                     onChange={(e) => setMasterForm({ ...masterForm, scope: e.target.value })}
