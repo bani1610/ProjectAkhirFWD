@@ -1,0 +1,7 @@
+# Ikut tersalin ke dist/ saat build. Semua rute React (/login, /owner/...) dilayani index.html.
+Options -MultiViews -Indexes
+RewriteEngine On
+RewriteCond %{REQUEST_FILENAME} -f [OR]
+RewriteCond %{REQUEST_FILENAME} -d
+RewriteRule ^ - [L]
+RewriteRule ^ index.html [L]

@@ -1,8 +1,9 @@
 import axios from 'axios'
 
-// Dev: /api diteruskan ke Laravel lewat proxy di vite.config.js
+// Dev: VITE_API_URL kosong, /api diteruskan ke Laravel lewat proxy di vite.config.js.
+// Produksi: backend di domain lain, alamatnya diisi di .env.production.
 export const api = axios.create({
-  baseURL: '/api/v1',
+  baseURL: `${import.meta.env.VITE_API_URL ?? ''}/api/v1`,
   headers: { Accept: 'application/json' },
 })
 
