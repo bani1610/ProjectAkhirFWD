@@ -4,6 +4,7 @@ import { formatDate, formatDateOnly, getSafeApiError } from '../../lib/format';
 import { isAuthenticated } from '../../services/auth';
 import { useNavigate } from 'react-router-dom';
 import { LoadingState, ErrorState } from '../../components/states';
+import { panel, panelBody, panelList, panelRow } from '../../components/surface';
 
 // Kondisi fasilitas: titik warna + label, sama gayanya dengan halaman Fasilitas milik pemilik.
 const CONDITIONS = {
@@ -13,9 +14,11 @@ const CONDITIONS = {
 };
 const conditionOf = (status) => CONDITIONS[status] ?? CONDITIONS.damaged;
 
-const headingFont = "font-['Fraunces',Georgia,serif]";
+const headingFont = "font-sans";
+const focusRing =
+  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B6B3A]';
 const formatRp = (value) =>
-  new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(
+  'Rp' + new Intl.NumberFormat('id-ID').format(
     Number(value) || 0
   );
 
@@ -24,6 +27,7 @@ export default function TenantRoomPage() {
   const [roomData, setRoomData] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
+  const [photoError, setPhotoError] = useState('');
 
   useEffect(() => {
     if (!isAuthenticated()) {
@@ -45,11 +49,22 @@ export default function TenantRoomPage() {
   }, [navigate]);
 
   if (loading) {
-    return <LoadingState message="Memuat detail kamar..." />;
+    return <LoadingState />;
   }
 
   if (error) {
-    return <ErrorState message={error} onRetry={() => window.location.reload()} />;
+    return (
+      <>
+        <ErrorState message={error} />
+        <button
+          type="button"
+          onClick={() => window.location.reload()}
+          className={`mt-4 inline-flex min-h-11 cursor-pointer items-center rounded-md border border-[#CFC9BC] px-4 py-2 text-sm font-semibold text-[#112A1C] transition hover:bg-[#F1EDE3] md:h-10 md:min-h-0 md:py-0 ${focusRing}`}
+        >
+          Muat ulang halaman
+        </button>
+      </>
+    );
   }
 
   const room = roomData.occupancy?.room;
@@ -63,7 +78,7 @@ export default function TenantRoomPage() {
     <div className="grid gap-x-14 gap-y-12 lg:grid-cols-[minmax(0,1fr)_21rem]">
       <div>
         {/* Identitas kamar */}
-        <header className="border-b border-[#E5E1D8] pb-6">
+        <header className="page-hero">
           <h1 className={`${headingFont} text-3xl font-bold text-[#112A1C] sm:text-4xl`}>
             Kamar {room?.number}
           </h1>
@@ -75,14 +90,14 @@ export default function TenantRoomPage() {
           )}
           <dl className="mt-5 flex flex-wrap gap-x-12 gap-y-3 text-sm">
             <div>
-              <dt className="text-[#7A867E]">Masuk sejak</dt>
+              <dt className="text-[#5F6B63]">Masuk sejak</dt>
               <dd className="mt-0.5 font-semibold text-[#112A1C]">
                 {formatDateOnly(roomData.occupancy?.start_date) || '-'}
               </dd>
             </div>
             <div>
-              <dt className="text-[#7A867E]">
-                {roomData.occupancy?.paid_until ? 'Sewa aktif sampai' : 'Periode tagihan sampai'}
+              <dt className="text-[#5F6B63]">
+                {roomData.occupancy?.paid_until ? 'Masa sewa aktif hingga' : 'Periode tagihan berlaku hingga'}
               </dt>
               <dd className="mt-0.5 font-semibold text-[#112A1C]">
                 {formatDateOnly(
@@ -90,26 +105,26 @@ export default function TenantRoomPage() {
                 ) || '-'}
               </dd>
               {!roomData.occupancy?.paid_until && roomData.occupancy?.current_period_end && (
-                <dd className="mt-0.5 text-xs text-[#7A867E]">Belum ada pembayaran lunas.</dd>
+                <dd className="mt-0.5 text-xs text-[#5F6B63]">Belum ada pembayaran lunas.</dd>
               )}
             </div>
           </dl>
         </header>
 
         {/* DP/kredit sewa yang masih tersisa */}
-        <section aria-labelledby="kredit-sewa" className="border-b border-[#E5E1D8] py-6">
+        <section aria-labelledby="kredit-sewa" className="pt-7">
           <h2 id="kredit-sewa" className={`${headingFont} text-xl font-bold text-[#112A1C]`}>
-            DP / kredit sewa
+            Kredit sewa
           </h2>
-          <p className="mt-2 max-w-prose text-sm text-[#4B5850]">
-            Sisa DP yang menjadi kredit sewa:{' '}
+          <p className={`${panel} ${panelBody} mt-3 text-sm text-[#4B5850]`}>
+            Sisa DP reservasi yang menjadi kredit sewa:{' '}
             <strong className="tabular-nums text-[#112A1C]">{formatRp(roomData.occupancy?.rent_credit_balance)}</strong>.
-            Kredit ini otomatis mengurangi tagihan berikutnya; penyelesaian sisa kredit dilakukan saat akhir masa sewa.
+            Kredit ini otomatis mengurangi tagihan berikutnya. Sisa kredit diselesaikan pada akhir masa sewa.
           </p>
         </section>
 
         {/* Inventaris serah terima kamar */}
-        <section aria-labelledby="inventaris-kamar" className="pt-7">
+        <section aria-labelledby="inventaris-kamar" className="pt-9">
           <h2 id="inventaris-kamar" className={`${headingFont} text-xl font-bold text-[#112A1C]`}>
             Inventaris saat Anda masuk
           </h2>
@@ -118,40 +133,51 @@ export default function TenantRoomPage() {
             jadi pembandingnya.
           </p>
 
+          {photoError && (
+            <p role="alert" className="mt-4 border-l-4 border-[#B42318] bg-[#FDF1F0] px-4 py-3 text-sm text-[#B42318]">
+              {photoError}
+            </p>
+          )}
+
           {facilities.length === 0 ? (
-            <p className="mt-5 text-sm text-[#7A867E]">Belum ada fasilitas yang tercatat untuk kamar ini.</p>
+            <p className={`${panel} ${panelBody} mt-3 text-sm text-[#5F6B63]`}>Belum ada fasilitas yang tercatat untuk kamar ini.</p>
           ) : (
-            <ul className="mt-5 divide-y divide-[#E5E1D8] border-y border-[#E5E1D8]">
+            <ul className={`${panel} ${panelList} mt-3`}>
               {facilities.map((item) => {
                 const condition = conditionOf(item.condition_status);
                 return (
-                  <li
-                    key={item.id}
-                    className="grid gap-x-6 gap-y-1 py-4 sm:grid-cols-[8rem_7rem_minmax(0,1fr)_auto] sm:items-baseline"
-                  >
-                    <span className="font-semibold text-[#112A1C]">{item.name}</span>
-                    <span className="inline-flex items-center gap-2 text-sm text-[#112A1C]">
+                  <li key={item.id} className={`${panelRow} flex items-start justify-between gap-4`}>
+                    {/* Nama dan kondisi dulu; catatan, tanggal, dan foto sebagai keterangan kecil di bawahnya. */}
+                    <div className="min-w-0">
+                      <p className="font-semibold text-[#112A1C]">{item.name}</p>
+                      {item.note && <p className="mt-0.5 text-sm text-[#4B5850]">{item.note}</p>}
+                      <p className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-[#5F6B63]">
+                        <span>Dicatat {formatDate(item.recorded_at) || '-'}</span>
+                        <span aria-hidden="true">·</span>
+                        {item.photo_url ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setPhotoError('');
+                              openFile(item.photo_url).catch(() =>
+                                setPhotoError(
+                                  `Foto awal ${item.name} belum dapat dibuka. Periksa koneksi, lalu coba lagi.`
+                                )
+                              );
+                            }}
+                            aria-label={`Lihat foto awal ${item.name}`}
+                            className={`min-h-11 cursor-pointer text-sm font-semibold text-[#1B6B3A] underline underline-offset-4 md:min-h-0 ${focusRing}`}
+                          >
+                            Lihat foto awal
+                          </button>
+                        ) : (
+                          <span>Belum ada foto</span>
+                        )}
+                      </p>
+                    </div>
+                    <span className="inline-flex shrink-0 items-center gap-2 text-sm text-[#112A1C]">
                       <span className={`size-2 rounded-full ${condition.dot}`} aria-hidden="true" />
                       {condition.label}
-                    </span>
-                    <span className="text-sm text-[#4B5850]">
-                      {item.note || 'Tidak ada catatan khusus.'}
-                      <span className="block text-xs text-[#7A867E]">
-                        Dicatat {formatDate(item.recorded_at) || '-'}
-                      </span>
-                    </span>
-                    <span className="text-sm sm:text-right">
-                      {item.photo_url ? (
-                        <button
-                          type="button"
-                          onClick={() => openFile(item.photo_url).catch(() => alert('Gagal membuka foto.'))}
-                          className="cursor-pointer font-semibold text-[#1B6B3A] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B6B3A]"
-                        >
-                          Lihat Foto Awal
-                        </button>
-                      ) : (
-                        <span className="text-[#7A867E]">Belum ada foto</span>
-                      )}
                     </span>
                   </li>
                 );
@@ -166,9 +192,9 @@ export default function TenantRoomPage() {
             Fasilitas bersama
           </h2>
           {sharedFacilities.length === 0 ? (
-            <p className="mt-3 text-sm text-[#7A867E]">Belum ada fasilitas bersama yang tercatat.</p>
+            <p className={`${panel} ${panelBody} mt-3 text-sm text-[#5F6B63]`}>Belum ada fasilitas bersama yang tercatat.</p>
           ) : (
-            <ul className="mt-3 columns-2 gap-8 text-sm text-[#112A1C] sm:columns-3">
+            <ul className={`${panel} ${panelBody} mt-3 columns-2 gap-8 text-sm text-[#112A1C] sm:columns-3`}>
               {sharedFacilities.map((sf) => (
                 <li key={sf.id} className="break-inside-avoid py-1">
                   {sf.name}
@@ -180,14 +206,14 @@ export default function TenantRoomPage() {
       </div>
 
       {/* Peraturan kost */}
-      <aside className="lg:border-l lg:border-[#E5E1D8] lg:pl-8">
+      <aside>
         <h2 className={`${headingFont} text-xl font-bold text-[#112A1C]`}>Peraturan kost</h2>
         {roomData.kost_rules ? (
-          <div className="mt-3 max-w-prose whitespace-pre-line text-sm leading-7 text-[#112A1C]">
+          <div className={`${panel} ${panelBody} mt-3 whitespace-pre-line text-sm leading-7 text-[#112A1C]`}>
             {roomData.kost_rules}
           </div>
         ) : (
-          <p className="mt-3 text-sm text-[#7A867E]">Pemilik belum menuliskan peraturan kost.</p>
+          <p className={`${panel} ${panelBody} mt-3 text-sm text-[#5F6B63]`}>Pemilik belum menuliskan peraturan kost.</p>
         )}
       </aside>
     </div>

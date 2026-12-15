@@ -38,8 +38,8 @@ describe('login flow', () => {
     renderLogin()
 
     await user.type(screen.getByLabelText('Nomor HP'), '081200000001')
-    await user.type(screen.getByLabelText('Kata Sandi'), 'password')
-    await user.click(screen.getByRole('button', { name: 'Masuk →' }))
+    await user.type(screen.getByLabelText('Kata sandi'), 'password')
+    await user.click(screen.getByRole('button', { name: 'Masuk' }))
 
     expect(await screen.findByRole('heading', { name: 'Owner dashboard' })).toBeVisible()
     expect(post).toHaveBeenCalledWith('/auth/login', {
@@ -62,8 +62,8 @@ describe('login flow', () => {
     renderLogin()
 
     await user.type(screen.getByLabelText('Nomor HP'), '081311110001')
-    await user.type(screen.getByLabelText('Kata Sandi'), 'password')
-    await user.click(screen.getByRole('button', { name: 'Masuk →' }))
+    await user.type(screen.getByLabelText('Kata sandi'), 'password')
+    await user.click(screen.getByRole('button', { name: 'Masuk' }))
 
     expect(await screen.findByRole('heading', { name: 'Dashboard penyewa' })).toBeVisible()
     expect(localStorage.getItem('auth_token')).toBe('tenant-token')
@@ -82,8 +82,8 @@ describe('login flow', () => {
     renderLogin()
 
     await user.type(screen.getByLabelText('Nomor HP'), '081311110001')
-    await user.type(screen.getByLabelText('Kata Sandi'), 'temporary-password')
-    await user.click(screen.getByRole('button', { name: 'Masuk →' }))
+    await user.type(screen.getByLabelText('Kata sandi'), 'temporary-password')
+    await user.click(screen.getByRole('button', { name: 'Masuk' }))
 
     expect(await screen.findByRole('heading', { name: 'Ganti kata sandi' })).toBeVisible()
   })
@@ -99,13 +99,44 @@ describe('login flow', () => {
     renderLogin()
 
     await user.type(screen.getByLabelText('Nomor HP'), '081200000001')
-    await user.type(screen.getByLabelText('Kata Sandi'), 'wrong-password')
-    await user.click(screen.getByRole('button', { name: 'Masuk →' }))
+    await user.type(screen.getByLabelText('Kata sandi'), 'wrong-password')
+    await user.click(screen.getByRole('button', { name: 'Masuk' }))
 
-    expect(await screen.findByText('Nomor telepon atau password salah.')).toBeVisible()
+    expect(await screen.findByText(/Nomor HP atau kata sandi salah\./)).toBeVisible()
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Masuk →' })).toBeEnabled()
+      expect(screen.getByRole('button', { name: 'Masuk' })).toBeEnabled()
     })
+  })
+
+  it('keeps the lockout message and disables submit until the lock ends', async () => {
+    const user = userEvent.setup()
+    const pad = (n) => String(n).padStart(2, '0')
+    const until = new Date(Date.now() + 15 * 60 * 1000)
+    // Format backend: toDateTimeString() tanpa zona waktu.
+    const lockedUntil = `${until.getFullYear()}-${pad(until.getMonth() + 1)}-${pad(until.getDate())} ${pad(until.getHours())}:${pad(until.getMinutes())}:${pad(until.getSeconds())}`
+    post.mockRejectedValue({
+      response: { status: 423, data: { code: 'ACCOUNT_LOCKED', meta: { locked_until: lockedUntil } } },
+    })
+    renderLogin()
+
+    await user.type(screen.getByLabelText('Nomor HP'), '081200000001')
+    await user.type(screen.getByLabelText('Kata sandi'), 'wrong-password')
+    await user.click(screen.getByRole('button', { name: 'Masuk' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Akun dikunci sementara.*Coba lagi setelah pukul \d{2}\.\d{2}\. Lupa kata sandi\?/)
+    expect(screen.getByRole('button', { name: 'Masuk' })).toBeDisabled()
+  })
+
+  it('does not blame the credentials when the server cannot be reached', async () => {
+    const user = userEvent.setup()
+    post.mockRejectedValue(new Error('Network Error'))
+    renderLogin()
+
+    await user.type(screen.getByLabelText('Nomor HP'), '081200000001')
+    await user.type(screen.getByLabelText('Kata sandi'), 'any-password')
+    await user.click(screen.getByRole('button', { name: 'Masuk' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Tidak dapat terhubung ke server.')
   })
 
   it('does not submit when required credentials are empty', async () => {
@@ -113,7 +144,7 @@ describe('login flow', () => {
     renderLogin()
     const phone = screen.getByLabelText('Nomor HP')
 
-    await user.click(screen.getByRole('button', { name: 'Masuk →' }))
+    await user.click(screen.getByRole('button', { name: 'Masuk' }))
 
     expect(phone).toBeInvalid()
     expect(post).not.toHaveBeenCalled()

@@ -24,7 +24,7 @@ describe('OwnerNavbar notifications', () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Notifikasi' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Notifikasi/ }));
     fireEvent.click(screen.getByRole('button', { name: /Keluhan baru Ada keluhan baru/ }));
 
     expect(screen.getByTestId('current-route')).toHaveTextContent('/owner/keluhan');

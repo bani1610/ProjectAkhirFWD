@@ -3,8 +3,33 @@ import { useOutletContext } from 'react-router-dom';
 import { api } from '../../lib/api';
 import ActionMenu from '../../components/owner/ActionMenu';
 import TenantDetailModal from '../../components/owner/TenantDetailModal';
+import { panel, panelList, panelRow } from '../../components/surface';
+import { LoadingState } from '../../components/states';
 import Modal from '../../components/owner/Modal';
 import { btn, field } from '../../components/owner/modalStyles';
+
+// Tanggal lokal (WIB), bukan UTC: toISOString() mundur sehari sebelum pukul 07.00.
+const todayLocal = () => new Date().toLocaleDateString('en-CA');
+const emptyOnboard = () => ({
+  name: '',
+  phone: '',
+  occupation: '',
+  temp_password: '',
+  emergency_name: '',
+  emergency_relation: 'Ibu',
+  emergency_phone: '',
+  room_id: '',
+  start_date: todayLocal(),
+  period_months: 1,
+  reservation_id: '',
+  photo: null,
+});
+
+const formatDateTime = (val) => {
+  const d = new Date(val);
+  if (!val || Number.isNaN(d.getTime())) return val || '';
+  return `${d.toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' })} WIB`;
+};
 
 const formatDate = (val) => {
   if (!val) return '';
@@ -12,10 +37,10 @@ const formatDate = (val) => {
   return Number.isNaN(d.getTime()) ? val : d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
 };
 
-const headingFont = "font-['Fraunces',Georgia,serif]";
+const headingFont = "font-sans";
 const focusRing =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B6B3A]';
-const filterField = `h-10 rounded-md border border-[#CFC9BC] bg-white px-3 text-sm text-[#112A1C] ${focusRing}`;
+const filterField = `h-10 max-sm:min-h-11 rounded-md border border-[#7A867E] bg-white px-3 text-sm max-sm:text-base text-[#112A1C] ${focusRing}`;
 
 // Status reservasi dan hunian: titik warna + label.
 const RESERVATION_STATUS = {
@@ -25,8 +50,8 @@ const RESERVATION_STATUS = {
 };
 const OCCUPANCY_STATUS = {
   active: { label: 'Aktif', dot: 'bg-[#14532D]' },
-  moved: { label: 'Pindah', dot: 'bg-[#C27803]' },
-  ended: { label: 'Keluar', dot: 'bg-[#7A867E]' },
+  moved: { label: 'Pindah kamar', dot: 'bg-[#C27803]' },
+  ended: { label: 'Sudah keluar', dot: 'bg-[#7A867E]' },
 };
 
 export default function OwnerTenantsPage() {
@@ -46,6 +71,18 @@ export default function OwnerTenantsPage() {
   const [selectedOcc, setSelectedOcc] = useState(null);
   const [detail, setDetail] = useState(null); // { tenantId }
   const [resetTarget, setResetTarget] = useState(null); // { id, name, password? }
+  // Galat submit tampil di dalam dialog (role="alert"); toast hanya untuk pesan sukses.
+  const [formError, setFormError] = useState('');
+  const closeDrawer = () => {
+    setFormError('');
+    setDrawerOpen(null);
+  };
+  const closeReset = () => {
+    setFormError('');
+    setResetTarget(null);
+  };
+  // Kata sandi sementara menggantikan tombol yang sedang fokus: pindahkan fokus ke kata sandinya.
+  const focusOnMount = useCallback((el) => el?.focus(), []);
   // Aksi dari modal detail: pakai baris tabel (berisi user & room) bila ada.
   const openAction = (mode, occ) => {
     setSelectedOcc(occupancies.find((o) => o.id === occ.id) || occ);
@@ -53,35 +90,22 @@ export default function OwnerTenantsPage() {
     setDrawerOpen(mode);
 
     if (mode === 'checkout') {
-      setCheckoutForm({ end_date: new Date().toISOString().slice(0, 10) });
+      setCheckoutForm({ end_date: todayLocal() });
     }
   };
 
   const [onboardErrors, setOnboardErrors] = useState({});
   const [showTempPassword, setShowTempPassword] = useState(false);
-  const [onboardForm, setOnboardForm] = useState({
-    name: '',
-    phone: '',
-    occupation: '',
-    temp_password: '',
-    emergency_name: '',
-    emergency_relation: 'Ibu',
-    emergency_phone: '',
-    room_id: '',
-    start_date: new Date().toISOString().slice(0, 10),
-    period_months: 1,
-    reservation_id: '',
-    photo: null,
-  });
+  const [onboardForm, setOnboardForm] = useState(emptyOnboard);
 
   const [moveForm, setMoveForm] = useState({
     target_room_id: '',
-    move_date: new Date().toISOString().slice(0, 10),
+    move_date: todayLocal(),
     note: '',
   });
 
   const [checkoutForm, setCheckoutForm] = useState({
-    end_date: new Date().toISOString().slice(0, 10),
+    end_date: todayLocal(),
   });
 
   const fetchData = useCallback(async () => {
@@ -104,23 +128,12 @@ export default function OwnerTenantsPage() {
       setOccupancies(safeOcc);
       setVacantRooms(safeVacant);
       setReservations(reservationsRes.data?.data || []);
-
-      if (safeVacant.length > 0) {
-        setOnboardForm((prev) => ({
-          ...prev,
-          room_id: prev.room_id || safeVacant[0].id,
-        }));
-        setMoveForm((prev) => ({
-          ...prev,
-          target_room_id: prev.target_room_id || safeVacant[0].id,
-        }));
-      }
     } catch (err) {
-      notify(err?.response?.data?.message || 'Gagal memuat data penyewa & hunian.');
+      notify(err?.response?.data?.message || 'Gagal memuat data penyewa.');
     } finally {
       setLoading(false);
     }
-  }, [notify, setOnboardForm, setMoveForm]);
+  }, [notify]);
 
   useEffect(() => {
     // Dijalankan lewat microtask: rule react-hooks/set-state-in-effect tidak bisa melihat bahwa setState di fungsi async ini baru jalan setelah await.
@@ -130,10 +143,17 @@ export default function OwnerTenantsPage() {
   const formatRp = (n) =>
     'Rp' + new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 }).format(Number(n) || 0);
 
+  // Pilihan tersimpan bisa menunjuk kamar yang baru saja terisi: pakai hanya kalau masih kosong.
+  const pickVacant = (id) =>
+    vacantRooms.some((r) => String(r.id) === String(id)) ? id : vacantRooms[0]?.id ?? '';
+  const onboardRoomId = selectedReservation ? onboardForm.room_id : pickVacant(onboardForm.room_id);
+  const moveTargetId = pickVacant(moveForm.target_room_id);
+
   const handleOnboarding = async (e) => {
     e.preventDefault();
     setSaving(true);
     setOnboardErrors({});
+    setFormError('');
     try {
       const fd = new FormData();
       fd.append('name', onboardForm.name);
@@ -143,7 +163,7 @@ export default function OwnerTenantsPage() {
       fd.append('emergency_name', onboardForm.emergency_name);
       fd.append('emergency_relation', onboardForm.emergency_relation);
       fd.append('emergency_phone', onboardForm.emergency_phone);
-      fd.append('room_id', onboardForm.room_id);
+      fd.append('room_id', onboardRoomId);
       fd.append('start_date', onboardForm.start_date);
       fd.append('next_period_months', onboardForm.period_months);
       if (onboardForm.reservation_id) fd.append('reservation_id', onboardForm.reservation_id);
@@ -153,34 +173,21 @@ export default function OwnerTenantsPage() {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
 
-      setOnboardForm({
-        name: '',
-        phone: '',
-        occupation: '',
-        temp_password: '',
-        emergency_name: '',
-        emergency_relation: 'Ibu',
-        emergency_phone: '',
-        room_id: vacantRooms[0]?.id || '',
-        start_date: new Date().toISOString().slice(0, 10),
-        period_months: 1,
-        reservation_id: '',
-        photo: null,
-      });
+      setOnboardForm(emptyOnboard());
       setSelectedReservation(null);
       setShowTempPassword(false);
       await fetchData();
-      setDrawerOpen(null);
-      notify('Akun penyewa dibuat (wajib ganti password saat login pertama) & tagihan pertama langsung diterbitkan!');
+      closeDrawer();
+      notify('Akun penyewa dibuat dan tagihan pertama terbit. Penyewa wajib mengganti kata sandi saat pertama masuk.');
     } catch (err) {
       const errors = err?.response?.data?.errors || {};
       setOnboardErrors(errors);
-      notify(
+      setFormError(
         errors.phone?.[0] ||
           errors.emergency_phone?.[0] ||
           errors.room_id?.[0] ||
           err?.response?.data?.message ||
-          'Gagal mendaftarkan & menempatkan penyewa.'
+          'Penyewa belum terdaftar. Periksa koneksi, lalu coba lagi.'
       );
     } finally {
       setSaving(false);
@@ -191,17 +198,18 @@ export default function OwnerTenantsPage() {
     e.preventDefault();
     if (!selectedOcc) return;
     setSaving(true);
+    setFormError('');
     try {
       await api.post(`/owner/occupancies/${selectedOcc.id}/move`, {
-        room_id: Number(moveForm.target_room_id),
+        room_id: Number(moveTargetId),
         start_date: moveForm.move_date,
         note: moveForm.note,
       });
       await fetchData();
-      setDrawerOpen(null);
-      notify('Hunian lama ditutup & hunian baru dibuka. Harga kamar baru berlaku pada periode berikutnya.');
+      closeDrawer();
+      notify('Penyewa dipindahkan. Tarif kamar baru berlaku mulai periode tagihan berikutnya.');
     } catch (err) {
-      notify(err?.response?.data?.message || 'Gagal memproses pindah kamar.');
+      setFormError(err?.response?.data?.message || 'Penyewa belum dipindahkan. Periksa koneksi, lalu coba lagi.');
     } finally {
       setSaving(false);
     }
@@ -211,15 +219,16 @@ export default function OwnerTenantsPage() {
     e.preventDefault();
     if (!selectedOcc) return;
     setSaving(true);
+    setFormError('');
     try {
       await api.post(`/owner/occupancies/${selectedOcc.id}/checkout`, {
         end_date: checkoutForm.end_date,
       });
       await fetchData();
-      setDrawerOpen(null);
-      notify('Masa sewa diakhiri, kamar kembali berstatus Kosong, dan akun penyewa dinonaktifkan.');
+      closeDrawer();
+      notify('Sewa diakhiri. Kamar kembali kosong dan akun penyewa dinonaktifkan.');
     } catch (err) {
-      notify(err?.response?.data?.message || 'Gagal mengakhiri masa sewa.');
+      setFormError(err?.response?.data?.message || 'Sewa belum diakhiri. Periksa koneksi, lalu coba lagi.');
     } finally {
       setSaving(false);
     }
@@ -227,17 +236,18 @@ export default function OwnerTenantsPage() {
 
   const confirmResetPassword = async () => {
     setSaving(true);
+    setFormError('');
     try {
       const res = await api.post(`/owner/tenants/${resetTarget.id}/reset-password`);
       const password = res.data?.data?.temporary_password || res.data?.temporary_password;
       if (password) {
         setResetTarget({ ...resetTarget, password });
       } else {
-        setResetTarget(null);
-        notify(`Sandi ${resetTarget.name} sudah direset.`);
+        closeReset();
+        notify(`Kata sandi ${resetTarget.name} sudah diatur ulang.`);
       }
     } catch (err) {
-      notify(err?.response?.data?.message || 'Sandi gagal direset.');
+      setFormError(err?.response?.data?.message || 'Kata sandi belum diatur ulang. Periksa koneksi, lalu coba lagi.');
     } finally {
       setSaving(false);
     }
@@ -245,23 +255,24 @@ export default function OwnerTenantsPage() {
 
   const openReservation = (reservation) => {
     setSelectedReservation(reservation);
-    setOnboardForm((prev) => ({
-      ...prev,
+    setOnboardErrors({});
+    setOnboardForm({
+      ...emptyOnboard(),
       name: reservation.guest_name,
       phone: reservation.guest_phone,
       room_id: String(reservation.room_id),
-      start_date: reservation.start_date?.slice(0, 10) || new Date().toISOString().slice(0, 10),
+      start_date: reservation.start_date?.slice(0, 10) || todayLocal(),
       period_months: reservation.period_months,
       reservation_id: String(reservation.id),
-    }));
+    });
     setDrawerOpen('onboarding');
   };
 
   const cancelReservation = async (reservation) => {
     const paid = reservation.status === 'paid';
     const confirmation = paid
-      ? `Batalkan reservasi Kamar ${reservation.room?.number}? DP yang sudah dibayar akan hangus.`
-      : `Batalkan reservasi Kamar ${reservation.room?.number}? Kamar akan kembali tersedia.`;
+      ? `Batalkan reservasi kamar ${reservation.room?.number}? DP yang sudah dibayar akan hangus.`
+      : `Batalkan reservasi kamar ${reservation.room?.number}? Kamar akan kembali tersedia.`;
 
     if (!window.confirm(confirmation)) return;
 
@@ -286,10 +297,10 @@ export default function OwnerTenantsPage() {
 
   return (
     <>
-      <header className="flex flex-wrap items-end justify-between gap-5 border-b border-[#E5E1D8] pb-6">
+      <header className="flex flex-wrap items-end justify-between gap-5 page-hero">
         <div>
           <h1 className={`${headingFont} text-3xl font-bold text-[#112A1C] sm:text-4xl`}>
-            Penyewa dan manajemen hunian
+            Penyewa
           </h1>
           <p className="mt-2 max-w-prose text-sm leading-relaxed text-[#4B5850]">
             Tinjau reservasi DP, tempatkan penyewa, proses pindah kamar, dan pantau saldo kredit sewa.
@@ -298,8 +309,10 @@ export default function OwnerTenantsPage() {
         <button
           type="button"
           onClick={() => {
+            // Form selalu mulai kosong supaya data reservasi sebelumnya tidak terbawa.
             setSelectedReservation(null);
-            setOnboardForm((prev) => ({ ...prev, reservation_id: '' }));
+            setOnboardForm(emptyOnboard());
+            setOnboardErrors({});
             setDrawerOpen('onboarding');
           }}
           className={btn.primary}
@@ -311,43 +324,43 @@ export default function OwnerTenantsPage() {
       {reservations.length > 0 && (
         <section aria-labelledby="reservasi-kamar" className="mt-8">
           <h2 id="reservasi-kamar" className={`${headingFont} text-xl font-bold text-[#112A1C]`}>Reservasi kamar</h2>
-          <p className="mt-1 text-sm text-[#6B766F]">DP yang sudah dibayar akan menjadi kredit pada tagihan sewa.</p>
-          <ul className="mt-3 divide-y divide-[#E5E1D8] border-y border-[#E5E1D8]">
+          <p className="mt-1 text-sm text-[#5F6B63]">DP yang sudah dibayar akan menjadi kredit pada tagihan sewa.</p>
+          <ul className={`mt-3 ${panel} ${panelList}`}>
             {reservations.map((reservation) => {
               const status = RESERVATION_STATUS[reservation.status] ?? RESERVATION_STATUS.pending;
               return (
                 <li
                   key={reservation.id}
-                  className="grid gap-x-6 gap-y-3 py-5 md:grid-cols-[minmax(0,1fr)_auto] md:items-center"
+                  className={`grid gap-x-6 gap-y-3 ${panelRow} md:grid-cols-[minmax(0,1fr)_auto] md:items-center`}
                 >
                   <article>
                     <p className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
                       <span className="font-semibold text-[#112A1C]">{reservation.guest_name}</span>
-                      <span className="text-sm tabular-nums text-[#6B766F]">{reservation.guest_phone}</span>
-                      <span className="inline-flex items-center gap-2 text-sm text-[#112A1C]">
+                      <span className="text-sm tabular-nums text-[#4B5850]">{reservation.guest_phone}</span>
+                      <span className="inline-flex items-center gap-2 text-sm text-[#4B5850]">
                         <span className={`size-2 rounded-full ${status.dot}`} aria-hidden="true" />
                         {status.label}
                       </span>
                     </p>
-                    <p className="mt-1 text-sm text-[#3F4A43]">
+                    <p className="mt-1 text-sm text-[#4B5850]">
                       Kamar {reservation.room?.number}, {reservation.period_months} bulan, masuk{' '}
                       {formatDate(reservation.start_date)}. DP Rp500.000.
                     </p>
                     {reservation.status === 'payment_conflict' && (
                       <p className="mt-1 text-sm font-semibold text-[#B42318]">
-                        Pembayaran diterima setelah reservasi berakhir; periksa dan tindak lanjuti secara manual.
+                        DP masuk setelah reservasi berakhir dan kamar mungkin sudah dilepas. Hubungi calon penyewa di nomor di atas untuk menindaklanjutinya.
                       </p>
                     )}
                     {reservation.status !== 'paid' && reservation.status !== 'payment_conflict' && (
-                      <p className="mt-1 text-sm text-[#92400E]">
-                        Kamar ditahan sampai {formatDate(reservation.expires_at)}
+                      <p className="mt-1 text-sm text-[#8A5300]">
+                        Kamar ditahan sampai {formatDateTime(reservation.expires_at)}
                       </p>
                     )}
                   </article>
                   {reservation.status === 'paid' && (
                     <div className="flex flex-wrap gap-2">
                       <button type="button" onClick={() => openReservation(reservation)} className={btn.primary}>
-                        Buat akun & tempatkan
+                        Buat akun dan tempatkan
                       </button>
                       <button type="button" onClick={() => cancelReservation(reservation)} className={btn.secondary}>
                         Batalkan (DP hangus)
@@ -379,7 +392,7 @@ export default function OwnerTenantsPage() {
               placeholder="Cari nama, nomor HP, atau kamar"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className={`${filterField} w-64`}
+              className={`${filterField} w-full sm:w-80`}
             />
             <label htmlFor="filter-status-penyewa" className="sr-only">Filter status hunian</label>
             <select
@@ -388,39 +401,47 @@ export default function OwnerTenantsPage() {
               onChange={(e) => setStatusFilter(e.target.value)}
               className={filterField}
             >
-              <option value="all">Semua Status</option>
+              <option value="all">Semua status</option>
               <option value="active">Aktif</option>
-              <option value="moved">Pindah Kamar</option>
-              <option value="ended">Keluar (Nonaktif)</option>
+              <option value="moved">Pindah kamar</option>
+              <option value="ended">Sudah keluar</option>
             </select>
           </div>
         </div>
 
-        <div className="relative mt-4 w-full overflow-x-auto">
-          <table className="w-full border-collapse text-sm">
-            <thead>
-              <tr className="border-y border-[#E5E1D8] text-left text-[#7A867E]">
-                <th scope="col" className="px-3 py-3 font-medium">Penyewa</th>
+        <p className="mt-2 hidden text-xs text-[#5F6B63] md:block lg:hidden">Geser tabel ke samping untuk melihat kolom lain.</p>
+        <div className={`mt-2 overflow-hidden lg:mt-4 ${panel}`}>
+        <div
+          role="region"
+          aria-labelledby="daftar-penyewa"
+          tabIndex={0}
+          className={`relative w-full overflow-x-auto ${focusRing}`}
+        >
+          {/* Di bawah md tiap baris tampil sebagai kartu bertumpuk agar tidak perlu digeser ke samping. */}
+          <table className="w-full border-collapse text-sm max-md:block md:min-w-[52rem]">
+            <thead className="max-md:hidden">
+              <tr className="border-b border-[#E5E1D8] bg-[#F8F6F1] text-left text-[#5F6B63]">
+                <th scope="col" className="py-3 pl-4 pr-3 font-medium sm:pl-5">Penyewa</th>
                 <th scope="col" className="px-3 py-3 font-medium">Pekerjaan dan kontak darurat</th>
                 <th scope="col" className="px-3 py-3 font-medium">Kamar</th>
                 <th scope="col" className="px-3 py-3 font-medium">Kredit sewa</th>
                 <th scope="col" className="px-3 py-3 font-medium">Status</th>
-                <th scope="col" className="px-3 py-3 font-medium">
+                <th scope="col" className="py-3 pl-3 pr-4 font-medium sm:pr-5 md:max-lg:sticky md:max-lg:right-0 md:max-lg:bg-[#F8F6F1] md:max-lg:shadow-[-6px_0_6px_-6px_rgba(17,42,28,0.2)]">
                   <span className="sr-only">Aksi</span>
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#E5E1D8] border-b border-[#E5E1D8]">
+            <tbody className="divide-y divide-[#E5E1D8] max-md:block">
               {loading ? (
                 <tr>
-                  <td colSpan={6} className="px-3 py-10 text-center text-[#4B5850]">
-                    Memuat data penghuni dan hunian...
+                  <td colSpan={6} className="px-4 py-5 max-md:block">
+                    <LoadingState rows={5} label="Memuat data penyewa…" />
                   </td>
                 </tr>
               ) : filteredOccupancies.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-3 py-10 text-center text-[#7A867E]">
-                    Belum ada data hunian yang sesuai filter.
+                  <td colSpan={6} className="px-3 py-10 text-center text-[#5F6B63]">
+                    Tidak ada penyewa yang sesuai filter.
                   </td>
                 </tr>
               ) : (
@@ -434,9 +455,9 @@ export default function OwnerTenantsPage() {
                     <tr
                       key={occ.id}
                       onClick={() => setDetail({ tenantId: user.id || occ.user_id })}
-                      className="cursor-pointer align-top hover:bg-[#FBFAF7]"
+                      className="cursor-pointer align-top hover:bg-[#FBFAF7] max-md:grid max-md:grid-cols-[minmax(0,1fr)_2.75rem] max-md:items-start max-md:gap-x-4 max-md:gap-y-2 max-md:px-4 max-md:py-4"
                     >
-                      <td className="px-3 py-4">
+                      <td className="py-4 pl-4 pr-3 sm:pl-5 max-md:p-0 max-md:order-1">
                         <button
                           type="button"
                           onClick={() => setDetail({ tenantId: user.id || occ.user_id })}
@@ -444,52 +465,56 @@ export default function OwnerTenantsPage() {
                         >
                           {user.name || occ.tenant_name}
                         </button>
-                        <span className="mt-0.5 block text-xs tabular-nums text-[#7A867E]">
+                        <span className="mt-0.5 block text-xs tabular-nums text-[#5F6B63]">
                           {user.phone || occ.tenant_phone}
                         </span>
                       </td>
-                      <td className="px-3 py-4">
-                        <span className={profile.occupation ? '' : 'text-[#7A867E]'}>
+                      <td className="px-3 py-4 max-md:p-0 max-md:order-6 max-md:col-span-2">
+                        {/* Di HP kepala tabel tersembunyi, jadi tiap nilai diberi label sendiri. */}
+                        <span className={profile.occupation ? 'text-[#4B5850]' : 'text-[#5F6B63]'}>
+                          <span className="text-xs text-[#5F6B63] md:hidden">Pekerjaan: </span>
                           {profile.occupation || 'Belum diisi'}
                         </span>
                         {profile.emergency_name && (
-                          <span className="mt-0.5 block text-xs text-[#7A867E]">
+                          <span className="mt-0.5 block text-xs text-[#5F6B63]">
+                            <span className="md:hidden">Kontak darurat: </span>
                             {profile.emergency_name} ({profile.emergency_relation}), {profile.emergency_phone}
                           </span>
                         )}
                       </td>
-                      <td className="px-3 py-4">
+                      <td className="px-3 py-4 max-md:p-0 max-md:order-4 max-md:col-span-2">
                         <span className="font-semibold tabular-nums text-[#112A1C]">Kamar {roomNum}</span>
-                        <span className="mt-0.5 block text-xs text-[#7A867E]">
+                        <span className="mt-0.5 block text-xs text-[#5F6B63]">
                           {occ.status === 'active'
                             ? `Sejak ${formatDate(occ.start_date)}`
                             : `${formatDate(occ.start_date)} – ${formatDate(occ.end_date) || 'selesai'}`}
                         </span>
                       </td>
-                      <td className="px-3 py-4">
+                      <td className="px-3 py-4 max-md:p-0 max-md:order-5 max-md:col-span-2">
                         <span className="block font-semibold tabular-nums text-[#112A1C]">
+                          <span className="text-xs font-normal text-[#5F6B63] md:hidden">Kredit sewa: </span>
                           {formatRp(occ.rent_credit_balance)}
                         </span>
-                        <span className="mt-0.5 block text-xs text-[#7A867E]">
-                          Sisa DP/deposit yang siap mengurangi tagihan
+                        <span className="mt-0.5 block text-xs text-[#5F6B63] max-md:hidden">
+                          Otomatis mengurangi tagihan berikutnya
                         </span>
                       </td>
-                      <td className="px-3 py-4">
+                      <td className="px-3 py-4 max-md:p-0 max-md:order-3 max-md:col-span-2">
                         {status && (
-                          <span className="inline-flex items-center gap-2 text-[#112A1C]">
+                          <span className="inline-flex items-center gap-2 text-[#4B5850]">
                             <span className={`size-2 rounded-full ${status.dot}`} aria-hidden="true" />
                             {status.label}
                           </span>
                         )}
                       </td>
-                      <td className="py-4 pl-2 pr-3 text-right" onClick={(e) => e.stopPropagation()}>
+                      <td className="py-4 pl-2 pr-4 text-right sm:pr-5 md:max-lg:sticky md:max-lg:right-0 md:max-lg:has-[[aria-expanded=true]]:z-10 md:max-lg:bg-white md:max-lg:shadow-[-6px_0_6px_-6px_rgba(17,42,28,0.2)] max-md:p-0 max-md:order-2" onClick={(e) => e.stopPropagation()}>
                         <ActionMenu
                           label={`Aksi untuk ${user.name || occ.tenant_name}`}
                           items={[
                             { label: 'Lihat detail', onSelect: () => setDetail({ tenantId: user.id || occ.user_id }) },
                             { label: 'Pindah kamar', hidden: occ.status !== 'active', onSelect: () => openAction('move', occ) },
                             {
-                              label: 'Reset sandi',
+                              label: 'Atur ulang kata sandi',
                               hidden: occ.status !== 'active',
                               onSelect: () => setResetTarget({ id: user.id || occ.user_id, name: user.name || occ.tenant_name }),
                             },
@@ -504,26 +529,38 @@ export default function OwnerTenantsPage() {
             </tbody>
           </table>
         </div>
+        </div>
       </section>
 
       {drawerOpen === 'onboarding' && (
         <Modal
           title={selectedReservation ? 'Tempatkan penyewa reservasi' : 'Tambah penyewa'}
-          subtitle={selectedReservation ? 'DP reservasi akan otomatis mengurangi tagihan sewa.' : 'Akun login dibuat dan tagihan pertama langsung terbit.'}
+          subtitle={selectedReservation ? 'DP reservasi akan otomatis mengurangi tagihan sewa.' : 'Akun dibuat dan tagihan pertama langsung terbit.'}
           size="lg"
-          dismissible={false}
-          onClose={() => setDrawerOpen(null)}
+          // Esc/klik latar hanya menutup selama belum ada isian yang diketik.
+          dismissible={
+            ![
+              selectedReservation ? '' : onboardForm.name + onboardForm.phone,
+              onboardForm.temp_password,
+              onboardForm.occupation,
+              onboardForm.emergency_name,
+              onboardForm.emergency_phone,
+            ].join('').trim() && !onboardForm.photo
+          }
+          error={formError}
+          onClose={() => closeDrawer()}
           footer={
             <>
               <button type="button" className={btn.secondary + ' ml-auto'} onClick={() => {
                 setSelectedReservation(null);
-                setOnboardForm((prev) => ({ ...prev, reservation_id: '' }));
-                setDrawerOpen(null);
+                setOnboardForm(emptyOnboard());
+                setOnboardErrors({});
+                closeDrawer();
               }}>
                 Batal
               </button>
               <button type="submit" form="onboard-form" className={btn.primary} disabled={saving || (!selectedReservation && vacantRooms.length === 0)}>
-                {saving ? 'Menyimpan…' : 'Buat akun & terbitkan tagihan'}
+                {saving ? 'Menyimpan…' : 'Buat akun dan terbitkan tagihan'}
               </button>
             </>
           }
@@ -564,7 +601,7 @@ export default function OwnerTenantsPage() {
                   )}
                 </div>
                 <div>
-                  <label htmlFor="ob-pw" className={field.label}>Sandi sementara</label>
+                  <label htmlFor="ob-pw" className={field.label}>Kata sandi sementara</label>
                   <div className="relative">
                     <input
                       id="ob-pw"
@@ -574,14 +611,15 @@ export default function OwnerTenantsPage() {
                       autoComplete="new-password"
                       value={onboardForm.temp_password}
                       onChange={(e) => setOnboardForm({ ...onboardForm, temp_password: e.target.value })}
-                      className={`${field.input} pr-16`}
+                      className={`${field.input} pr-24`}
                     />
                     <button
                       type="button"
                       onClick={() => setShowTempPassword((prev) => !prev)}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 rounded px-2 py-1 text-xs font-semibold text-[#14532D] hover:bg-[#EEF4EF]"
+                      aria-pressed={showTempPassword}
+                      className={`absolute right-1 top-1/2 -translate-y-1/2 cursor-pointer rounded px-2 py-1 max-sm:min-h-11 text-xs font-semibold text-[#14532D] hover:bg-[#EEF4EF] ${focusRing}`}
                     >
-                      {showTempPassword ? 'Sembunyikan' : 'Lihat'}
+                      {showTempPassword ? 'Sembunyikan' : 'Tampilkan'}
                     </button>
                   </div>
                   <p className={field.hint}>Minimal 8 karakter. Penyewa wajib menggantinya saat masuk pertama.</p>
@@ -593,11 +631,11 @@ export default function OwnerTenantsPage() {
                 </div>
                 <div>
                   <label htmlFor="ob-photo" className={field.label}>
-                    Foto penyewa <span className="font-normal text-[#6B766F]">(opsional)</span>
+                    Foto penyewa <span className="font-normal text-[#5F6B63]">(opsional)</span>
                   </label>
                   <input id="ob-photo" type="file" accept="image/*"
                     onChange={(e) => setOnboardForm({ ...onboardForm, photo: e.target.files?.[0] || null })}
-                    className="block w-full text-[13px] text-[#3F4A43] file:mr-3 file:h-10 file:px-3 file:rounded-lg file:border file:border-[#D9D4C7] file:bg-white file:text-[13px] file:font-semibold file:text-[#112A1C] hover:file:bg-[#F6F4EE] file:cursor-pointer" />
+                    className="block w-full text-[13px] text-[#4B5850] file:mr-3 file:h-10 file:px-3 file:rounded-lg file:border file:border-[#D9D4C7] file:bg-white file:text-[13px] file:font-semibold file:text-[#112A1C] hover:file:bg-[#F6F4EE] file:cursor-pointer" />
                 </div>
               </div>
             </fieldset>
@@ -627,11 +665,11 @@ export default function OwnerTenantsPage() {
             </fieldset>
 
             <fieldset>
-              <legend className="text-[14px] font-semibold text-[#112A1C] mb-3">Kamar & skema sewa</legend>
+              <legend className="text-[14px] font-semibold text-[#112A1C] mb-3">Kamar dan masa sewa</legend>
               {selectedReservation ? (
                 <div className="rounded-xl border border-[#CFE0D4] bg-[#F0F7F2] p-4 text-[13px] text-[#14532D]">
-                  <p className="font-semibold">Kamar {selectedReservation.room?.number} · {selectedReservation.period_months} bulan</p>
-                  <p className="mt-1">Tanggal masuk: {formatDate(selectedReservation.start_date)} · Kredit DP: Rp500.000</p>
+                  <p className="font-semibold">Kamar {selectedReservation.room?.number} Â· {selectedReservation.period_months} bulan</p>
+                  <p className="mt-1">Tanggal masuk: {formatDate(selectedReservation.start_date)} Â· DP reservasi: Rp500.000</p>
                   <p className="mt-1 text-[12px]">DP akan digunakan untuk tagihan pertama dan saldo berlebih menjadi kredit sewa berikutnya.</p>
                 </div>
               ) : vacantRooms.length === 0 ? (
@@ -642,11 +680,11 @@ export default function OwnerTenantsPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div>
                     <label htmlFor="ob-room" className={field.label}>Kamar</label>
-                    <select id="ob-room" required value={onboardForm.room_id}
+                    <select id="ob-room" required value={onboardRoomId}
                       onChange={(e) => setOnboardForm({ ...onboardForm, room_id: e.target.value })} className={field.input}>
                       {vacantRooms.map((r) => (
                         <option key={r.id} value={r.id}>
-                          {r.number}{r.room_type?.name ? ` · ${r.room_type.name}` : ''}
+                          {r.number}{r.room_type?.name ? ` Â· ${r.room_type.name}` : ''}
                         </option>
                       ))}
                     </select>
@@ -667,7 +705,6 @@ export default function OwnerTenantsPage() {
                   </div>
                 </div>
               )}
-              {!selectedReservation && <p className="mt-3 text-[12px] text-[#6B766F]">DP Rp500.000 dibayar calon penyewa saat reservasi dan menjadi kredit sewa.</p>}
             </fieldset>
           </form>
         </Modal>
@@ -676,12 +713,13 @@ export default function OwnerTenantsPage() {
       {drawerOpen === 'move' && selectedOcc && (
         <Modal
           title="Pindah kamar"
-          subtitle={`${selectedOcc.user?.name || selectedOcc.tenant_name} · sekarang di kamar ${selectedOcc.room?.number || '-'}`}
-          dismissible={false}
-          onClose={() => setDrawerOpen(null)}
+          subtitle={`${selectedOcc.user?.name || selectedOcc.tenant_name} Â· sekarang di kamar ${selectedOcc.room?.number || '-'}`}
+          dismissible={!moveForm.note.trim()}
+          error={formError}
+          onClose={() => closeDrawer()}
           footer={
             <>
-              <button type="button" className={btn.secondary + ' ml-auto'} onClick={() => setDrawerOpen(null)}>
+              <button type="button" className={btn.secondary + ' ml-auto'} onClick={() => closeDrawer()}>
                 Batal
               </button>
               <button type="submit" form="move-form" className={btn.primary} disabled={saving || vacantRooms.length === 0}>
@@ -699,11 +737,11 @@ export default function OwnerTenantsPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label htmlFor="mv-room" className={field.label}>Kamar tujuan</label>
-                  <select id="mv-room" required value={moveForm.target_room_id}
+                  <select id="mv-room" required value={moveTargetId}
                     onChange={(e) => setMoveForm({ ...moveForm, target_room_id: e.target.value })} className={field.input}>
                     {vacantRooms.map((r) => (
                       <option key={r.id} value={r.id}>
-                        {r.number}{r.room_type?.name ? ` · ${r.room_type.name}` : ''}
+                        {r.number}{r.room_type?.name ? ` Â· ${r.room_type.name}` : ''}
                       </option>
                     ))}
                   </select>
@@ -717,12 +755,12 @@ export default function OwnerTenantsPage() {
               </div>
               <div>
                 <label htmlFor="mv-note" className={field.label}>
-                  Catatan <span className="font-normal text-[#6B766F]">(opsional)</span>
+                  Catatan <span className="font-normal text-[#5F6B63]">(opsional)</span>
                 </label>
                 <textarea id="mv-note" rows={2} placeholder="Misalnya: selisih harga dibayar di tagihan berikutnya" value={moveForm.note}
                   onChange={(e) => setMoveForm({ ...moveForm, note: e.target.value })} className={field.textarea} />
               </div>
-              <p className="text-[12.5px] text-[#6B766F]">Harga kamar baru berlaku mulai periode tagihan berikutnya.</p>
+              <p className="text-[12.5px] text-[#5F6B63]">Tarif kamar baru berlaku mulai periode tagihan berikutnya.</p>
             </form>
           )}
         </Modal>
@@ -731,19 +769,19 @@ export default function OwnerTenantsPage() {
       {drawerOpen === 'checkout' && selectedOcc && (
         <Modal
           title="Akhiri sewa"
-          subtitle={`${selectedOcc.user?.name || selectedOcc.tenant_name} · kamar ${selectedOcc.room?.number || '-'}`}
-          dismissible={false}
-          onClose={() => setDrawerOpen(null)}
+          subtitle={`${selectedOcc.user?.name || selectedOcc.tenant_name} Â· kamar ${selectedOcc.room?.number || '-'}`}
+          error={formError}
+          onClose={() => closeDrawer()}
           footer={
             <>
-              <button type="button" className={btn.secondary + ' ml-auto'} onClick={() => setDrawerOpen(null)}>
+              <button type="button" className={btn.secondary + ' ml-auto'} onClick={() => closeDrawer()}>
                 Batal
               </button>
               <button
                 type="submit"
                 form="checkout-form"
                 disabled={saving}
-                className={btn.primary.replace('bg-[#14532D]', 'bg-[#B42318]').replace('hover:bg-[#0F3F22]', 'hover:bg-[#912018]')}
+                className={btn.primary.replace('bg-[#14532D]', 'bg-[#B42318]').replace('hover:bg-[#0B331C]', 'hover:bg-[#912018]')}
               >
                 {saving ? 'Memproses…' : 'Akhiri sewa'}
               </button>
@@ -762,9 +800,9 @@ export default function OwnerTenantsPage() {
 
             <div className="rounded-lg border border-[#E5E1D8] bg-[#FBFAF7] p-4">
               <p className="text-[13px] font-semibold text-[#112A1C]">
-                DP / kredit sewa tersisa: {formatRp(selectedOcc.rent_credit_balance)}
+                Kredit sewa tersisa: {formatRp(selectedOcc.rent_credit_balance)}
               </p>
-              <p className="mt-1 text-xs text-[#7A867E]">
+              <p className="mt-1 text-xs text-[#5F6B63]">
                 Sejak DP reservasi dialihkan menjadi kredit sewa, deposit tidak dicatat sebagai transaksi terpisah.
                 Sisa kredit diselesaikan dengan penyewa saat akhir masa sewa.
               </p>
@@ -781,22 +819,25 @@ export default function OwnerTenantsPage() {
 
       {resetTarget && (
         <Modal
-          title={resetTarget.password ? 'Sandi sementara' : 'Reset sandi?'}
+          title={resetTarget.password ? 'Kata sandi sementara' : 'Atur ulang kata sandi?'}
           subtitle={resetTarget.name}
           size="sm"
-          onClose={() => setResetTarget(null)}
+          // Sandi sementara hanya tampil sekali: jangan tertutup tidak sengaja.
+          dismissible={!resetTarget.password}
+          error={formError}
+          onClose={() => closeReset()}
           footer={
             resetTarget.password ? (
-              <button type="button" className={btn.primary + ' ml-auto'} onClick={() => setResetTarget(null)}>
+              <button type="button" className={btn.primary + ' ml-auto'} onClick={() => closeReset()}>
                 Selesai
               </button>
             ) : (
               <>
-                <button type="button" className={btn.secondary + ' ml-auto'} onClick={() => setResetTarget(null)}>
+                <button type="button" className={btn.secondary + ' ml-auto'} onClick={() => closeReset()}>
                   Batal
                 </button>
                 <button type="button" className={btn.primary} onClick={confirmResetPassword} disabled={saving}>
-                  {saving ? 'Memproses…' : 'Reset sandi'}
+                  {saving ? 'Memproses…' : 'Atur ulang kata sandi'}
                 </button>
               </>
             )
@@ -804,18 +845,18 @@ export default function OwnerTenantsPage() {
         >
           {resetTarget.password ? (
             <div className="space-y-3">
-              <p className="text-[13.5px] text-[#3F4A43]">
-                Berikan sandi ini ke penyewa. Sandi hanya ditampilkan sekali dan wajib diganti saat masuk.
+              <p className="text-[13.5px] text-[#4B5850]">
+                Berikan kata sandi ini ke penyewa. Kata sandi hanya ditampilkan sekali dan wajib diganti saat masuk.
               </p>
               <div className="flex items-center gap-2 rounded-lg border border-[#D9D4C7] bg-[#FBFAF7] pl-3 pr-1 py-1">
-                <code className="flex-1 font-mono text-[15px] tracking-wide text-[#112A1C] select-all break-all">{resetTarget.password}</code>
+                <code ref={focusOnMount} tabIndex={-1} className="flex-1 rounded outline-offset-2 font-mono text-[15px] tracking-wide text-[#112A1C] select-all break-all">{resetTarget.password}</code>
                 <button
                   type="button"
                   className={btn.ghost + ' h-8'}
                   onClick={() =>
                     navigator.clipboard?.writeText(resetTarget.password).then(
-                      () => notify('Sandi disalin.'),
-                      () => notify('Gagal menyalin, salin manual.')
+                      () => notify('Kata sandi disalin.'),
+                      () => setFormError('Kata sandi belum tersalin. Salin secara manual.')
                     )
                   }
                 >
@@ -824,8 +865,8 @@ export default function OwnerTenantsPage() {
               </div>
             </div>
           ) : (
-            <p className="text-[13.5px] text-[#3F4A43]">
-              Sandi lama langsung tidak berlaku. Penyewa harus masuk dengan sandi sementara yang dibuat setelah ini.
+            <p className="text-[13.5px] text-[#4B5850]">
+              Kata sandi lama langsung tidak berlaku. Penyewa harus masuk dengan kata sandi sementara yang dibuat setelah ini.
             </p>
           )}
         </Modal>

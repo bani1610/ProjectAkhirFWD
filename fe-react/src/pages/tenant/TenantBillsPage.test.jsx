@@ -56,7 +56,7 @@ describe('tenant payment flow', () => {
         data: { data: [{ ...invoice, status: 'pending_verification' }] },
       })
     })
-    await user.click(screen.getByRole('button', { name: 'Upload Bukti Transfer' }))
+    await user.click(screen.getByRole('button', { name: /Unggah bukti transfer/ }))
 
     const file = new File(['transfer proof'], 'transfer.jpg', { type: 'image/jpeg' })
     const proofInput = container.querySelector('input[type="file"]')
@@ -78,10 +78,12 @@ describe('tenant payment flow', () => {
     const formData = post.mock.calls[0][1]
     expect(formData.get('amount')).toBe('1500000')
     expect(formData.get('proof')).toBe(file)
-    expect(await screen.findByText('Menunggu Verifikasi')).toBeVisible()
+    expect(await screen.findByText('Menunggu verifikasi')).toBeVisible()
     expect(
-      screen.getByText('Bukti transfer berhasil diunggah. Status berubah menjadi Menunggu Verifikasi.'),
+      screen.getByText(/Bukti transfer terkirim dan menunggu verifikasi pemilik/),
     ).toBeVisible()
+    // Tombol pemicu sudah hilang, jadi fokus pindah ke pesan hasil.
+    expect(screen.getByText(/Bukti transfer terkirim dan menunggu verifikasi pemilik/)).toHaveFocus()
     expect(get).toHaveBeenCalledWith('/tenant/invoices')
   })
 
@@ -94,7 +96,7 @@ describe('tenant payment flow', () => {
     )
 
     await screen.findByText('INV-2027-0042')
-    await user.click(screen.getByRole('button', { name: 'Upload Bukti Transfer' }))
+    await user.click(screen.getByRole('button', { name: /Unggah bukti transfer/ }))
 
     const oversized = new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'besar.jpg', {
       type: 'image/jpeg',
@@ -103,10 +105,34 @@ describe('tenant payment flow', () => {
     fireEvent.change(proofInput, { target: { files: [oversized] } })
 
     expect(screen.getByText(/Ukuran file bukti maksimal 5 MB/)).toBeVisible()
-    expect(screen.getByRole('button', { name: 'Kirim Bukti Pembayaran' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Kirim bukti transfer' })).toBeDisabled()
 
     fireEvent.submit(container.querySelector('form'))
     expect(post).not.toHaveBeenCalled()
+  })
+
+  it('moves focus into the upload dialog and returns it to the opener on Escape', async () => {
+    const user = userEvent.setup()
+    render(
+      <MemoryRouter>
+        <TenantBillsPage />
+      </MemoryRouter>,
+    )
+
+    await screen.findByText('INV-2027-0042')
+    const opener = screen.getByRole('button', { name: /Unggah bukti transfer/ })
+    await user.click(opener)
+
+    const dialog = screen.getByRole('dialog', { name: 'Unggah bukti transfer' })
+    expect(dialog).toHaveFocus()
+    // Default tanggal transfer memakai tanggal lokal, bukan UTC.
+    const now = new Date()
+    const local = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+    expect(screen.getByLabelText('Tanggal transfer')).toHaveValue(local)
+
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(opener).toHaveFocus()
   })
 
   it('opens Snap and syncs the gateway status after a successful payment', async () => {
@@ -142,7 +168,7 @@ describe('tenant payment flow', () => {
     )
 
     await screen.findByText('INV-2027-0042')
-    await user.click(screen.getByRole('button', { name: 'Bayar Online' }))
+    await user.click(screen.getByRole('button', { name: /Bayar online/ }))
 
     await waitFor(() => {
       expect(post).toHaveBeenCalledWith('/tenant/invoices/42/snap-token')

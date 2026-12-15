@@ -85,8 +85,8 @@ describe('tenant dashboard', () => {
       </MemoryRouter>,
     )
 
-    expect(await screen.findByText('12 Bulan')).toBeInTheDocument()
-    expect(screen.getByText('2 Keluhan')).toBeInTheDocument()
+    expect(await screen.findByText('12 bulan')).toBeInTheDocument()
+    expect(screen.getByText('2 keluhan')).toBeInTheDocument()
     expect(screen.getByText(/Total 3 keluhan/)).toBeInTheDocument()
   })
 })

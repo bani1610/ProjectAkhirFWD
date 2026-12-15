@@ -22,6 +22,8 @@ export async function login({ phone, password }) {
 export async function logout() {
     try {
         await api.post('/auth/logout');
+    } catch {
+        // Gagal mencabut token di server tidak boleh menahan pengguna di halaman yang sudah kehilangan tokennya.
     } finally {
         localStorage.removeItem(TOKEN_KEY);
         localStorage.removeItem(USER_KEY);

@@ -1,25 +1,41 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { api, openFile } from '../../lib/api';
 import { formatDate, getSafeApiError } from '../../lib/format';
 import { isAuthenticated } from '../../services/auth';
 import { useNavigate } from 'react-router-dom';
 import { LoadingState, ErrorState, EmptyState } from '../../components/states';
+import { panel, panelBody } from '../../components/surface';
 
-const headingFont = "font-['Fraunces',Georgia,serif]";
+const headingFont = "font-sans";
 const focusRing =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B6B3A]';
-const primaryButton = `inline-flex cursor-pointer items-center justify-center rounded-md bg-[#14532D] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#0B331C] disabled:cursor-not-allowed disabled:opacity-60 ${focusRing}`;
-const secondaryButton = `inline-flex cursor-pointer items-center justify-center rounded-md border border-[#CFC9BC] px-4 py-2 text-sm font-semibold text-[#112A1C] transition hover:bg-[#F1EDE3] ${focusRing}`;
-const fieldClass = `w-full rounded-md border border-[#CFC9BC] bg-white px-3 py-2 text-sm text-[#112A1C] ${focusRing}`;
+const primaryButton = `inline-flex cursor-pointer items-center justify-center rounded-md bg-[#14532D] min-h-11 px-4 py-2 text-sm font-semibold text-white md:h-10 md:min-h-0 md:py-0 transition hover:bg-[#0B331C] disabled:cursor-not-allowed disabled:opacity-60 ${focusRing}`;
+const secondaryButton = `inline-flex cursor-pointer items-center justify-center rounded-md border border-[#CFC9BC] min-h-11 px-4 py-2 text-sm font-semibold text-[#112A1C] transition md:h-10 md:min-h-0 md:py-0 hover:bg-[#F1EDE3] ${focusRing}`;
+// Teks 16px di ponsel agar iOS tidak memperbesar halaman saat kolom difokuskan.
+const fieldClass = `w-full rounded-md border border-[#7A867E] bg-white px-3 py-2 text-base text-[#112A1C] placeholder:text-[#5F6B63] md:text-sm ${focusRing}`;
 const labelClass = 'mb-1 block text-sm font-medium text-[#112A1C]';
 
 // Status keluhan: titik warna + label.
 const STATUS = {
   submitted: { text: 'Dikirim', dot: 'bg-[#7A867E]' },
   accepted: { text: 'Diterima', dot: 'bg-[#2F5D9E]' },
-  in_progress: { text: 'Diproses', dot: 'bg-[#C27803]' },
+  in_progress: { text: 'Sedang ditangani', dot: 'bg-[#2F5D9E]' },
   resolved: { text: 'Menunggu konfirmasi Anda', dot: 'bg-[#C27803]' },
   confirmed: { text: 'Selesai', dot: 'bg-[#14532D]' },
+};
+
+// AUDIT-018: komentar memakai tanggal + jam (WIB), bukan tanggal saja.
+const formatDateTime = (val) => {
+  const d = new Date(val);
+  if (Number.isNaN(d.getTime())) return '';
+  return `${d.toLocaleString('id-ID', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'Asia/Jakarta',
+  })} WIB`;
 };
 
 export default function TenantComplaintsPage() {
@@ -38,6 +54,20 @@ export default function TenantComplaintsPage() {
   const [commentText, setCommentText] = useState({});
   const [submitting, setSubmitting] = useState(false);
   const [actionError, setActionError] = useState('');
+  // Galat per keluhan ditampilkan di dalam keluhannya, bukan lewat window.alert().
+  const [itemError, setItemError] = useState({});
+  // Pesan hasil (keluhan/balasan terkirim): terlihat untuk keluhan baru, sr-only untuk balasan.
+  const [created, setCreated] = useState(false);
+  const [liveMsg, setLiveMsg] = useState('');
+  const createdRef = useRef(null);
+  // Penjaga kirim ganda: ref agar ketukan kedua dalam tick yang sama ikut tertahan, state untuk menonaktifkan tombol.
+  const busyRef = useRef(false);
+  const [busyId, setBusyId] = useState(null);
+
+  // Formulir hilang setelah terkirim; pindahkan fokus ke pesan hasilnya.
+  useEffect(() => {
+    if (created) createdRef.current?.focus();
+  }, [created]);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
 
@@ -65,8 +95,10 @@ export default function TenantComplaintsPage() {
 
   const handleCreateComplaint = async (e) => {
     e.preventDefault();
+    if (submitting) return;
     setSubmitting(true);
     setActionError('');
+    setCreated(false);
     try {
       const fd = new FormData();
       fd.append('category', form.category);
@@ -84,6 +116,7 @@ export default function TenantComplaintsPage() {
         setComplaints((prev) => [res.data.data, ...prev]);
       }
       setShowForm(false);
+      setCreated(true);
       setForm({ category: 'damage', facility_id: '', urgency: 'normal', title: '', description: '', photos: [] });
     } catch (err) {
       setActionError(
@@ -97,20 +130,42 @@ export default function TenantComplaintsPage() {
     }
   };
 
-  const handleConfirmResolution = async (complaintId, isResolved) => {
+  const showItemError = (complaintId, text) =>
+    setItemError((prev) => ({ ...prev, [complaintId]: text }));
+
+  const runOnce = async (complaintId, action) => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusyId(complaintId);
+    setLiveMsg('');
+    try {
+      await action();
+    } finally {
+      busyRef.current = false;
+      setBusyId(null);
+    }
+  };
+
+  const handleConfirmResolution = (complaintId, isResolved) => runOnce(complaintId, async () => {
+    showItemError(complaintId, '');
     try {
       const res = await api.post(`/complaints/${complaintId}/transition`, {
         action: isResolved ? 'confirm' : 'reopen',
       });
       setComplaints((prev) => prev.map((c) => (c.id === complaintId ? res.data.data : c)));
+      setLiveMsg('Status keluhan diperbarui.');
     } catch (err) {
-      alert(getSafeApiError(err, 'Status keluhan belum dapat diperbarui. Silakan coba lagi.'));
+      showItemError(
+        complaintId,
+        getSafeApiError(err, 'Status keluhan belum dapat diperbarui. Periksa koneksi, lalu coba lagi.')
+      );
     }
-  };
+  });
 
-  const handleSendComment = async (complaintId) => {
+  const handleSendComment = (complaintId) => runOnce(complaintId, async () => {
     const body = (commentText[complaintId] || '').trim();
     if (!body) return;
+    showItemError(complaintId, '');
     try {
       const res = await api.post(`/complaints/${complaintId}/comments`, { body });
       setComplaints((prev) =>
@@ -119,10 +174,14 @@ export default function TenantComplaintsPage() {
         )
       );
       setCommentText((prev) => ({ ...prev, [complaintId]: '' }));
+      setLiveMsg('Balasan terkirim.');
     } catch (err) {
-      alert(getSafeApiError(err, 'Pesan belum dapat dikirim. Silakan coba lagi.'));
+      showItemError(
+        complaintId,
+        getSafeApiError(err, 'Balasan belum terkirim. Periksa koneksi, lalu kirim ulang.')
+      );
     }
-  };
+  });
 
   useEffect(() => {
     const target = window.location.hash?.slice(1);
@@ -134,16 +193,23 @@ export default function TenantComplaintsPage() {
   }, [complaints]);
 
   if (loading) {
-    return <LoadingState message="Memuat daftar keluhan..." />;
+    return <LoadingState />;
   }
 
   if (error) {
-    return <ErrorState message={error} onRetry={() => window.location.reload()} />;
+    return (
+      <>
+        <ErrorState message={error} />
+        <button type="button" onClick={() => window.location.reload()} className={`${secondaryButton} mt-4`}>
+          Muat ulang halaman
+        </button>
+      </>
+    );
   }
 
   return (
     <div className="max-w-4xl">
-      <header className="flex flex-col gap-4 border-b border-[#E5E1D8] pb-6 sm:flex-row sm:items-end sm:justify-between">
+      <header className="flex flex-col gap-4 page-hero sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className={`${headingFont} text-3xl font-bold text-[#112A1C] sm:text-4xl`}>Keluhan saya</h1>
           <p className="mt-2 max-w-prose text-sm leading-relaxed text-[#4B5850]">
@@ -153,27 +219,37 @@ export default function TenantComplaintsPage() {
         </div>
         <button
           type="button"
-          onClick={() => setShowForm(!showForm)}
+          onClick={() => {
+            setShowForm(!showForm);
+            setCreated(false);
+          }}
           aria-expanded={showForm}
           className={`${primaryButton} shrink-0`}
         >
-          {showForm ? 'Tutup formulir' : 'Laporkan masalah'}
+          {showForm ? 'Tutup formulir' : 'Buat keluhan'}
         </button>
       </header>
 
-      {actionError && (
-        <p role="alert" className="mt-6 border-l-4 border-[#B42318] bg-[#FDF1F0] px-4 py-3 text-sm text-[#B42318]">
-          {actionError}
+      {created && (
+        <p
+          ref={createdRef}
+          tabIndex={-1}
+          role="status"
+          className={`mt-6 border-l-4 border-[#14532D] bg-[#EEF4EF] px-4 py-3 text-sm text-[#112A1C] ${focusRing}`}
+        >
+          Keluhan terkirim. Pantau status dan tanggapan pemilik pada daftar di bawah.
         </p>
       )}
+      <p role="status" className="sr-only">{liveMsg}</p>
 
       {/* Formulir keluhan baru */}
       {showForm && (
+        <section className="mt-6">
+        <h2 className={`${headingFont} text-xl font-bold text-[#112A1C]`}>Keluhan baru</h2>
         <form
           onSubmit={handleCreateComplaint}
-          className="space-y-5 border-b border-[#E5E1D8] py-7"
+          className={`${panel} ${panelBody} mt-3 space-y-5`}
         >
-          <h2 className={`${headingFont} text-xl font-bold text-[#112A1C]`}>Laporkan masalah</h2>
           <div className="grid gap-4 sm:grid-cols-3">
             <div>
               <label htmlFor="keluhan-kategori" className={labelClass}>Kategori</label>
@@ -252,28 +328,41 @@ export default function TenantComplaintsPage() {
               required
               multiple
               accept="image/*"
+              aria-describedby="bantuan-keluhan-foto"
               onChange={(e) => setForm({ ...form, photos: e.target.files })}
-              className={`${fieldClass} text-xs`}
+              className={fieldClass}
             />
-            <p className="mt-1 text-xs text-[#7A867E]">1–3 foto, maksimal 5 MB per foto.</p>
+            <p id="bantuan-keluhan-foto" className="mt-1 text-xs text-[#5F6B63]">
+              Pilih 1–3 foto, maksimal 5 MB per foto. Foto keempat dan seterusnya tidak dikirim.
+            </p>
           </div>
+          {/* Galat tepat di atas tombol kirim agar terlihat di ponsel. */}
+          {actionError && (
+            <p role="alert" className="border-l-4 border-[#B42318] bg-[#FDF1F0] px-4 py-3 text-sm text-[#B42318]">
+              {actionError}
+            </p>
+          )}
           <button type="submit" disabled={submitting} className={primaryButton}>
-            {submitting ? 'Mengirim...' : 'Kirim Laporan'}
+            {submitting ? 'Mengirim…' : 'Kirim keluhan'}
           </button>
         </form>
+        </section>
       )}
 
       {/* Riwayat keluhan */}
       {complaints.length === 0 ? (
         <div className="mt-6">
-          <EmptyState message="Belum ada keluhan. Klik tombol di atas untuk membuat keluhan baru." />
+          <EmptyState
+            title="Belum ada keluhan"
+            text="Ada kendala di kamar atau area bersama? Pilih Buat keluhan di atas."
+          />
         </div>
       ) : (
-        <ul className="divide-y divide-[#E5E1D8]">
+        <ul className="mt-6 space-y-4">
           {complaints.map((c) => {
             const st = STATUS[c.status] || STATUS.submitted;
             return (
-              <li key={c.id} id={`complaint-${c.id}`} className="scroll-mt-24 py-7">
+              <li key={c.id} id={`complaint-${c.id}`} className={`${panel} ${panelBody} scroll-mt-24`}>
                 <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm">
                   {c.urgency === 'emergency' && (
                     <span className="font-semibold text-[#B42318]">Darurat</span>
@@ -283,7 +372,7 @@ export default function TenantComplaintsPage() {
                     {st.text}
                   </span>
                   {c.facility_name && <span className="text-[#4B5850]">{c.facility_name}</span>}
-                  <span className="text-[#7A867E] sm:ml-auto">{formatDate(c.created_at)}</span>
+                  <span className="text-[#5F6B63] sm:ml-auto">{formatDate(c.created_at)}</span>
                 </div>
 
                 <h2 className={`${headingFont} mt-2 text-xl font-bold text-[#112A1C]`}>{c.title}</h2>
@@ -295,11 +384,13 @@ export default function TenantComplaintsPage() {
                         key={photo.id}
                         type="button"
                         onClick={() =>
-                          openFile(photo.url).catch(() => alert('Gagal membuka foto keluhan.'))
+                          openFile(photo.url).catch(() =>
+                            showItemError(c.id, `Foto ${index + 1} belum dapat dibuka. Periksa koneksi, lalu coba lagi.`)
+                          )
                         }
-                        className="text-sm font-semibold text-[#1B6B3A] underline underline-offset-4"
+                        className={`min-h-11 cursor-pointer text-sm font-semibold text-[#1B6B3A] underline underline-offset-4 md:min-h-0 ${focusRing}`}
                       >
-                        Foto #{index + 1}
+                        Lihat foto {index + 1}
                       </button>
                     ))}
                   </div>
@@ -313,13 +404,14 @@ export default function TenantComplaintsPage() {
 
                 {c.status === 'resolved' && (
                   <div className="mt-4 flex flex-col gap-3 border-l-4 border-[#C27803] bg-[#FBF4E4] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-                    <p className="text-sm font-medium text-[#6B4300]">
-                      Pemilik menandai keluhan ini Selesai. Apakah masalah sudah beres?
+                    <p className="text-sm font-medium text-[#8A5300]">
+                      Pemilik menandai keluhan ini selesai. Apakah masalah sudah beres?
                     </p>
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
                       <button
                         type="button"
                         onClick={() => handleConfirmResolution(c.id, true)}
+                        disabled={busyId === c.id}
                         className={primaryButton}
                       >
                         Masalah sudah beres
@@ -327,7 +419,8 @@ export default function TenantComplaintsPage() {
                       <button
                         type="button"
                         onClick={() => handleConfirmResolution(c.id, false)}
-                        className={secondaryButton}
+                        disabled={busyId === c.id}
+                        className={`${secondaryButton} disabled:cursor-not-allowed disabled:opacity-60`}
                       >
                         Belum beres
                       </button>
@@ -348,15 +441,27 @@ export default function TenantComplaintsPage() {
                           }`}
                         >
                           <span className="font-semibold">{cm.author}: </span>
-                          <span>{cm.body}</span>
+                          <span className="break-words">{cm.body}</span>
                           {cm.created_at && (
-                            <span className="ml-2 text-xs text-[#7A867E]">{formatDate(cm.created_at)}</span>
+                            <span className="block text-xs text-[#5F6B63]">{formatDateTime(cm.created_at)}</span>
                           )}
                         </li>
                       ))}
                     </ul>
                   )}
-                  <div className="mt-3 flex gap-2">
+                  {itemError[c.id] && (
+                    <p role="alert" className="mt-3 border-l-4 border-[#B42318] pl-3 text-sm text-[#B42318]">
+                      {itemError[c.id]}
+                    </p>
+                  )}
+                  {/* form agar tombol Enter/"kirim" di keyboard ponsel ikut mengirim balasan */}
+                  <form
+                    className="mt-3 flex gap-2"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      handleSendComment(c.id);
+                    }}
+                  >
                     <input
                       type="text"
                       value={commentText[c.id] || ''}
@@ -365,10 +470,10 @@ export default function TenantComplaintsPage() {
                       placeholder="Tulis balasan untuk pemilik"
                       className={`${fieldClass} flex-1`}
                     />
-                    <button type="button" onClick={() => handleSendComment(c.id)} className={secondaryButton}>
-                      Kirim
+                    <button type="submit" disabled={busyId === c.id} className={primaryButton}>
+                      {busyId === c.id ? 'Mengirim…' : 'Kirim'}
                     </button>
-                  </div>
+                  </form>
                 </div>
               </li>
             );

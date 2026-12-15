@@ -42,7 +42,7 @@ describe('RoomReservationModal', () => {
     )
 
     await user.type(screen.getByLabelText('Nama lengkap'), 'Ayu')
-    await user.type(screen.getByLabelText('Nomor WhatsApp'), '081234567890')
+    await user.type(screen.getByLabelText('Nomor HP (aktif di WhatsApp)'), '081234567890')
     fireEvent.change(screen.getByLabelText('Rencana tanggal masuk'), {
       target: { value: '2027-01-15' },
     })
@@ -63,5 +63,58 @@ describe('RoomReservationModal', () => {
     await waitFor(() => {
       expect(screen.getByRole('status')).toHaveTextContent('DP berhasil dibayar.')
     })
+    // AUDIT-003: data tidak bisa diubah setelah DP dibayar.
+    expect(screen.getByLabelText('Nama lengkap')).toHaveAttribute('readonly')
+    expect(screen.getByLabelText('Nomor HP (aktif di WhatsApp)')).toHaveAttribute('readonly')
+    expect(screen.getByLabelText('Rencana tanggal masuk')).toHaveAttribute('readonly')
+  })
+
+  it('keeps the Snap token so an unfinished payment can be resumed', async () => {
+    const user = userEvent.setup()
+    const onClose = vi.fn()
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    window.snap.pay = vi.fn((_token, callbacks) => callbacks.onClose())
+    render(
+      <RoomReservationModal room={{ id: 8, number: '201' }} periodMonths={1} onClose={onClose} onReserved={vi.fn()} />,
+    )
+
+    await user.type(screen.getByLabelText('Nama lengkap'), 'Ayu')
+    await user.type(screen.getByLabelText('Nomor HP (aktif di WhatsApp)'), '081234567890')
+    await user.click(screen.getByRole('button', { name: /Bayar DP/ }))
+
+    const resume = await screen.findByRole('button', { name: 'Lanjutkan pembayaran' })
+    expect(screen.getByRole('status')).toHaveTextContent('Tekan Lanjutkan pembayaran')
+    expect(screen.getByLabelText('Nama lengkap')).toHaveAttribute('readonly')
+    api.post.mockClear()
+    await user.click(resume)
+
+    await waitFor(() => expect(window.snap.pay).toHaveBeenCalledTimes(2))
+    expect(window.snap.pay).toHaveBeenLastCalledWith('snap-token', expect.any(Object))
+    expect(api.post).not.toHaveBeenCalled()
+
+    // Menutup saat kamar ditahan tetapi belum dibayar harus bertanya dulu.
+    await user.click(screen.getAllByRole('button', { name: 'Tutup' })[1])
+    expect(confirm).toHaveBeenCalled()
+    expect(onClose).not.toHaveBeenCalled()
+    confirm.mockRestore()
+  })
+
+  it('asks before discarding a typed draft on Escape', async () => {
+    const user = userEvent.setup()
+    const onClose = vi.fn()
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    render(
+      <RoomReservationModal room={{ id: 8, number: '201' }} periodMonths={1} onClose={onClose} onReserved={vi.fn()} />,
+    )
+
+    await user.type(screen.getByLabelText('Nama lengkap'), 'Ayu')
+    await user.keyboard('{Escape}')
+    expect(confirm).toHaveBeenCalled()
+    expect(onClose).not.toHaveBeenCalled()
+
+    confirm.mockReturnValue(true)
+    await user.keyboard('{Escape}')
+    expect(onClose).toHaveBeenCalled()
+    confirm.mockRestore()
   })
 })

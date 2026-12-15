@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 // Kartu data (mis. kamar, fasilitas) dan kartu angka ringkasan (dashboard).
 
 // Grid responsif: 1 kolom di 360px, 2 kolom di sm, 3 kolom di lg
@@ -27,19 +28,32 @@ export default function DataCard({ title, subtitle, badge, children, footer }) {
   )
 }
 
-// Kartu angka ringkasan: <StatCard label="Kamar terisi" value="12" icon={BedDouble} />
-export function StatCard({ label, value, icon: Icon }) {
-  return (
-    <div className="flex items-center gap-4 rounded-xl border border-gray-200 bg-white p-5">
-      {Icon && (
-        <span className="grid size-11 shrink-0 place-items-center rounded-lg bg-brand-50 text-brand-700">
-          <Icon className="size-5" aria-hidden="true" />
-        </span>
-      )}
-      <div className="min-w-0">
-        <p className="text-sm text-gray-500">{label}</p>
-        <p className="truncate text-xl font-extrabold text-brand-800">{value}</p>
+// Kartu angka ringkasan: <StatCard label="Tunggakan" value="Rp0" hint="2 tagihan" icon={AlertTriangle} to="/owner/tagihan" />
+// valueClass dipakai hanya bila angkanya menandai keadaan nyata (mis. merah saat ada tunggakan).
+export function StatCard({ label, value, hint, icon: Icon, to, valueClass = 'text-[#112A1C]' }) {
+  const body = (
+    <>
+      <div className="flex items-center gap-2.5">
+        {Icon && (
+          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-[#EEF5F0] text-[#14532D] max-sm:hidden">
+            <Icon className="size-4" aria-hidden="true" />
+          </span>
+        )}
+        <p className="text-[13px] font-semibold text-[#4B5850]">{label}</p>
       </div>
-    </div>
+      <p className={`mt-2 text-lg font-bold tabular-nums sm:mt-3 sm:truncate sm:text-2xl ${valueClass}`}>{value}</p>
+      {hint && <p className="mt-1 text-xs leading-relaxed text-[#5F6B63]">{hint}</p>}
+    </>
+  )
+  const cls = 'block rounded-2xl border border-[#E5E1D8] bg-white p-4 sm:p-5 shadow-[0_1px_2px_rgba(17,42,28,0.05)]'
+  return to ? (
+    <Link
+      to={to}
+      className={`${cls} transition-colors hover:border-[#A9C9B3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B6B3A]`}
+    >
+      {body}
+    </Link>
+  ) : (
+    <div className={cls}>{body}</div>
   )
 }

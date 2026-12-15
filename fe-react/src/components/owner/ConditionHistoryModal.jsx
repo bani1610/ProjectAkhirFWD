@@ -13,7 +13,7 @@ const BY_VALUE = Object.fromEntries(CONDITIONS.map((c) => [c.value, c]));
 const formatDateTime = (val) => {
   const d = new Date(val);
   if (Number.isNaN(d.getTime())) return val || '';
-  return d.toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  return d.toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' }) + ' WIB';
 };
 
 /**
@@ -26,6 +26,7 @@ export default function ConditionHistoryModal({ title, subtitle, url, notify, on
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
   const [form, setForm] = useState({ condition_status: 'good', note: '' });
 
   const notifyRef = useRef(notify);
@@ -52,6 +53,7 @@ export default function ConditionHistoryModal({ title, subtitle, url, notify, on
   const handleSubmit = async (e) => {
     e.preventDefault();
     setSaving(true);
+    setError('');
     try {
       await api.post(url, { condition_status: form.condition_status, note: form.note.trim() || null });
       setForm({ condition_status: 'good', note: '' });
@@ -59,7 +61,7 @@ export default function ConditionHistoryModal({ title, subtitle, url, notify, on
       await load();
       onSaved?.();
     } catch (err) {
-      notifyRef.current(err?.response?.data?.message || 'Kondisi fasilitas gagal dicatat.');
+      setError(err?.response?.data?.message || 'Kondisi fasilitas belum tercatat. Periksa koneksi, lalu coba lagi.');
     } finally {
       setSaving(false);
     }
@@ -82,18 +84,19 @@ export default function ConditionHistoryModal({ title, subtitle, url, notify, on
       }
       onClose={onClose}
       dismissible={!form.note.trim()}
+      error={error}
     >
       <form onSubmit={handleSubmit} className="rounded-xl border border-[#D9D4C7] p-4 space-y-4">
         <fieldset>
           <legend className={field.label}>Kondisi saat ini</legend>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             {CONDITIONS.map((c) => (
               <label
                 key={c.value}
-                className={`flex items-center justify-center gap-2 h-10 rounded-lg border text-[13.5px] font-semibold cursor-pointer has-focus-visible:outline-2 has-focus-visible:outline-[#1B6B3A] ${
+                className={`flex items-center justify-center gap-2 h-10 max-sm:min-h-11 rounded-lg border text-[13.5px] font-semibold cursor-pointer has-focus-visible:outline-2 has-focus-visible:outline-[#1B6B3A] ${
                   form.condition_status === c.value
                     ? 'border-[#14532D] bg-[#EEF5F0] text-[#112A1C]'
-                    : 'border-[#D9D4C7] text-[#3F4A43] hover:bg-[#F6F4EE]'
+                    : 'border-[#D9D4C7] text-[#4B5850] hover:bg-[#F6F4EE]'
                 }`}
               >
                 <input
@@ -112,7 +115,7 @@ export default function ConditionHistoryModal({ title, subtitle, url, notify, on
         </fieldset>
         <div>
           <label htmlFor="ch-note" className={field.label}>
-            Catatan <span className="font-normal text-[#6B766F]">(opsional)</span>
+            Catatan <span className="font-normal text-[#5F6B63]">(opsional)</span>
           </label>
           <textarea
             id="ch-note"
@@ -135,7 +138,7 @@ export default function ConditionHistoryModal({ title, subtitle, url, notify, on
       {loading ? (
         <div className="space-y-3" aria-busy="true" aria-label="Memuat riwayat">
           {[0, 1].map((i) => (
-            <div key={i} className="h-12 rounded-lg bg-[#F3F0E8] animate-pulse" />
+            <div key={i} className="skeleton h-12 rounded-lg" />
           ))}
         </div>
       ) : loadError ? (
@@ -146,7 +149,7 @@ export default function ConditionHistoryModal({ title, subtitle, url, notify, on
           </button>
         </div>
       ) : items.length === 0 ? (
-        <p className="text-[13.5px] text-[#6B766F]">Belum ada catatan. Catat kondisi pertama di atas.</p>
+        <p className="text-[13.5px] text-[#5F6B63]">Belum ada catatan. Catat kondisi pertama di atas.</p>
       ) : (
         <ol className="relative ml-1.5 border-l border-[#E2DED3] space-y-5">
           {items.map((h) => {
@@ -156,10 +159,10 @@ export default function ConditionHistoryModal({ title, subtitle, url, notify, on
                 <span className={`absolute -left-[5px] top-1.5 w-2.5 h-2.5 rounded-full ring-4 ring-white ${c?.dot || 'bg-[#C9C3B5]'}`} />
                 <p className="text-[14px]">
                   <span className={`font-semibold ${c?.text || 'text-[#112A1C]'}`}>{c?.label || h.condition_status}</span>
-                  <span className="text-[#6B766F]"> · {formatDateTime(h.recorded_at)}</span>
+                  <span className="text-[#5F6B63]"> · {formatDateTime(h.recorded_at)}</span>
                 </p>
                 {h.note && <p className="text-[13.5px] text-[#112A1C] mt-0.5">{h.note}</p>}
-                <p className="text-[12.5px] text-[#8A948D] mt-0.5">oleh {h.recorder?.name || 'sistem'}</p>
+                <p className="text-[12.5px] text-[#5F6B63] mt-0.5">oleh {h.recorder?.name || 'sistem'}</p>
               </li>
             );
           })}
