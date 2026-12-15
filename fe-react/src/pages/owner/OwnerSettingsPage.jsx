@@ -17,6 +17,7 @@ export default function OwnerSettingsPage() {
   const [settings, setSettings] = useState({
     kost_name: '',
     kost_address: '',
+    kost_whatsapp: '',
     bank_name: '',
     bank_account_number: '',
     bank_account_name: '',
@@ -140,6 +141,23 @@ export default function OwnerSettingsPage() {
                   onChange={(e) => setSettings({ ...settings, kost_address: e.target.value })}
                   className={fieldClass}
                 />
+              </div>
+              <div>
+                <label htmlFor="set-wa" className={labelClass}>Nomor WhatsApp kost</label>
+                <input
+                  id="set-wa"
+                  type="tel"
+                  inputMode="tel"
+                  maxLength={15}
+                  placeholder="08xxxxxxxxxx"
+                  aria-describedby="set-wa-hint"
+                  value={settings.kost_whatsapp ?? ''}
+                  onChange={(e) => setSettings({ ...settings, kost_whatsapp: e.target.value })}
+                  className={fieldClass}
+                />
+                <p id="set-wa-hint" className="mt-1 text-xs text-[#5F6B63]">
+                  Dipakai tombol "Chat WhatsApp" di halaman depan. Pastikan nomor ini aktif di WhatsApp.
+                </p>
               </div>
             </div>
 

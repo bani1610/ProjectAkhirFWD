@@ -1,13 +1,26 @@
 // Teks & konfigurasi statis landing page. Data kamar, harga, dan fasilitas diambil dari API.
-// shortcut: kontak & alamat ditulis di sini, pindahkan ke API settings kalau endpoint-nya sudah ada.
 
+// Nomor WhatsApp dan alamat diisi dari /kost-info (Pengaturan kost milik pemilik) saat landing dimuat.
+// Nilai di sini hanya cadangan bila API belum menjawab.
 export const CONTACT = {
-  whatsapp: '6285158658255', // tanpa "+" untuk link wa.me
-  whatsappLabel: '0851-5865-8255',
+  whatsapp: '', // format wa.me: 62812..., tanpa "+"
+  whatsappLabel: '',
   hours: 'Survei setiap hari, 09.00–20.00 WIB',
   address: 'Jl. Lenteng Agung Raya No. 20, Srengseng Sawah, Jagakarsa, Jakarta Selatan',
 }
 
+/** "0812-3456" atau "+62 812..." menjadi "628123456" untuk wa.me. */
+export const toWaNumber = (phone) => String(phone ?? '').replace(/\D/g, '').replace(/^0/, '62')
+
+export function applyKostInfo(info) {
+  if (info?.kost_whatsapp) {
+    CONTACT.whatsapp = toWaNumber(info.kost_whatsapp)
+    CONTACT.whatsappLabel = info.kost_whatsapp
+  }
+  if (info?.kost_address) CONTACT.address = info.kost_address
+}
+
+// Tanpa nomor, wa.me membuka pilihan kontak alih-alih nomor yang salah.
 export const waLink = (text = 'Halo, saya tertarik dengan kost KostKuy.') =>
   `https://wa.me/${CONTACT.whatsapp}?text=${encodeURIComponent(text)}`
 

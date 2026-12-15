@@ -31,5 +31,11 @@ TXT;
         foreach ($settings as $key => $value) {
             Setting::updateOrCreate(['setting_key' => $key], ['setting_value' => $value]);
         }
+
+        // firstOrCreate: seed ulang tidak menimpa nomor yang sudah diganti pemilik di Pengaturan.
+        Setting::firstOrCreate(
+            ['setting_key' => 'kost_whatsapp'],
+            ['setting_value' => env('KOST_WHATSAPP') ?: env('OWNER_PHONE', '081200000001')],
+        );
     }
 }

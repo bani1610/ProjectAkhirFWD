@@ -232,7 +232,7 @@ export default function RoomReservationModal({ room, periodMonths, onClose, onRe
           <div className="mt-4 rounded-xl border border-[#1B6B3A]/30 bg-[#EEF4EF] p-4 text-sm text-gray-700">
             <p className="font-semibold text-brand-900">Konfirmasi ke WhatsApp kost</p>
             <p className="mt-1">
-              Kirim pesan ke <strong className="tabular-nums">{CONTACT.whatsappLabel}</strong> untuk konfirmasi DP dan jadwal masuk.
+              Kirim pesan ke <strong className="tabular-nums">{CONTACT.whatsappLabel || 'WhatsApp kost'}</strong> untuk konfirmasi DP dan jadwal masuk.
               {booking?.booking_code && <> Sebutkan kode booking <strong className="font-mono">{booking.booking_code}</strong>.</>}
             </p>
             <a
