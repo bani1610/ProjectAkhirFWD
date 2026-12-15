@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Responses\ApiResponse;
 use App\Models\Invoice;
 use App\Services\InvoiceService;
+use App\Services\RentCreditService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -37,6 +38,9 @@ class InvoiceManagementController extends Controller
                 'status' => Invoice::STATUS_CANCELLED,
                 'cancel_reason' => $validated['cancel_reason'],
             ]);
+
+            // Kredit/DP yang sudah memotong tagihan ini tidak boleh ikut hangus.
+            app(RentCreditService::class)->refundFromInvoice($currentInvoice);
 
             return $currentInvoice->fresh();
         });
@@ -70,7 +74,20 @@ class InvoiceManagementController extends Controller
                 return null;
             }
 
-            return Invoice::create([
+            // Scheduler boleh sudah menerbitkan ulang periode ini; jangan sampai ada dua tagihan aktif.
+            $userId = $currentInvoice->occupancy->user_id;
+            $periodTaken = Invoice::query()
+                ->whereHas('occupancy', fn ($q) => $q->where('user_id', $userId))
+                ->whereDate('period_start', $currentInvoice->period_start)
+                ->where('status', '!=', Invoice::STATUS_CANCELLED)
+                ->lockForUpdate()
+                ->exists();
+
+            if ($periodTaken) {
+                return false;
+            }
+
+            $reissued = Invoice::create([
                 'number' => app(InvoiceService::class)->generateNumber(
                     $currentInvoice->period_start
                 ),
@@ -83,7 +100,21 @@ class InvoiceManagementController extends Controller
                 'status' => Invoice::STATUS_UNPAID,
                 'cancel_reason' => null,
             ]);
+
+            // Kredit yang dikembalikan saat pembatalan langsung dipakai lagi, sama seperti tagihan baru.
+            $credits = app(RentCreditService::class);
+            $credits->applyToInvoice($credits->creditOccupancy($reissued), $reissued);
+
+            return $reissued->fresh();
         });
+
+        if ($newInvoice === false) {
+            return ApiResponse::error(
+                'Periode ini sudah punya tagihan aktif. Gunakan tagihan tersebut, tidak perlu diterbitkan ulang.',
+                409,
+                'INVOICE_PERIOD_ALREADY_BILLED'
+            );
+        }
 
         if (! $newInvoice) {
             return ApiResponse::error(
