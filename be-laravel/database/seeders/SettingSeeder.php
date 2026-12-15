@@ -33,9 +33,10 @@ TXT;
         }
 
         // firstOrCreate: seed ulang tidak menimpa nomor yang sudah diganti pemilik di Pengaturan.
+        // Tanpa nomor contoh: kalau KOST_WHATSAPP kosong, pemilik mengisinya di Pengaturan.
         Setting::firstOrCreate(
             ['setting_key' => 'kost_whatsapp'],
-            ['setting_value' => env('KOST_WHATSAPP') ?: env('OWNER_PHONE', '081200000001')],
+            ['setting_value' => env('KOST_WHATSAPP') ?: null],
         );
     }
 }
