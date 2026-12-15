@@ -154,6 +154,7 @@ export default function TenantDetailModal({ tenantId, notify, onClose, onChanged
         <span>
           Kamar {occ.room?.number}
           {occ.room?.room_type?.name ? ` · ${occ.room.room_type.name}` : ''} · sejak {formatDate(occ.start_date)}
+          {occ.next_period_months ? ` · tagihan berikutnya paket ${occ.next_period_months} bulan` : ''}
         </span>
       ) : (
         <span>Tidak sedang menempati kamar</span>

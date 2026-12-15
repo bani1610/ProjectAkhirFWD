@@ -28,7 +28,7 @@ export function getNotificationPath(type, role, notification = null) {
       : '';
 
   if (type?.startsWith('complaint_')) return routes.complaints + anchor;
-  if (type?.startsWith('reservation_') && role === 'owner') return '/owner/penghuni';
+  if ((type?.startsWith('reservation_') || type?.startsWith('occupancy_')) && role === 'owner') return '/owner/penghuni';
   if (type?.startsWith('invoice_') || type?.startsWith('payment_')) return routes.billing + anchor;
 
   return routes.dashboard;

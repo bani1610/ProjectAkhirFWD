@@ -489,6 +489,11 @@ export default function OwnerTenantsPage() {
                             ? `Sejak ${formatDate(occ.start_date)}`
                             : `${formatDate(occ.start_date)} – ${formatDate(occ.end_date) || 'selesai'}`}
                         </span>
+                        {occ.status === 'active' && occ.next_period_months && (
+                          <span className="mt-0.5 block text-xs text-[#5F6B63]">
+                            Tagihan berikutnya: paket {occ.next_period_months} bulan
+                          </span>
+                        )}
                       </td>
                       <td className="px-3 py-4 max-md:p-0 max-md:order-5 max-md:col-span-2">
                         <span className="block font-semibold tabular-nums text-[#112A1C]">

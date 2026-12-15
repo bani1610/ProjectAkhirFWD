@@ -63,6 +63,11 @@ describe('RoomReservationModal', () => {
     await waitFor(() => {
       expect(screen.getByRole('status')).toHaveTextContent('DP berhasil dibayar.')
     })
+    // Setelah DP, calon penyewa diberi nomor WA kost dengan pesan konfirmasi berisi kode booking.
+    const wa = screen.getByRole('link', { name: 'Konfirmasi lewat WhatsApp' })
+    expect(wa.getAttribute('href')).toMatch(/^https:\/\/wa\.me\/\d+\?text=/)
+    expect(decodeURIComponent(wa.getAttribute('href'))).toContain('Kode booking: booking-code')
+    expect(screen.getByText('booking-code')).toBeInTheDocument()
     // AUDIT-003: data tidak bisa diubah setelah DP dibayar.
     expect(screen.getByLabelText('Nama lengkap')).toHaveAttribute('readonly')
     expect(screen.getByLabelText('Nomor HP (aktif di WhatsApp)')).toHaveAttribute('readonly')

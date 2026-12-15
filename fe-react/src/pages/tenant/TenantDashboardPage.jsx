@@ -25,7 +25,9 @@ export default function TenantDashboardPage() {
   const navigate = useNavigate();
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
-  const [nextPeriod, setNextPeriod] = useState(6);
+  const [nextPeriod, setNextPeriod] = useState(null);
+  // Pilihan yang sudah tersimpan di server, dibedakan dari pilihan yang baru diklik.
+  const [savedPeriod, setSavedPeriod] = useState(null);
   // Harga per periode dari tipe kamar (database) dan hitungan keluhan milik penyewa.
   // Endpoint /tenant/dashboard belum mengirim keduanya, jadi diambil dari endpoint lain.
   const [typePrices, setTypePrices] = useState([]);
@@ -54,6 +56,7 @@ export default function TenantDashboardPage() {
         setData(payload);
         if (payload?.occupancy?.next_period_months) {
           setNextPeriod(payload.occupancy.next_period_months);
+          setSavedPeriod(payload.occupancy.next_period_months);
         }
 
         // Pilihan periode: harga tipe kamar yang ditempati penyewa.
@@ -96,9 +99,10 @@ export default function TenantDashboardPage() {
     setSavingPeriod(true);
     setPeriodFeedback('');
     try {
-      await api.patch('/tenant/occupancy/next-period', { next_period_months: nextPeriod });
+      const res = await api.patch('/tenant/occupancy/next-period', { next_period_months: nextPeriod });
+      setSavedPeriod(res.data?.data?.next_period_months ?? nextPeriod);
       setPeriodFeedbackType('success');
-      setPeriodFeedback('Lama sewa berikutnya berhasil disimpan.');
+      setPeriodFeedback(`Tersimpan: tagihan berikutnya memakai paket ${nextPeriod} bulan. Pemilik kost sudah diberi tahu.`);
     } catch (err) {
       setPeriodFeedbackType('error');
       setPeriodFeedback(
@@ -252,19 +256,30 @@ export default function TenantDashboardPage() {
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             {prices.map((p) => {
               const selected = nextPeriod === p.period_months;
+              const saved = savedPeriod === p.period_months;
               return (
                 <button
                   key={p.period_months}
                   type="button"
                   aria-pressed={selected}
-                  onClick={() => setNextPeriod(p.period_months)}
+                  onClick={() => {
+                    setNextPeriod(p.period_months);
+                    setPeriodFeedback('');
+                  }}
                   className={`cursor-pointer rounded-md border px-2 py-3 text-left sm:px-3 transition ${focusRing} ${
                     selected
                       ? 'border-[#14532D] bg-[#EEF4EF] ring-1 ring-[#14532D]'
                       : 'border-[#CFC9BC] bg-white hover:bg-[#F1EDE3]'
                   }`}
                 >
-                  <span className="block text-sm font-semibold text-[#112A1C]">{p.period_months} bulan</span>
+                  <span className="flex items-center justify-between gap-2 text-sm font-semibold text-[#112A1C]">
+                    {p.period_months} bulan
+                    {saved && (
+                      <span className="rounded-full bg-[#14532D] px-2 py-0.5 text-[11px] font-semibold text-white">
+                        Tersimpan
+                      </span>
+                    )}
+                  </span>
                   <span className="mt-0.5 block text-xs tabular-nums text-[#4B5850]">{formatRp(p.price)}</span>
                 </button>
               );
@@ -272,11 +287,16 @@ export default function TenantDashboardPage() {
           </div>
 
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-            <p className="text-xs text-[#5F6B63]">Pilihan ini digunakan saat tagihan berikutnya dibuat.</p>
+            <p className="text-xs text-[#5F6B63]">
+              {nextPeriod !== null && nextPeriod !== savedPeriod
+                ? 'Pilihan belum disimpan. Tekan Simpan agar dipakai pada tagihan berikutnya.'
+                : 'Pilihan bertanda Tersimpan dipakai saat tagihan berikutnya dibuat.'}
+            </p>
             <button
               type="button"
               disabled={
                 savingPeriod ||
+                nextPeriod === savedPeriod ||
                 prices.length === 0 ||
                 !prices.some((price) => price.period_months === nextPeriod)
               }

@@ -13,6 +13,7 @@ use App\Models\Setting;
 use App\Services\ImageStorageService;
 use App\Services\InvoiceService;
 use App\Services\InvoiceStatusService;
+use App\Services\Notifier;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -157,7 +158,7 @@ class TenantPortalController extends Controller
         );
     }
 
-    public function updateNextPeriod(Request $request): JsonResponse
+    public function updateNextPeriod(Request $request, Notifier $notifier): JsonResponse
     {
         $validated = $request->validate([
             'next_period_months' => ['required', 'integer', Rule::in([1, 6, 12])],
@@ -169,7 +170,29 @@ class TenantPortalController extends Controller
             return ApiResponse::error('Anda belum memiliki hunian aktif.', 404, 'NO_ACTIVE_OCCUPANCY');
         }
 
+        $months = (int) $validated['next_period_months'];
+
+        // Tanpa harga untuk periode ini, tagihan berikutnya gagal diterbitkan.
+        if ($occupancy->room?->roomType?->priceFor($months) === null) {
+            return ApiResponse::error(
+                'Harga sewa '.$months.' bulan belum diatur untuk tipe kamar Anda. Hubungi pemilik kost.',
+                422,
+                'ROOM_TYPE_PRICE_MISSING',
+            );
+        }
+
+        $previous = (int) $occupancy->next_period_months;
         $occupancy->update($validated);
+
+        if ($previous !== $months) {
+            $notifier->toOwners(
+                'occupancy_period',
+                "{$request->user()->name} memilih sewa {$months} bulan",
+                "Kamar {$occupancy->room->number}: tagihan berikutnya memakai paket {$months} bulan (sebelumnya {$previous} bulan).",
+                null,
+                ['occupancy_id' => $occupancy->id],
+            );
+        }
 
         return ApiResponse::success(
             ['next_period_months' => $occupancy->next_period_months],

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../lib/api'
-import { rupiah, waLink } from './content'
+import { CONTACT, rupiah, waLink } from './content'
 
 const DP_LABEL = rupiah(500000)
 const PHONE_PATTERN = /^08[0-9]{8,13}$/
@@ -98,7 +98,7 @@ export default function RoomReservationModal({ room, periodMonths, onClose, onRe
         const status = response.data?.data?.status
         if (status === 'paid') {
           setPaid(true)
-          say('success', 'DP berhasil dibayar. Pemilik akan meninjau reservasi dan menghubungimu lewat WhatsApp.')
+          say('success', 'DP berhasil dibayar. Kirim konfirmasi ke WhatsApp kost di bawah agar pemilik segera memproses reservasimu.')
           return
         }
         if (status === 'expired' || status === 'cancelled') {
@@ -225,6 +225,31 @@ export default function RoomReservationModal({ room, periodMonths, onClose, onRe
           >
             {message}
           </p>
+        )}
+
+        {/* Setelah DP dibayar, calon penyewa langsung diarahkan ke WA kost untuk konfirmasi lanjutan. */}
+        {settled && !verifying && (
+          <div className="mt-4 rounded-xl border border-[#1B6B3A]/30 bg-[#EEF4EF] p-4 text-sm text-gray-700">
+            <p className="font-semibold text-brand-900">Konfirmasi ke WhatsApp kost</p>
+            <p className="mt-1">
+              Kirim pesan ke <strong className="tabular-nums">{CONTACT.whatsappLabel}</strong> untuk konfirmasi DP dan jadwal masuk.
+              {booking?.booking_code && <> Sebutkan kode booking <strong className="font-mono">{booking.booking_code}</strong>.</>}
+            </p>
+            <a
+              href={waLink(
+                `Halo, saya sudah membayar DP ${DP_LABEL} untuk kamar ${room?.number ?? ''}.\n` +
+                  `Kode booking: ${booking?.booking_code ?? '-'}\n` +
+                  `Nama: ${form.guest_name}\nNo. HP: ${form.guest_phone}\n` +
+                  `Rencana masuk: ${form.start_date}, sewa ${periodMonths} bulan.\n` +
+                  'Mohon konfirmasinya.',
+              )}
+              target="_blank"
+              rel="noreferrer"
+              className="mt-3 inline-flex min-h-11 items-center justify-center rounded-full bg-[#1B6B3A] px-5 text-sm font-semibold text-white hover:bg-brand-800"
+            >
+              Konfirmasi lewat WhatsApp
+            </a>
+          </div>
         )}
 
         <form className="mt-5 space-y-4" onSubmit={reserve}>
