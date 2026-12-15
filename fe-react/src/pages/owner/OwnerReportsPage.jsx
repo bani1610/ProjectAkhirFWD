@@ -1,12 +1,13 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { api } from '../../lib/api';
+import { panel, panelBody } from '../../components/surface';
 
-const headingFont = "font-['Fraunces',Georgia,serif]";
+const headingFont = "font-sans";
 const focusRing =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B6B3A]';
-const dateClass = `h-10 rounded-md border border-[#CFC9BC] bg-white px-3 text-sm tabular-nums text-[#112A1C] ${focusRing}`;
-const downloadButton = `inline-flex shrink-0 cursor-pointer items-center justify-center rounded-md border border-[#CFC9BC] px-4 py-2 text-sm font-semibold text-[#112A1C] transition hover:bg-[#F1EDE3] ${focusRing}`;
+const dateClass = `h-10 max-sm:min-h-11 max-sm:text-base rounded-md border border-[#7A867E] bg-white px-3 text-sm tabular-nums text-[#112A1C] ${focusRing}`;
+const downloadButton = `inline-flex shrink-0 cursor-pointer items-center justify-center rounded-md border border-[#CFC9BC] h-10 px-4 max-sm:min-h-11 text-sm font-semibold text-[#112A1C] transition hover:bg-[#F1EDE3] ${focusRing}`;
 
 export default function OwnerReportsPage() {
   const outlet = useOutletContext() || {};
@@ -53,7 +54,7 @@ export default function OwnerReportsPage() {
   const totalRepairs = totals.repairs;
 
   const handleExport = async (type, filename) => {
-    notify(`Mengunduh ${filename}...`);
+    notify(`Mengunduh ${filename}…`);
     try {
       const res = await api.get(`/owner/reports/${type}/export`, {
         params: { from: dateFrom, to: dateTo },
@@ -76,7 +77,7 @@ export default function OwnerReportsPage() {
       type: 'payments',
       filename: 'Laporan_Pembayaran_KostKuy.csv',
       title: 'Laporan pembayaran',
-      description: 'Total pembayaran terverifikasi Lunas',
+      description: 'Total pembayaran terverifikasi lunas',
       total: totalPaid,
     },
     {
@@ -97,9 +98,9 @@ export default function OwnerReportsPage() {
 
   return (
     <>
-      <header className="border-b border-[#E5E1D8] pb-6">
+      <header className="page-hero">
         <h1 className={`${headingFont} text-3xl font-bold text-[#112A1C] sm:text-4xl`}>
-          Laporan keuangan dan ekspor Excel
+          Laporan keuangan
         </h1>
         <p className="mt-2 max-w-prose text-sm leading-relaxed text-[#4B5850]">
           Unduh rekapitulasi pemasukan lunas, daftar tunggakan aktif, dan biaya perawatan kamar sesuai rentang tanggal.
@@ -108,7 +109,7 @@ export default function OwnerReportsPage() {
 
       <fieldset className="mt-7">
         <legend className={`${headingFont} text-xl font-bold text-[#112A1C]`}>Periode laporan</legend>
-        <div className="mt-3 flex flex-wrap items-center gap-3">
+        <div className={`mt-3 ${panel} ${panelBody} flex flex-wrap items-center gap-3`}>
           <label className="sr-only" htmlFor="laporan-dari">Dari tanggal</label>
           <input
             id="laporan-dari"
@@ -117,7 +118,7 @@ export default function OwnerReportsPage() {
             onChange={(e) => setDateFrom(e.target.value)}
             className={dateClass}
           />
-          <span className="text-sm text-[#7A867E]">sampai</span>
+          <span className="text-sm text-[#5F6B63]">sampai</span>
           <label className="sr-only" htmlFor="laporan-sampai">Sampai tanggal</label>
           <input
             id="laporan-sampai"
@@ -129,27 +130,25 @@ export default function OwnerReportsPage() {
         </div>
       </fieldset>
 
-      <ul className="mt-6 divide-y divide-[#E5E1D8] border-y border-[#E5E1D8]">
+      {/* Tiga laporan setara: angkanya yang dibaca dulu, tombol unduh di bawah. */}
+      <ul className="mt-6 grid gap-4 md:grid-cols-3">
         {reports.map((report) => (
-          <li
-            key={report.type}
-            className="flex flex-col gap-3 py-5 sm:flex-row sm:items-center sm:justify-between sm:gap-8"
-          >
-            <div>
-              <h2 className={`${headingFont} text-lg font-bold text-[#112A1C]`}>{report.title}</h2>
-              <p className="mt-0.5 text-sm text-[#4B5850]">
-                {report.description}:{' '}
-                <strong className="tabular-nums text-[#112A1C]">
-                  {loading ? '...' : formatRp(report.total)}
-                </strong>
-              </p>
-            </div>
+          <li key={report.type} className={`flex flex-col ${panel} ${panelBody}`}>
+            <h2 className={`${headingFont} text-base font-bold text-[#112A1C]`}>{report.title}</h2>
+            <p
+              className={`mt-3 text-2xl font-bold tabular-nums ${
+                report.type === 'arrears' && report.total > 0 ? 'text-[#B42318]' : 'text-[#112A1C]'
+              }`}
+            >
+              {loading ? '…' : formatRp(report.total)}
+            </p>
+            <p className="mt-1 text-sm text-[#5F6B63]">{report.description}</p>
             <button
               type="button"
               onClick={() => handleExport(report.type, report.filename)}
-              className={downloadButton}
+              className={`${downloadButton} mt-5 self-start`}
             >
-              Unduh CSV (Excel)
+              Unduh CSV
             </button>
           </li>
         ))}

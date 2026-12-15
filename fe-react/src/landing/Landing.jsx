@@ -13,10 +13,11 @@ export default function Landing() {
       .then(([rooms, types, facilities]) =>
         setData({ rooms: rooms.data.data, types: types.data.data, facilities: facilities.data.data, error: null }),
       )
-      .catch(() => setData((d) => ({ ...d, error: 'Gagal memuat data kamar. Pastikan server backend jalan, lalu muat ulang halaman.' })))
+      .catch(() => setData((d) => ({ ...d, error: 'Data kamar gagal dimuat. Periksa koneksi internet, lalu muat ulang halaman.' })))
   }, [])
 
   const { rooms, types, facilities, error } = data
+  const loading = !rooms && !error
   const vacant = rooms?.filter((r) => r.status === 'vacant')
   const vacantCountByType = (vacant ?? []).reduce(
     (count, r) => ({ ...count, [r.room_type_id]: (count[r.room_type_id] ?? 0) + 1 }),
@@ -33,7 +34,7 @@ export default function Landing() {
     <>
       <Navbar />
       <main>
-        <Hero vacantCount={vacant?.length} totalRooms={rooms?.length} minPrice={minPrice} />
+        <Hero loading={loading} vacantRooms={vacant} totalRooms={rooms?.length} minPrice={minPrice} />
         <RoomList
           rooms={vacant}
           types={types}
@@ -46,8 +47,8 @@ export default function Landing() {
             rooms: current.rooms?.map((room) => room.id === roomId ? { ...room, status: 'reserved' } : room),
           }))}
         />
-        <Pricing types={types} vacantByType={vacantCountByType} onSelectType={selectType} />
-        <SharedFacilities facilities={facilities?.filter((f) => f.scope === 'shared')} />
+        <Pricing loading={loading} types={types} vacantByType={vacantCountByType} onSelectType={selectType} />
+        <SharedFacilities loading={loading} facilities={facilities?.filter((f) => f.scope === 'shared')} />
         <Gallery />
         <AppFeatures />
         <Steps />

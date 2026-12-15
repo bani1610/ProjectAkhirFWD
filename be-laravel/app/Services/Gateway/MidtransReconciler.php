@@ -137,7 +137,26 @@ class MidtransReconciler
         );
 
         if ($result['paid']) {
-            $this->markPaid($payment, $payload['settlement_time'] ?? null);
+            $grossAmount = (int) round((float) ($payload['gross_amount'] ?? 0));
+
+            if ($grossAmount !== (int) $payment->amount) {
+                // Lunas hanya diakui bila nominal Midtrans sama dengan transaksi internal.
+                Log::error('Nominal notifikasi pembayaran tagihan tidak sesuai.', [
+                    'payment_id' => $payment->id,
+                    'gross_amount' => $payload['gross_amount'] ?? null,
+                    'expected' => $payment->amount,
+                ]);
+            } elseif ($this->markPaid($payment, $payload['settlement_time'] ?? null) === 'conflict') {
+                $payment->loadMissing('invoice');
+                $number = $payment->invoice?->number ?? '#'.$payment->invoice_id;
+                $this->notifier->toOwners(
+                    'payment_conflict',
+                    'Pembayaran gateway perlu diperiksa',
+                    "Midtrans melaporkan pembayaran lunas untuk tagihan {$number}, tetapi transaksi itu sudah digantikan pembayaran lain. Periksa apakah penyewa membayar dua kali.",
+                    "payment-conflict:{$payment->id}",
+                    ['payment_id' => $payment->id, 'invoice_id' => $payment->invoice_id],
+                );
+            }
         } elseif ($result['failed']) {
             $this->markFailed($payment, (string) ($payload['transaction_status'] ?? 'failed'));
         }
@@ -151,13 +170,33 @@ class MidtransReconciler
         ];
     }
 
-    private function markPaid(Payment $payment, ?string $settledAt): void
+    /**
+     * @return 'approved'|'already'|'conflict'
+     */
+    private function markPaid(Payment $payment, ?string $settledAt): string
     {
-        DB::transaction(function () use ($payment, $settledAt): void {
+        return DB::transaction(function () use ($payment, $settledAt): string {
             $locked = Payment::query()->whereKey($payment->id)->lockForUpdate()->firstOrFail();
 
             if ($locked->status === Payment::STATUS_APPROVED) {
-                return; // Sudah diproses, jaga idempotensi.
+                return 'already'; // Sudah diproses, jaga idempotensi.
+            }
+
+            if ($locked->status !== Payment::STATUS_PENDING) {
+                // Transaksi yang sudah digantikan transfer/tunai/Snap baru tidak boleh
+                // otomatis lunas: tagihan bisa terhitung dibayar dua kali.
+                $marker = 'KONFLIK: Midtrans melaporkan lunas setelah transaksi ini digantikan.';
+                if (! str_starts_with((string) $locked->reject_reason, 'KONFLIK:')) {
+                    Log::error('Settlement Midtrans untuk pembayaran yang sudah ditolak.', [
+                        'payment_id' => $locked->id,
+                        'reject_reason' => $locked->reject_reason,
+                    ]);
+                    $locked->update(['reject_reason' => $marker.' Sebelumnya: '.$locked->reject_reason]);
+
+                    return 'conflict';
+                }
+
+                return 'already';
             }
 
             $locked->update([
@@ -186,6 +225,8 @@ class MidtransReconciler
                             : Invoice::STATUS_UNPAID),
                 ]);
             }
+
+            return 'approved';
         });
     }
 

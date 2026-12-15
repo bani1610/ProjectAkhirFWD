@@ -10,9 +10,9 @@ const DEPOSIT_TYPES = [
   { value: 'forfeited', label: 'Hangus', hint: 'Deposit tidak dikembalikan.' },
 ];
 const DEPOSIT_LABEL = Object.fromEntries(DEPOSIT_TYPES.map((t) => [t.value, t.label]));
-const OCC_STATUS = { active: 'Menempati', moved: 'Pindah kamar', ended: 'Sudah keluar' };
+const OCC_STATUS = { active: 'Aktif', moved: 'Pindah kamar', ended: 'Sudah keluar' };
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => new Date().toLocaleDateString('en-CA');
 const formatRp = (n) => 'Rp' + new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 }).format(Number(n) || 0);
 const formatDate = (val) => {
   if (!val) return '';
@@ -45,6 +45,7 @@ export default function TenantDetailModal({ tenantId, notify, onClose, onChanged
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
   const [tab, setTab] = useState('profile');
   const [editing, setEditing] = useState(false);
   const [profileForm, setProfileForm] = useState({});
@@ -85,6 +86,7 @@ export default function TenantDetailModal({ tenantId, notify, onClose, onChanged
 
   const run = async (request, successMsg, failMsg) => {
     setSaving(true);
+    setError('');
     try {
       await request();
       notifyRef.current(successMsg);
@@ -94,7 +96,7 @@ export default function TenantDetailModal({ tenantId, notify, onClose, onChanged
     } catch (err) {
       const data = err?.response?.data;
       const firstErr = data?.errors ? Object.values(data.errors).flat()[0] : null;
-      notifyRef.current(firstErr || data?.message || failMsg);
+      setError(firstErr || data?.message || failMsg);
       return false;
     } finally {
       setSaving(false);
@@ -142,7 +144,7 @@ export default function TenantDetailModal({ tenantId, notify, onClose, onChanged
 
   const tabs = [
     { id: 'profile', label: 'Profil' },
-    ...(occ ? [{ id: 'deposit', label: 'Kredit sewa' }] : []),
+    ...(occ ? [{ id: 'deposit', label: 'Saldo sewa' }] : []),
     { id: 'history', label: 'Riwayat hunian', count: history.length },
   ];
 
@@ -152,6 +154,7 @@ export default function TenantDetailModal({ tenantId, notify, onClose, onChanged
         <span>
           Kamar {occ.room?.number}
           {occ.room?.room_type?.name ? ` · ${occ.room.room_type.name}` : ''} · sejak {formatDate(occ.start_date)}
+          {occ.next_period_months ? ` · tagihan berikutnya paket ${occ.next_period_months} bulan` : ''}
         </span>
       ) : (
         <span>Tidak sedang menempati kamar</span>
@@ -167,7 +170,7 @@ export default function TenantDetailModal({ tenantId, notify, onClose, onChanged
   if (editing) {
     footer = (
       <>
-        <span className="text-[12.5px] text-[#6B766F] mr-auto">Perubahan nomor HP juga mengubah nomor login penyewa.</span>
+        <span className="text-[12.5px] text-[#5F6B63] mr-auto">Nomor HP baru juga dipakai penyewa untuk masuk.</span>
         <button type="button" className={btn.secondary} onClick={() => setEditing(false)} disabled={saving}>
           Batal
         </button>
@@ -184,7 +187,7 @@ export default function TenantDetailModal({ tenantId, notify, onClose, onChanged
         </button>
         <span className="flex-1" />
         <button type="button" className={btn.ghost} onClick={() => onResetPassword(tenant)}>
-          Reset sandi
+          Atur ulang kata sandi
         </button>
         <button type="button" className={btn.secondary} onClick={() => onMove(occ)}>
           Pindah kamar
@@ -194,20 +197,19 @@ export default function TenantDetailModal({ tenantId, notify, onClose, onChanged
   }
 
   const tabBar = tenant && !editing && (
-    <div role="tablist" aria-label="Bagian detail penyewa" className="flex gap-6 px-6 border-b border-[#ECE8DF]">
+    <div role="group" aria-label="Bagian detail penyewa" className="flex gap-6 px-6 border-b border-[#ECE8DF]">
       {tabs.map((t) => (
         <button
           key={t.id}
           type="button"
-          role="tab"
-          aria-selected={tab === t.id}
+          aria-pressed={tab === t.id}
           onClick={() => setTab(t.id)}
           className={`relative py-3 text-[13.5px] font-semibold cursor-pointer focus-visible:outline-2 focus-visible:outline-[#1B6B3A] ${
-            tab === t.id ? 'text-[#112A1C]' : 'text-[#6B766F] hover:text-[#112A1C]'
+            tab === t.id ? 'text-[#112A1C]' : 'text-[#5F6B63] hover:text-[#112A1C]'
           }`}
         >
           {t.label}
-          {t.count > 0 && <span className="ml-1.5 text-[12px] font-medium text-[#8A948D]">{t.count}</span>}
+          {t.count > 0 && <span className="ml-1.5 text-[12px] font-medium text-[#5F6B63]">{t.count}</span>}
           {tab === t.id && <span className="absolute left-0 right-0 -bottom-px h-0.5 bg-[#14532D] rounded-full" />}
         </button>
       ))}
@@ -219,21 +221,23 @@ export default function TenantDetailModal({ tenantId, notify, onClose, onChanged
       title={tenant ? tenant.name : 'Detail penyewa'}
       subtitle={subtitle}
       onClose={onClose}
-      dismissible={!editing}
+      // Esc/klik latar hanya menutup selama belum ada perubahan profil yang diketik.
+      dismissible={!editing || PROFILE_KEYS.every((k) => profileForm[k] === (tenant?.[k] || ''))}
       headerExtra={tabBar}
+      error={error}
       footer={footer}
       size="lg"
     >
       {loading ? (
         <div className="space-y-3" aria-busy="true" aria-label="Memuat detail penyewa">
           {[0, 1, 2].map((i) => (
-            <div key={i} className="h-12 rounded-lg bg-[#F3F0E8] animate-pulse" />
+            <div key={i} className="skeleton h-12 rounded-lg" />
           ))}
         </div>
       ) : loadError ? (
         <div className="text-center py-8">
           <p className="text-[14px] text-[#112A1C] font-semibold">{loadError}</p>
-          <p className="text-[13px] text-[#6B766F] mt-1">Periksa koneksi lalu coba lagi.</p>
+          <p className="text-[13px] text-[#5F6B63] mt-1">Periksa koneksi lalu coba lagi.</p>
           <button type="button" className={btn.secondary + ' mt-4'} onClick={() => { setLoading(true); load(); }}>
             Coba lagi
           </button>
@@ -277,8 +281,8 @@ export default function TenantDetailModal({ tenantId, notify, onClose, onChanged
               <dl className="divide-y divide-[#F0EDE5] border-y border-[#F0EDE5]">
                 {fields.map(([key, label]) => (
                   <div key={key} className="grid grid-cols-[150px_1fr] gap-4 py-2.5 text-[14px]">
-                    <dt className="text-[#6B766F]">{label}</dt>
-                    <dd className={tenant[key] ? 'text-[#112A1C]' : 'text-[#9AA39D]'}>{tenant[key] || 'Belum diisi'}</dd>
+                    <dt className="text-[#5F6B63]">{label}</dt>
+                    <dd className={tenant[key] ? 'text-[#112A1C]' : 'text-[#5F6B63]'}>{tenant[key] || 'Belum diisi'}</dd>
                   </div>
                 ))}
               </dl>
@@ -290,7 +294,7 @@ export default function TenantDetailModal({ tenantId, notify, onClose, onChanged
             <div className="flex items-center gap-4 rounded-xl border border-[#ECE8DF] px-4 py-3">
               <div className="flex-1 min-w-0">
                 <p className="text-[14px] text-[#112A1C]">{tenant.is_active ? 'Akun aktif' : 'Akun nonaktif'}</p>
-                <p className="text-[12.5px] text-[#6B766F]">
+                <p className="text-[12.5px] text-[#5F6B63]">
                   {tenant.is_active ? 'Penyewa bisa masuk ke aplikasi.' : 'Penyewa tidak bisa masuk sampai akun diaktifkan.'}
                 </p>
               </div>
@@ -318,11 +322,11 @@ export default function TenantDetailModal({ tenantId, notify, onClose, onChanged
         <div className="space-y-5">
           <div className="grid grid-cols-2 gap-px rounded-xl overflow-hidden border border-[#ECE8DF] bg-[#ECE8DF]">
             <div className="bg-[#FBFAF7] px-4 py-3">
-              <p className="text-[12.5px] text-[#6B766F]">Saldo kredit sewa</p>
+              <p className="text-[12.5px] text-[#5F6B63]">Saldo sewa</p>
               <p className="text-[18px] font-semibold text-[#112A1C] tabular-nums mt-0.5">{formatRp(occ.rent_credit_balance)}</p>
             </div>
             <div className="bg-[#FBFAF7] px-4 py-3">
-              <p className="text-[12.5px] text-[#6B766F]">Penggunaan</p>
+              <p className="text-[12.5px] text-[#5F6B63]">Penggunaan</p>
               <p className="text-[13px] text-[#112A1C] mt-1">Otomatis mengurangi tagihan sewa berikutnya.</p>
             </div>
           </div>
@@ -338,7 +342,7 @@ export default function TenantDetailModal({ tenantId, notify, onClose, onChanged
                       className={`flex items-center justify-center h-10 rounded-lg border text-[13.5px] font-semibold cursor-pointer has-focus-visible:outline-2 has-focus-visible:outline-[#1B6B3A] ${
                         depositForm.type === t.value
                           ? 'border-[#14532D] bg-[#EEF5F0] text-[#14532D]'
-                          : 'border-[#D9D4C7] text-[#3F4A43] hover:bg-[#F6F4EE]'
+                          : 'border-[#D9D4C7] text-[#4B5850] hover:bg-[#F6F4EE]'
                       }`}
                     >
                       <input
@@ -360,7 +364,7 @@ export default function TenantDetailModal({ tenantId, notify, onClose, onChanged
                 <div>
                   <label htmlFor="dp-amount" className={field.label}>Nominal</label>
                   <div className="relative">
-                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[14px] text-[#6B766F]">Rp</span>
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[14px] text-[#5F6B63]">Rp</span>
                     <input
                       id="dp-amount"
                       type="number"
@@ -398,7 +402,7 @@ export default function TenantDetailModal({ tenantId, notify, onClose, onChanged
 
               <div>
                 <label htmlFor="dp-note" className={field.label}>
-                  Catatan {!noteRequired && <span className="font-normal text-[#6B766F]">(opsional)</span>}
+                  Catatan {!noteRequired && <span className="font-normal text-[#5F6B63]">(opsional)</span>}
                 </label>
                 <textarea
                   id="dp-note"
@@ -432,7 +436,7 @@ export default function TenantDetailModal({ tenantId, notify, onClose, onChanged
           <section>
             <h3 className="text-[14px] font-semibold text-[#112A1C] mb-2">Riwayat deposit sebelumnya</h3>
             {deposits.length === 0 ? (
-              <p className="text-[13.5px] text-[#6B766F] py-3">
+              <p className="text-[13.5px] text-[#5F6B63] py-3">
                 Tidak ada transaksi deposit lama yang tercatat.
               </p>
             ) : (
@@ -441,7 +445,7 @@ export default function TenantDetailModal({ tenantId, notify, onClose, onChanged
                   <li key={d.id} className="flex items-start gap-4 py-3">
                     <div className="flex-1 min-w-0">
                       <p className="text-[14px] text-[#112A1C]">{DEPOSIT_LABEL[d.type] || d.type}</p>
-                      <p className="text-[12.5px] text-[#6B766F]">
+                      <p className="text-[12.5px] text-[#5F6B63]">
                         {formatDate(d.transaction_date)}
                         {d.note && <> · {d.note}</>}
                       </p>
@@ -461,7 +465,7 @@ export default function TenantDetailModal({ tenantId, notify, onClose, onChanged
           </section>
         </div>
       ) : history.length === 0 ? (
-        <p className="text-[13.5px] text-[#6B766F] py-3">Penyewa ini belum pernah menempati kamar.</p>
+        <p className="text-[13.5px] text-[#5F6B63] py-3">Penyewa ini belum pernah menempati kamar.</p>
       ) : (
         <ol className="relative ml-1.5 border-l border-[#E2DED3] space-y-5">
           {history.map((h) => (
@@ -473,9 +477,9 @@ export default function TenantDetailModal({ tenantId, notify, onClose, onChanged
               />
               <p className="text-[14px] text-[#112A1C]">
                 Kamar {h.room?.number || '-'}
-                <span className="text-[#6B766F]"> · {OCC_STATUS[h.status] || h.status}</span>
+                <span className="text-[#5F6B63]"> · {OCC_STATUS[h.status] || h.status}</span>
               </p>
-              <p className="text-[12.5px] text-[#6B766F]">
+              <p className="text-[12.5px] text-[#5F6B63]">
                 {formatDate(h.start_date)} – {h.end_date ? formatDate(h.end_date) : 'sekarang'}
               </p>
             </li>

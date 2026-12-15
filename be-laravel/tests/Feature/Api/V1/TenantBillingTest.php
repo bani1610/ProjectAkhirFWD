@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Api\V1;
 
+use App\Models\AppNotification;
 use App\Models\Invoice;
 use App\Models\Occupancy;
 use App\Models\Payment;
@@ -235,6 +236,17 @@ class TenantBillingTest extends TestCase
         $this->assertSame(6, Occupancy::sole()->next_period_months);
 
         $this->patchJson('/api/v1/tenant/occupancy/next-period', ['next_period_months' => 3])->assertStatus(422);
+
+        // Pemilik diberi tahu sekali saat pilihan berubah, tidak saat disimpan ulang.
+        $this->assertSame(1, AppNotification::where('user_id', $this->owner->id)->where('type', 'occupancy_period')->count());
+        $this->patchJson('/api/v1/tenant/occupancy/next-period', ['next_period_months' => 6])->assertOk();
+        $this->assertSame(1, AppNotification::where('user_id', $this->owner->id)->where('type', 'occupancy_period')->count());
+
+        // Periode tanpa harga di tipe kamar ditolak agar tagihan berikutnya tidak gagal dibuat.
+        Occupancy::sole()->room->roomType->prices()->where('period_months', 12)->delete();
+        $this->patchJson('/api/v1/tenant/occupancy/next-period', ['next_period_months' => 12])
+            ->assertStatus(422)->assertJsonPath('code', 'ROOM_TYPE_PRICE_MISSING');
+        $this->assertSame(6, Occupancy::sole()->next_period_months);
 
         $this->getJson('/api/v1/auth/me')->assertOk()->assertJsonPath('data.role', 'tenant');
     }

@@ -1,23 +1,26 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { api, openFile } from '../../lib/api';
+import { panel } from '../../components/surface';
+import { LoadingState } from '../../components/states';
 import Modal from '../../components/owner/Modal';
 import { formatDate } from '../../lib/format';
 import { btn, field } from '../../components/owner/modalStyles';
+import FilterChips from '../../components/FilterChips';
 
-const headingFont = "font-['Fraunces',Georgia,serif]";
+const headingFont = "font-sans";
 const focusRing =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B6B3A]';
-const filterField = `h-10 rounded-md border border-[#CFC9BC] bg-white px-3 text-sm text-[#112A1C] ${focusRing}`;
-const smallButton = `inline-flex cursor-pointer items-center justify-center rounded-md px-3 py-1.5 text-sm font-semibold transition ${focusRing}`;
+const filterField = `h-10 max-sm:min-h-11 rounded-md border border-[#7A867E] bg-white px-3 text-sm max-sm:text-base text-[#112A1C] ${focusRing}`;
+const smallButton = `inline-flex cursor-pointer items-center justify-center rounded-md px-3 py-1.5 max-sm:min-h-11 text-sm font-semibold transition ${focusRing}`;
 
 // Status tagihan: titik warna + label.
 const INVOICE_STATUS = {
-  pending_verification: { label: 'Menunggu Verifikasi', dot: 'bg-[#2F5D9E]' },
-  unpaid: { label: 'Belum Bayar', dot: 'bg-[#C27803]' },
+  pending_verification: { label: 'Menunggu verifikasi', dot: 'bg-[#C27803]' },
+  unpaid: { label: 'Belum bayar', dot: 'bg-[#7A867E]' },
   overdue: { label: 'Terlambat', dot: 'bg-[#B42318]' },
   paid: { label: 'Lunas', dot: 'bg-[#14532D]' },
-  cancelled: { label: 'Batal', dot: 'bg-[#7A867E]' },
+  cancelled: { label: 'Dibatalkan', dot: 'bg-[#7A867E]' },
 };
 
 export default function OwnerBillsPage() {
@@ -31,11 +34,17 @@ export default function OwnerBillsPage() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [drawerOpen, setDrawerOpen] = useState(null); // 'verify' | 'cash'
+  // Galat submit tampil di dalam dialog (role="alert"); toast hanya untuk pesan sukses.
+  const [formError, setFormError] = useState('');
+  const closeDrawer = () => {
+    setFormError('');
+    setDrawerOpen(null);
+  };
   const [selectedInv, setSelectedInv] = useState(null);
   const [verifyForm, setVerifyForm] = useState({ decision: 'approved', reject_reason: '' });
   const [cashForm, setCashForm] = useState({
     invoice_id: '',
-    paid_at: new Date().toISOString().slice(0, 10),
+    paid_at: new Date().toLocaleDateString('en-CA'),
   });
 
   const fetchInvoices = useCallback(async () => {
@@ -45,16 +54,8 @@ export default function OwnerBillsPage() {
       const list = res.data?.data?.data || [];
       const safeList = Array.isArray(list) ? list : [];
       setInvoices(safeList);
-
-      const firstUnpaid = safeList.find((i) => ['unpaid', 'overdue'].includes(i.status));
-      if (firstUnpaid) {
-        setCashForm((prev) => ({
-          ...prev,
-          invoice_id: prev.invoice_id || firstUnpaid.id,
-        }));
-      }
     } catch (err) {
-      notify(err?.response?.data?.message || 'Gagal memuat daftar tagihan.');
+      notify(err?.response?.data?.message || 'Daftar tagihan belum dapat dimuat. Periksa koneksi, lalu muat ulang halaman.');
     } finally {
       setLoading(false);
     }
@@ -67,19 +68,6 @@ export default function OwnerBillsPage() {
 
   const formatRp = (n) =>
     'Rp' + new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 }).format(Number(n) || 0);
-
-  const formatDateTime = (value) => {
-    if (!value) return '—';
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) return value;
-    return `${date.toLocaleString('id-ID', {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    })} WIB`;
-  };
 
   useEffect(() => {
     const target = window.location.hash?.slice(1);
@@ -101,45 +89,55 @@ export default function OwnerBillsPage() {
     e.preventDefault();
     if (!selectedInv) return;
     setSaving(true);
+    setFormError('');
     try {
       const pendingPayment = (selectedInv.payments || []).find((p) => p.status === 'pending');
       if (!pendingPayment) {
-        notify('Tagihan ini tidak memiliki bukti transfer yang menunggu verifikasi.');
+        setFormError('Bukti transfer untuk tagihan ini sudah tidak menunggu verifikasi. Muat ulang halaman untuk melihat status terbaru.');
         return;
       }
       await api.post(`/owner/payments/${pendingPayment.id}/verify`, {
         decision: verifyForm.decision === 'approved' ? 'accept' : 'reject',
-        reason: verifyForm.reject_reason || null,
+        // Alasan hanya ikut terkirim saat menolak, supaya tidak menempel pada pembayaran yang diterima.
+        reason: (verifyForm.decision === 'rejected' && verifyForm.reject_reason.trim()) || null,
       });
       await fetchInvoices();
-      setDrawerOpen(null);
+      outlet.refreshCounts?.();
+      closeDrawer();
       notify(
         verifyForm.decision === 'approved'
-          ? 'Bukti transfer disetujui! Tagihan menjadi Lunas dan kuitansi PDF otomatis terbit.'
-          : 'Bukti transfer ditolak dan penyewa mendapat notifikasi alasan penolakan.'
+          ? 'Pembayaran diterima. Tagihan lunas dan kuitansi PDF sudah terbit.'
+          : 'Bukti transfer ditolak. Penyewa menerima notifikasi berisi alasannya.'
       );
     } catch (err) {
-      notify(err?.response?.data?.message || 'Gagal memproses verifikasi pembayaran.');
+      setFormError(err?.response?.data?.message || 'Keputusan belum tersimpan dan status tagihan tidak berubah. Periksa koneksi, lalu coba lagi.');
     } finally {
       setSaving(false);
     }
   };
 
+  // Pilihan tersimpan bisa menunjuk tagihan yang baru saja lunas: pakai hanya kalau masih belum lunas.
+  const unpaidInvoices = invoices.filter((i) => ['unpaid', 'overdue'].includes(i.status));
+  const cashInvoice =
+    unpaidInvoices.find((i) => Number(i.id) === Number(cashForm.invoice_id)) || unpaidInvoices[0];
+
   const handleCashSubmit = async (e) => {
     e.preventDefault();
-    if (!cashForm.invoice_id) return;
+    if (!cashInvoice) return;
     setSaving(true);
+    setFormError('');
     try {
-      const invoice = invoices.find((i) => Number(i.id) === Number(cashForm.invoice_id));
-      await api.post(`/owner/invoices/${cashForm.invoice_id}/cash-payment`, {
+      const invoice = cashInvoice;
+      await api.post(`/owner/invoices/${invoice.id}/cash-payment`, {
         amount: outstandingFor(invoice),
         paid_at: cashForm.paid_at,
       });
       await fetchInvoices();
-      setDrawerOpen(null);
-      notify('Pembayaran tunai dicatat! Tagihan lunas & kuitansi tersedia.');
+      outlet.refreshCounts?.();
+      closeDrawer();
+      notify('Pembayaran tunai dicatat. Tagihan lunas dan kuitansi sudah tersedia.');
     } catch (err) {
-      notify(err?.response?.data?.message || 'Gagal mencatat pembayaran tunai.');
+      setFormError(err?.response?.data?.message || 'Pembayaran tunai belum tercatat. Periksa koneksi, lalu coba lagi.');
     } finally {
       setSaving(false);
     }
@@ -149,18 +147,18 @@ export default function OwnerBillsPage() {
     // Kuitansi melekat pada pembayaran yang diterima, bukan pada tagihan.
     const approved = (inv.payments || []).find((p) => p.status === 'approved');
     if (!approved) {
-      notify('Kuitansi belum tersedia untuk tagihan ini.');
+      notify('Kuitansi belum tersedia untuk tagihan ini. Muat ulang halaman, lalu coba lagi.');
       return;
     }
     try {
       await openFile(`/owner/payments/${approved.id}/receipt`, `Kuitansi_${inv.number}.pdf`);
-      notify(`Kuitansi ${inv.number} berhasil diunduh.`);
+      notify(`Kuitansi ${inv.number} diunduh.`);
     } catch (err) {
-      notify(err?.response?.data?.message || 'Gagal mengunduh kuitansi PDF.');
+      notify(err?.response?.data?.message || 'Kuitansi belum dapat diunduh. Periksa koneksi, lalu coba lagi.');
     }
   };
 
-  const getTenantName = (inv) => inv.occupancy?.user?.name || inv.tenant_name || 'Penghuni';
+  const getTenantName = (inv) => inv.occupancy?.user?.name || inv.tenant_name || 'Penyewa';
   const getRoomLabel = (inv) => {
     const num = inv.occupancy?.room?.number || inv.room_number;
     const type = inv.occupancy?.room?.room_type?.name || '';
@@ -180,15 +178,14 @@ export default function OwnerBillsPage() {
     return matchStatus && matchSearch;
   });
 
-  const unpaidInvoices = invoices.filter((i) => ['unpaid', 'overdue'].includes(i.status));
   const pendingPayment = (selectedInv?.payments || []).find((p) => p.status === 'pending');
 
   return (
     <>
-      <header className="flex flex-wrap items-end justify-between gap-5 border-b border-[#E5E1D8] pb-6">
+      <header className="flex flex-wrap items-end justify-between gap-5 page-hero">
         <div>
           <h1 className={`${headingFont} text-3xl font-bold text-[#112A1C] sm:text-4xl`}>
-            Tagihan dan verifikasi pembayaran
+            Tagihan
           </h1>
           <p className="mt-2 max-w-prose text-sm leading-relaxed text-[#4B5850]">
             Periksa bukti transfer unggahan penyewa, catat pembayaran tunai langsung, atau unduh kuitansi resmi.
@@ -202,58 +199,73 @@ export default function OwnerBillsPage() {
       <section aria-labelledby="buku-besar" className="mt-8">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 id="buku-besar" className={`${headingFont} text-xl font-bold text-[#112A1C]`}>
-            Buku besar tagihan
+            Daftar tagihan
           </h2>
           <div className="flex flex-wrap items-center gap-3">
             <label htmlFor="cari-tagihan" className="sr-only">Cari tagihan</label>
             <input
               id="cari-tagihan"
               type="search"
-              placeholder="Cari nomor invoice atau penyewa"
+              placeholder="Cari nomor tagihan atau penyewa"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className={`${filterField} w-64`}
+              className={`${filterField} w-full sm:w-80`}
             />
-            <label htmlFor="filter-status-tagihan" className="sr-only">Filter status</label>
-            <select
-              id="filter-status-tagihan"
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className={filterField}
-            >
-              <option value="all">Semua Status</option>
-              <option value="pending_verification">Menunggu Verifikasi</option>
-              <option value="unpaid">Belum Bayar</option>
-              <option value="overdue">Terlambat</option>
-              <option value="paid">Lunas</option>
-              <option value="cancelled">Batal</option>
-            </select>
           </div>
         </div>
+        <FilterChips
+          label="Filter status tagihan"
+          className="mt-4"
+          value={statusFilter}
+          onChange={setStatusFilter}
+          options={[
+            { value: 'all', label: 'Semua', count: invoices.length },
+            ...[
+              ['pending_verification', 'Menunggu verifikasi', true],
+              ['overdue', 'Terlambat', true],
+              ['unpaid', 'Belum bayar'],
+              ['paid', 'Lunas'],
+              ['cancelled', 'Dibatalkan'],
+            ].map(([value, label, alert]) => ({
+              value,
+              label,
+              alert,
+              count: invoices.filter((inv) => inv.status === value).length,
+            })),
+          ]}
+        />
 
-        <div className="mt-4 w-full overflow-x-auto">
-          <table className="w-full border-collapse text-sm">
-            <thead>
-              <tr className="border-y border-[#E5E1D8] text-left text-[#7A867E]">
-                <th scope="col" className="px-3 py-3 font-medium">Nomor invoice</th>
-                <th scope="col" className="px-3 py-3 font-medium">Penyewa dan unit</th>
+        <p className="mt-2 hidden text-xs text-[#5F6B63] md:block lg:hidden">Geser tabel ke samping untuk melihat kolom lain.</p>
+        <div className={`mt-2 overflow-hidden lg:mt-4 ${panel}`}>
+        <div
+          role="region"
+          aria-labelledby="buku-besar"
+          tabIndex={0}
+          className={`w-full overflow-x-auto ${focusRing}`}
+        >
+          {/* Di bawah md tiap baris tampil sebagai kartu bertumpuk agar tidak perlu digeser ke samping. */}
+          <table className="w-full border-collapse text-sm max-md:block md:min-w-[56rem]">
+            <thead className="max-md:hidden">
+              <tr className="border-b border-[#E5E1D8] bg-[#F8F6F1] text-left text-[#5F6B63]">
+                <th scope="col" className="py-3 pl-4 pr-3 font-medium sm:pl-5">Nomor tagihan</th>
+                <th scope="col" className="px-3 py-3 font-medium">Penyewa dan kamar</th>
                 <th scope="col" className="px-3 py-3 font-medium">Periode sewa</th>
                 <th scope="col" className="px-3 py-3 font-medium">Sisa / total tagihan</th>
                 <th scope="col" className="px-3 py-3 font-medium">Jatuh tempo</th>
                 <th scope="col" className="px-3 py-3 font-medium">Status</th>
-                <th scope="col" className="px-3 py-3 font-medium">Aksi</th>
+                <th scope="col" className="py-3 pl-3 pr-4 font-medium sm:pr-5 md:max-lg:sticky md:max-lg:right-0 md:max-lg:bg-[#F8F6F1] md:max-lg:shadow-[-6px_0_6px_-6px_rgba(17,42,28,0.2)]">Aksi</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#E5E1D8] border-b border-[#E5E1D8]">
+            <tbody className="divide-y divide-[#E5E1D8] max-md:block">
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="px-3 py-10 text-center text-[#4B5850]">
-                    Memuat data tagihan...
+                  <td colSpan={7} className="px-4 py-5 max-md:block">
+                    <LoadingState rows={5} label="Memuat data tagihan…" />
                   </td>
                 </tr>
               ) : filteredInvoices.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-3 py-10 text-center text-[#7A867E]">
+                  <td colSpan={7} className="px-3 py-10 text-center text-[#5F6B63]">
                     Belum ada data tagihan yang sesuai filter.
                   </td>
                 </tr>
@@ -261,34 +273,34 @@ export default function OwnerBillsPage() {
                 filteredInvoices.map((inv) => {
                   const status = INVOICE_STATUS[inv.status];
                   return (
-                    <tr key={inv.id} id={`invoice-${inv.id}`} className="align-top scroll-mt-24 hover:bg-[#FDFCF9]">
-                      <td className="px-3 py-4 font-semibold tabular-nums text-[#112A1C]">{inv.number}</td>
-                      <td className="px-3 py-4">
+                    <tr key={inv.id} id={`invoice-${inv.id}`} className="align-top scroll-mt-24 hover:bg-[#FBFAF7] max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:gap-x-4 max-md:gap-y-1.5 max-md:px-4 max-md:py-4">
+                      <td className="whitespace-nowrap py-4 pl-4 pr-3 font-semibold tabular-nums text-[#112A1C] sm:pl-5 max-md:p-0 max-md:order-1">{inv.number}</td>
+                      <td className="px-3 py-4 max-md:p-0 max-md:order-3 max-md:col-span-2">
                         <span className="block font-semibold text-[#112A1C]">{getTenantName(inv)}</span>
-                        <span className="mt-0.5 block text-xs text-[#7A867E]">{getRoomLabel(inv)}</span>
+                        <span className="mt-0.5 block text-xs text-[#5F6B63]">{getRoomLabel(inv)}</span>
                       </td>
-                      <td className="px-3 py-4">
+                      <td className="px-3 py-4 text-[#4B5850] max-md:p-0 max-md:order-4 max-md:col-span-2">
                         {getPeriodLabel(inv)}
-                        <span className="mt-0.5 block text-xs text-[#7A867E]">Paket {inv.period_months} bulan</span>
+                        <span className="mt-0.5 block text-xs text-[#5F6B63]">Paket {inv.period_months} bulan</span>
                       </td>
-                      <td className="px-3 py-4 font-semibold tabular-nums text-[#112A1C]">
+                      <td className="px-3 py-4 font-semibold tabular-nums text-[#112A1C] max-md:p-0 max-md:order-5 max-md:pt-1">
                         {formatRp(outstandingFor(inv))}
                         {outstandingFor(inv) < Number(inv.amount) && (
-                          <span className="block text-xs font-normal text-[#7A867E]">
+                          <span className="block text-xs font-normal text-[#5F6B63]">
                             dari {formatRp(inv.amount)}
                           </span>
                         )}
                       </td>
-                      <td className="px-3 py-4 tabular-nums">{formatDate(inv.due_date)}</td>
-                      <td className="px-3 py-4">
+                      <td className="px-3 py-4 tabular-nums text-[#4B5850] max-md:p-0 max-md:order-6 max-md:pt-1 max-md:text-right"><span className="text-xs text-[#5F6B63] md:hidden">Jatuh tempo </span>{formatDate(inv.due_date)}</td>
+                      <td className="px-3 py-4 max-md:p-0 max-md:order-2 max-md:text-right">
                         {status && (
-                          <span className="inline-flex items-center gap-2 text-[#112A1C]">
+                          <span className="inline-flex items-center gap-2 text-[#4B5850]">
                             <span className={`size-2 rounded-full ${status.dot}`} aria-hidden="true" />
                             {status.label}
                           </span>
                         )}
                       </td>
-                      <td className="px-3 py-4">
+                      <td className="py-4 pl-3 pr-4 sm:pr-5 md:max-lg:sticky md:max-lg:right-0 md:max-lg:bg-white md:max-lg:shadow-[-6px_0_6px_-6px_rgba(17,42,28,0.2)] max-md:p-0 max-md:order-7 max-md:col-span-2 max-md:mt-2">
                         {inv.status === 'pending_verification' && (
                           <button
                             type="button"
@@ -299,7 +311,7 @@ export default function OwnerBillsPage() {
                             }}
                             className={`${smallButton} bg-[#14532D] text-white hover:bg-[#0B331C]`}
                           >
-                            Periksa Bukti
+                            Periksa bukti
                           </button>
                         )}
                         {(inv.status === 'overdue' || inv.status === 'unpaid') && (
@@ -311,7 +323,7 @@ export default function OwnerBillsPage() {
                             }}
                             className={`${smallButton} border border-[#CFC9BC] text-[#112A1C] hover:bg-[#F1EDE3]`}
                           >
-                            Bayar Tunai
+                            Catat pembayaran tunai
                           </button>
                         )}
                         {inv.status === 'paid' && (
@@ -320,7 +332,7 @@ export default function OwnerBillsPage() {
                             onClick={() => handleDownloadReceipt(inv)}
                             className={`${smallButton} border border-[#CFC9BC] text-[#112A1C] hover:bg-[#F1EDE3]`}
                           >
-                            Kuitansi PDF
+                            Unduh kuitansi
                           </button>
                         )}
                       </td>
@@ -331,40 +343,41 @@ export default function OwnerBillsPage() {
             </tbody>
           </table>
         </div>
+        </div>
       </section>
 
       {/* Dialog verifikasi transfer */}
       {drawerOpen === 'verify' && selectedInv && (
-        <Modal bare size="md" title="Verifikasi bukti transfer" onClose={() => setDrawerOpen(null)} dismissible={!verifyForm.reject_reason.trim()}>
+        <Modal bare size="md" title="Verifikasi bukti transfer" onClose={() => closeDrawer()} dismissible={!(verifyForm.decision === 'rejected' && verifyForm.reject_reason.trim())} error={formError}>
           <form onSubmit={handleVerifySubmit} className="flex flex-1 flex-col">
             <div className="flex flex-1 flex-col gap-5 px-6 py-5">
               <dl className="space-y-2 border-b border-[#E5E1D8] pb-4 text-sm">
                 <div className="flex justify-between gap-4">
-                  <dt className="text-[#7A867E]">Invoice</dt>
+                  <dt className="text-[#5F6B63]">Nomor tagihan</dt>
                   <dd className="font-semibold tabular-nums text-[#112A1C]">{selectedInv.number}</dd>
                 </div>
                 <div className="flex justify-between gap-4">
-                  <dt className="text-[#7A867E]">Penyewa</dt>
+                  <dt className="text-[#5F6B63]">Penyewa</dt>
                   <dd className="text-right font-semibold text-[#112A1C]">
                     {getTenantName(selectedInv)} ({getRoomLabel(selectedInv)})
                   </dd>
                 </div>
                 <div className="flex justify-between gap-4">
-                  <dt className="text-[#7A867E]">Nominal pembayaran</dt>
+                  <dt className="text-[#5F6B63]">Nominal pembayaran</dt>
                   <dd className="font-semibold tabular-nums text-[#112A1C]">{formatRp(pendingPayment?.amount)}</dd>
                 </div>
                 <div className="flex justify-between gap-4">
-                  <dt className="text-[#7A867E]">Tanggal transfer</dt>
-                <dd className="font-semibold text-[#112A1C]">
-                  {formatDateTime(pendingPayment?.paid_at || selectedInv.paid_at)}
-                </dd>
+                  <dt className="text-[#5F6B63]">Tanggal transfer</dt>
+                  <dd className="font-semibold text-[#112A1C]">
+                    {formatDate(pendingPayment?.paid_at || selectedInv.paid_at) || '—'}
+                  </dd>
                 </div>
                 {(pendingPayment?.proof_url || pendingPayment?.proof_path) && (
                   <div className="pt-1">
                     <button
                       type="button"
                       onClick={() =>
-                        openFile(pendingPayment.proof_url).catch(() => notify('Gagal membuka bukti transfer.'))
+                        openFile(pendingPayment.proof_url).catch(() => setFormError('Bukti transfer belum dapat dibuka. Periksa koneksi, lalu coba lagi.'))
                       }
                       className={`cursor-pointer text-sm font-semibold text-[#1B6B3A] underline underline-offset-4 ${focusRing}`}
                     >
@@ -382,32 +395,35 @@ export default function OwnerBillsPage() {
                   onChange={(e) => setVerifyForm({ ...verifyForm, decision: e.target.value })}
                   className={field.input}
                 >
-                  <option value="approved">Terima Pembayaran (jadi Lunas)</option>
-                  <option value="rejected">Tolak Bukti (Kembalikan ke Belum Bayar)</option>
+                  <option value="approved">Terima pembayaran (tagihan jadi lunas)</option>
+                  <option value="rejected">Tolak bukti (tagihan kembali belum bayar)</option>
                 </select>
               </div>
 
+              {/* Hanya muncul saat menolak: alasan yang diketik tidak bisa terkirim sebagai penerimaan. */}
+              {verifyForm.decision === 'rejected' && (
               <div>
                 <label htmlFor="alasan-penolakan" className={field.label}>
-                  Alasan penolakan (wajib jika ditolak)
+                  Alasan penolakan
                 </label>
                 <textarea
                   id="alasan-penolakan"
                   rows={2}
-                  required={verifyForm.decision === 'rejected'}
+                  required
                   placeholder="Contoh: Nominal tidak sesuai atau foto struk terpotong"
                   value={verifyForm.reject_reason}
                   onChange={(e) => setVerifyForm({ ...verifyForm, reject_reason: e.target.value })}
                   className={field.textarea}
                 />
               </div>
+              )}
             </div>
             <div className="sticky bottom-0 mt-auto flex justify-end gap-2.5 border-t border-[#ECE8DF] bg-[#FBFAF7] px-6 py-3.5">
-              <button type="button" onClick={() => setDrawerOpen(null)} className={btn.secondary}>
+              <button type="button" onClick={() => closeDrawer()} className={btn.secondary}>
                 Tutup
               </button>
               <button type="submit" disabled={saving} className={btn.primary}>
-                {saving ? 'Menyimpan...' : 'Simpan Verifikasi'}
+                {saving ? 'Menyimpan…' : verifyForm.decision === 'approved' ? 'Terima pembayaran' : 'Tolak bukti'}
               </button>
             </div>
           </form>
@@ -416,7 +432,7 @@ export default function OwnerBillsPage() {
 
       {/* Dialog pembayaran tunai */}
       {drawerOpen === 'cash' && (
-        <Modal bare size="md" title="Catat pembayaran tunai" onClose={() => setDrawerOpen(null)}>
+        <Modal bare size="md" title="Catat pembayaran tunai" onClose={() => closeDrawer()} error={formError}>
           <form onSubmit={handleCashSubmit} className="flex flex-1 flex-col">
             <div className="flex flex-1 flex-col gap-5 px-6 py-5">
               <div>
@@ -424,7 +440,7 @@ export default function OwnerBillsPage() {
                 <select
                   id="tagihan-tunai"
                   required
-                  value={cashForm.invoice_id}
+                  value={cashInvoice?.id ?? ''}
                   onChange={(e) => setCashForm({ ...cashForm, invoice_id: Number(e.target.value) })}
                   className={field.input}
                 >
@@ -452,11 +468,11 @@ export default function OwnerBillsPage() {
               </div>
             </div>
             <div className="sticky bottom-0 mt-auto flex justify-end gap-2.5 border-t border-[#ECE8DF] bg-[#FBFAF7] px-6 py-3.5">
-              <button type="button" onClick={() => setDrawerOpen(null)} className={btn.secondary}>
+              <button type="button" onClick={() => closeDrawer()} className={btn.secondary}>
                 Batal
               </button>
               <button type="submit" disabled={saving || unpaidInvoices.length === 0} className={btn.primary}>
-                {saving ? 'Menyimpan...' : 'Konfirmasi Lunas Tunai'}
+                {saving ? 'Menyimpan…' : 'Catat sebagai lunas'}
               </button>
             </div>
           </form>

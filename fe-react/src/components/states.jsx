@@ -21,13 +21,42 @@ export function ErrorState({ message = 'Gagal memuat data. Coba muat ulang halam
   )
 }
 
-export function LoadingState({ rows = 4 }) {
+export function LoadingState({ rows = 4, label = 'Memuat data…' }) {
   return (
-    <div className="space-y-3" aria-busy="true" aria-live="polite">
+    <div className="space-y-4" aria-busy="true" aria-live="polite">
       {Array.from({ length: rows }, (_, i) => (
-        <div key={i} className="h-14 animate-pulse rounded-xl bg-gray-200/70" />
+        <div key={i} className="flex items-center gap-3" aria-hidden="true">
+          <div className="skeleton size-10 shrink-0 rounded-lg" />
+          <div className="flex-1 space-y-2">
+            <div className="skeleton h-3.5 w-2/5 rounded" />
+            <div className="skeleton h-3 w-4/5 rounded" />
+          </div>
+        </div>
       ))}
-      <span className="sr-only">Memuat data...</span>
+      <span className="sr-only">{label}</span>
+    </div>
+  )
+}
+
+/** Kerangka dasbor: empat kartu angka lalu dua panel daftar. */
+export function DashboardSkeleton() {
+  return (
+    <div className="space-y-6" aria-busy="true" aria-live="polite">
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4" aria-hidden="true">
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className="rounded-xl border border-[#E5E1D8] bg-white p-4">
+            <div className="skeleton h-3 w-1/2 rounded" />
+            <div className="skeleton mt-3 h-7 w-2/3 rounded" />
+          </div>
+        ))}
+      </div>
+      <div className="grid gap-6 lg:grid-cols-2">
+        {[0, 1].map((i) => (
+          <div key={i} className="rounded-xl border border-[#E5E1D8] bg-white p-4 sm:p-5">
+            <LoadingState rows={3} label="Memuat ringkasan…" />
+          </div>
+        ))}
+      </div>
     </div>
   )
 }

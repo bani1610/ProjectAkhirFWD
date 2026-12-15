@@ -53,9 +53,9 @@ describe('owner payment verification flow', () => {
     )
 
     expect(await screen.findByText('INV-2027-0042')).toBeVisible()
-    await user.click(screen.getByRole('button', { name: 'Periksa Bukti' }))
+    await user.click(screen.getByRole('button', { name: 'Periksa bukti' }))
     expect(screen.getByRole('dialog', { name: 'Verifikasi bukti transfer' })).toBeVisible()
-    await user.click(screen.getByRole('button', { name: 'Simpan Verifikasi' }))
+    await user.click(screen.getByRole('button', { name: 'Terima pembayaran' }))
 
     await waitFor(() => {
       expect(post).toHaveBeenCalledWith('/owner/payments/501/verify', {
@@ -66,8 +66,78 @@ describe('owner payment verification flow', () => {
     const invoiceRow = screen.getByRole('row', { name: /INV-2027-0042/ })
     expect(await within(invoiceRow).findByText('Lunas')).toBeVisible()
     expect(notify).toHaveBeenCalledWith(
-      'Bukti transfer disetujui! Tagihan menjadi Lunas dan kuitansi PDF otomatis terbit.',
+      'Pembayaran diterima. Tagihan lunas dan kuitansi PDF sudah terbit.',
     )
     expect(get).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('owner bills dialogs keep decisions and selections valid', () => {
+  const unpaid = (id, number, amount) => ({
+    ...pendingInvoice,
+    id,
+    number,
+    amount,
+    status: 'unpaid',
+    payments: [],
+  })
+
+  const renderPage = () =>
+    render(
+      <MemoryRouter initialEntries={['/owner/tagihan']}>
+        <Routes>
+          <Route path="/owner" element={<Outlet context={{ notify: vi.fn() }} />}>
+            <Route path="tagihan" element={<OwnerBillsPage />} />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    )
+
+  beforeEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('never sends a typed rejection reason with an acceptance', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue({ data: { data: { data: [pendingInvoice] } } })
+    const post = vi.spyOn(api, 'post').mockResolvedValue({ data: { success: true } })
+    const user = userEvent.setup()
+    renderPage()
+
+    await user.click(await screen.findByRole('button', { name: 'Periksa bukti' }))
+    expect(screen.queryByLabelText('Alasan penolakan')).not.toBeInTheDocument()
+
+    await user.selectOptions(screen.getByLabelText('Keputusan verifikasi'), 'rejected')
+    await user.type(screen.getByLabelText('Alasan penolakan'), 'Nominal kurang')
+    await user.selectOptions(screen.getByLabelText('Keputusan verifikasi'), 'approved')
+    expect(screen.queryByLabelText('Alasan penolakan')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Terima pembayaran' }))
+
+    await waitFor(() => {
+      expect(post).toHaveBeenCalledWith('/owner/payments/501/verify', { decision: 'accept', reason: null })
+    })
+  })
+
+  it('records a second cash payment against an invoice that is still unpaid', async () => {
+    const first = unpaid(1, 'INV-A', 700000)
+    const second = unpaid(2, 'INV-B', 900000)
+    vi.spyOn(api, 'get')
+      .mockResolvedValueOnce({ data: { data: { data: [first, second] } } })
+      .mockResolvedValue({ data: { data: { data: [{ ...first, status: 'paid' }, second] } } })
+    const post = vi.spyOn(api, 'post').mockResolvedValue({ data: { success: true } })
+    const user = userEvent.setup()
+    renderPage()
+
+    await screen.findByText('INV-A')
+    await user.click(screen.getAllByRole('button', { name: 'Catat pembayaran tunai' })[0])
+    await user.click(screen.getByRole('button', { name: 'Catat sebagai lunas' }))
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(1))
+    expect(post.mock.calls[0][0]).toBe('/owner/invoices/1/cash-payment')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+    await user.click(screen.getAllByRole('button', { name: 'Catat pembayaran tunai' })[0])
+    await user.click(screen.getByRole('button', { name: 'Catat sebagai lunas' }))
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(2))
+    expect(post.mock.calls[1][0]).toBe('/owner/invoices/2/cash-payment')
+    expect(post.mock.calls[1][1]).toMatchObject({ amount: 900000 })
   })
 })

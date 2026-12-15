@@ -56,7 +56,7 @@ describe('tenant room page', () => {
     expect(screen.getByText('Rusak')).toBeInTheDocument()
     expect(screen.getByText('Pintu lepas')).toBeInTheDocument()
 
-    expect(screen.getByRole('button', { name: 'Lihat Foto Awal' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Lihat foto awal/ })).toBeInTheDocument()
     expect(screen.getByText('Belum ada foto')).toBeInTheDocument()
 
     expect(screen.getByText('Dapur')).toBeInTheDocument()

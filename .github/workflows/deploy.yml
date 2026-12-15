@@ -1,0 +1,107 @@
+name: Deploy
+
+# Server hosting (Virtualmin NF Academy) tidak punya shell SSH, hanya SFTP di port 2222.
+# Jadi build dilakukan di sini lalu hasilnya dikirim lewat SFTP. Migrasi dan cache
+# dijalankan cron di server saat menemukan berkas penanda storage/app/deploy.pending.
+#
+# Frontend dan backend adalah dua virtual server terpisah, masing-masing dengan home sendiri:
+#   frontend  ~/public_html              <- fe-react/dist
+#   backend   ~/kostkuy-be               <- be-laravel (tanpa public/)
+#             ~/public_html              <- be-laravel/public
+# Path di bawah relatif terhadap home akun SFTP masing-masing.
+#
+# Secrets (Settings > Secrets and variables > Actions):
+#   SFTP_HOST, SFTP_PORT, SFTP_USER, SFTP_PASSWORD        akun frontend (kostkuy)
+#   BE_SFTP_USER, BE_SFTP_PASSWORD                        akun backend (bekostkuy)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # ---------- Frontend ----------
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: fe-react/package.json
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: fe-react/pnpm-lock.yaml
+
+      - name: Build frontend
+        working-directory: fe-react
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+
+      # ---------- Backend ----------
+      # composer.lock memakai Symfony 8.1 yang butuh PHP >= 8.4.1; server harus sama.
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_mysql, mbstring, bcmath, gd
+
+      - name: Install backend dependencies
+        working-directory: be-laravel
+        run: composer install --no-dev --optimize-autoloader --no-interaction --prefer-dist --no-progress
+
+      - name: Prepare backend public folder
+        run: |
+          mkdir -p build/be-public
+          cp -r be-laravel/public/. build/be-public/
+          # public_html dan kostkuy-be bersebelahan di home akun backend.
+          sed -i "s#__DIR__.'/../#__DIR__.'/../kostkuy-be/#g" build/be-public/index.php
+          grep -q "kostkuy-be/vendor/autoload.php" build/be-public/index.php
+          date -u +%FT%TZ > build/deploy.pending
+
+      # ---------- Upload ----------
+      - name: Install lftp
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+
+      - name: Upload frontend
+        env:
+          SFTP_HOST: ${{ secrets.SFTP_HOST }}
+          SFTP_PORT: ${{ secrets.SFTP_PORT }}
+          SFTP_USER: ${{ secrets.SFTP_USER }}
+          SFTP_PASSWORD: ${{ secrets.SFTP_PASSWORD }}
+        run: |
+          lftp -p "${SFTP_PORT:-2222}" -u "$SFTP_USER,$SFTP_PASSWORD" "sftp://$SFTP_HOST" <<'EOF'
+          set sftp:auto-confirm yes
+          set net:max-retries 3
+          set cmd:fail-exit yes
+          mirror -R --delete --parallel=4 --exclude-glob .well-known/ fe-react/dist/ public_html/
+          EOF
+
+      - name: Upload backend
+        env:
+          SFTP_HOST: ${{ secrets.SFTP_HOST }}
+          SFTP_PORT: ${{ secrets.SFTP_PORT }}
+          SFTP_USER: ${{ secrets.BE_SFTP_USER }}
+          SFTP_PASSWORD: ${{ secrets.BE_SFTP_PASSWORD }}
+        run: |
+          # Tanpa --delete: storage (foto, kuitansi) dan .env di server tidak boleh tersentuh.
+          # storage/ dan bootstrap/cache/ di repo hanya berisi .gitignore, ikut dikirim agar foldernya ada.
+          lftp -p "${SFTP_PORT:-2222}" -u "$SFTP_USER,$SFTP_PASSWORD" "sftp://$SFTP_HOST" <<'EOF'
+          set sftp:auto-confirm yes
+          set net:max-retries 3
+          set cmd:fail-exit yes
+          mirror -R --parallel=8 --exclude-glob .env --exclude-glob .env.* --exclude-glob .git/ --exclude-glob node_modules/ --exclude-glob tests/ --exclude-glob public/ be-laravel/ kostkuy-be/
+          # --delete membuang halaman sambutan bawaan Virtualmin; unggahan ada di kostkuy-be/storage, bukan di sini.
+          mirror -R --delete --parallel=4 --exclude-glob .well-known/ build/be-public/ public_html/
+          put build/deploy.pending -o kostkuy-be/storage/app/deploy.pending
+          EOF

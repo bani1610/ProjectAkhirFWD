@@ -1,51 +1,67 @@
-import { BellRing, Bike, CookingPot, ExternalLink, MapPin, MessageCircle, Receipt, Shirt, Sparkles, Upload, WashingMachine, Wifi, Wrench } from 'lucide-react'
+import { BellRing, Bike, Check, CookingPot, ExternalLink, MapPin, MessageCircle, Receipt, Shirt, Upload, WashingMachine, Wifi, Wrench } from 'lucide-react'
 import { APP_FEATURES, CONTACT, FACILITY_INFO, FAQS, IMAGES, NAV, NEARBY, RULES, STEPS, waLink } from './content'
 import { Logo } from './Hero'
-import { Accordion, SectionHeading } from './ui'
+import { Accordion, Reveal, SectionHeading } from './ui'
+import { LoadingState } from '../components/states'
 
 const FACILITY_ICONS = { WiFi: Wifi, Dapur: CookingPot, 'Parkir motor': Bike, 'Mesin cuci': WashingMachine, 'Ruang jemur': Shirt }
 const FEATURE_ICONS = { Receipt, Upload, Wrench, BellRing }
 
-export function SharedFacilities({ facilities }) {
+export function SharedFacilities({ loading, facilities }) {
   return (
     <section id="fasilitas" className="mx-auto max-w-6xl px-4 py-20">
-      <SectionHeading eyebrow="Fasilitas bersama" title="Semua yang kamu butuhkan sehari-hari" />
-      {!facilities && <p className="mt-8 text-gray-500">Memuat fasilitas...</p>}
-      <div className="mt-10 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        {facilities?.map((f) => {
-          const Icon = FACILITY_ICONS[f.name] ?? Sparkles
-          return (
-            <div key={f.id} className="rounded-2xl border border-gray-200 bg-white p-5">
-              <span className="grid size-10 place-items-center rounded-xl bg-brand-50 text-brand-700"><Icon size={20} /></span>
-              <h3 className="mt-4 font-bold text-brand-800">{f.name}</h3>
-              {FACILITY_INFO[f.name] && <p className="mt-1 text-sm text-gray-500">{FACILITY_INFO[f.name]}</p>}
-            </div>
-          )
-        })}
+      <div className="grid gap-10 lg:grid-cols-[1fr_1.4fr] lg:items-start">
+        <SectionHeading
+          title="Semua yang kamu butuhkan sehari-hari"
+          text="Dipakai bersama penghuni lain, dirawat pemilik, dan kerusakannya bisa dilaporkan lewat aplikasi."
+        />
+        <div>
+          {loading && <LoadingState rows={2} />}
+          {/* Daftar, bukan kartu: fasilitasnya setara dan cukup dibaca sekilas. */}
+          <ul className="divide-y divide-[#E5E1D8] border-y border-[#E5E1D8]">
+            {facilities?.map((f, i) => {
+              const Icon = FACILITY_ICONS[f.name] ?? Check
+              return (
+                <Reveal as="li" key={f.id} delay={i * 70} className="flex items-start gap-4 py-4">
+                  <Icon size={22} className="mt-0.5 shrink-0 text-brand-700" aria-hidden="true" />
+                  <div>
+                    <h3 className="font-bold text-brand-800">{f.name}</h3>
+                    {FACILITY_INFO[f.name] && <p className="mt-0.5 text-sm text-gray-600">{FACILITY_INFO[f.name]}</p>}
+                  </div>
+                </Reveal>
+              )
+            })}
+          </ul>
+        </div>
       </div>
     </section>
   )
 }
 
-function Tile({ src, label, className }) {
-  return (
-    <figure className={`relative overflow-hidden rounded-2xl ${className}`}>
-      <img src={src} alt={label} loading="lazy" className="size-full object-cover" />
-      <figcaption className="absolute bottom-3 left-3 rounded-full bg-white px-3 py-1 text-xs font-semibold text-brand-800">{label}</figcaption>
-    </figure>
-  )
-}
+const GALLERY = [
+  { src: IMAGES.building, label: 'Tampak depan' },
+  { src: IMAGES.bedroom, label: 'Kamar AC' },
+  { src: IMAGES.kitchen, label: 'Dapur bersama' },
+  { src: IMAGES.lounge, label: 'Ruang santai' },
+]
 
 export function Gallery() {
   return (
-    <section className="mx-auto max-w-6xl px-4 py-20">
-      <SectionHeading eyebrow="Galeri" title="Intip suasana kost" />
-      <div className="mt-10 grid gap-4 md:h-120 md:grid-cols-4 md:grid-rows-2">
-        <Tile src={IMAGES.building} label="Tampak depan" className="aspect-4/3 md:col-span-2 md:row-span-2 md:aspect-auto" />
-        <Tile src={IMAGES.bedroom} label="Kamar AC" className="aspect-4/3 md:aspect-auto" />
-        <Tile src={IMAGES.kitchen} label="Dapur bersama" className="aspect-4/3 md:aspect-auto" />
-        <Tile src={IMAGES.lounge} label="Ruang santai" className="aspect-4/3 md:col-span-2 md:aspect-auto" />
+    <section className="py-20">
+      <div className="mx-auto max-w-6xl px-4">
+        <SectionHeading title="Intip suasana kost" text="Geser untuk melihat foto lainnya." />
       </div>
+      {/* Pita foto yang bisa digeser (scroll-snap), di HP tidak menumpuk jadi daftar panjang. */}
+      <ul className="mt-10 flex snap-x snap-mandatory gap-4 overflow-x-auto overflow-y-hidden scroll-px-4 px-4 pb-4 [scrollbar-width:thin] lg:px-[max(1rem,calc((100vw_-_72rem)/2_+_1rem))] lg:scroll-px-[max(1rem,calc((100vw_-_72rem)/2_+_1rem))]">
+        {GALLERY.map((g, i) => (
+          <Reveal as="li" key={g.label} delay={i * 90} className="w-[78%] shrink-0 snap-start sm:w-[46%] lg:w-[34%]">
+            <figure className="group relative overflow-hidden rounded-2xl">
+              <img src={g.src} alt={g.label} loading="lazy" className="aspect-4/5 w-full object-cover transition-transform duration-700 ease-out group-hover:scale-105" />
+              <figcaption className="absolute bottom-3 left-3 rounded-full bg-white px-3 py-1 text-xs font-semibold text-brand-800">{g.label}</figcaption>
+            </figure>
+          </Reveal>
+        ))}
+      </ul>
     </section>
   )
 }
@@ -53,25 +69,26 @@ export function Gallery() {
 export function AppFeatures() {
   return (
     <section className="mx-auto max-w-6xl px-4 py-20">
-      <div className="rounded-3xl bg-brand-800 p-8 sm:p-12">
+      <div className="grid gap-10 rounded-3xl bg-brand-800 p-8 sm:p-12 lg:grid-cols-[1fr_1.3fr] lg:gap-16">
         <SectionHeading
           light
-          eyebrow="Kenapa ngekos di sini"
           title="Urusan kost jadi gampang dengan aplikasi KostKuy"
           text="Tidak perlu lagi catatan di buku atau chat yang tenggelam."
         />
-        <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {APP_FEATURES.map((f) => {
+        <ul className="divide-y divide-white/10">
+          {APP_FEATURES.map((f, i) => {
             const Icon = FEATURE_ICONS[f.icon]
             return (
-              <div key={f.title} className="rounded-2xl bg-white p-5">
-                <span className="grid size-10 place-items-center rounded-xl bg-accent text-white"><Icon size={20} /></span>
-                <h3 className="mt-4 font-bold text-brand-800">{f.title}</h3>
-                <p className="mt-1 text-sm text-gray-500">{f.text}</p>
-              </div>
+              <Reveal as="li" key={f.title} delay={i * 90} className="flex gap-4 py-5 first:pt-0 last:pb-0">
+                <Icon size={22} className="mt-0.5 shrink-0 text-accent" aria-hidden="true" />
+                <div>
+                  <h3 className="font-bold text-white">{f.title}</h3>
+                  <p className="mt-1 text-sm text-brand-100">{f.text}</p>
+                </div>
+              </Reveal>
             )
           })}
-        </div>
+        </ul>
       </div>
     </section>
   )
@@ -80,16 +97,23 @@ export function AppFeatures() {
 export function Steps() {
   return (
     <section className="mx-auto max-w-6xl px-4 py-20">
-      <SectionHeading eyebrow="Cara mulai ngekos" title="Empat langkah sampai kamu pegang kunci" />
-      <ol className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <SectionHeading title="Empat langkah sampai kamu pegang kunci" />
+      {/* Garis alur tergambar saat terlihat; di HP langkah tersusun vertikal dengan garis di kiri. */}
+      <Reveal as="ol" className="relative mt-12 grid gap-8 lg:grid-cols-4 lg:gap-6">
+        <span className="step-line absolute left-0 right-0 top-4 hidden h-0.5 bg-brand-100 lg:block" aria-hidden="true" />
+        <span className="absolute bottom-4 left-4 top-4 w-0.5 bg-brand-100 lg:hidden" aria-hidden="true" />
         {STEPS.map((s, i) => (
-          <li key={s.title} className="rounded-2xl border border-gray-200 bg-white p-5">
-            <span className="text-sm font-extrabold text-accent">0{i + 1}</span>
-            <h3 className="mt-2 font-bold text-brand-800">{s.title}</h3>
-            <p className="mt-1 text-sm text-gray-500">{s.text}</p>
+          <li key={s.title} className="relative flex gap-4 lg:block">
+            <span className="relative z-10 grid size-9 shrink-0 place-items-center rounded-full bg-brand-700 text-sm font-bold text-white ring-4 ring-cream">
+              {i + 1}
+            </span>
+            <div className="lg:mt-5">
+              <h3 className="font-bold text-brand-800">{s.title}</h3>
+              <p className="mt-1 text-sm text-gray-600">{s.text}</p>
+            </div>
           </li>
         ))}
-      </ol>
+      </Reveal>
     </section>
   )
 }
@@ -98,11 +122,11 @@ export function RulesFaq() {
   return (
     <section className="mx-auto grid max-w-6xl gap-12 px-4 py-20 lg:grid-cols-2">
       <div>
-        <SectionHeading eyebrow="Peraturan kost" title="Biar semua penghuni nyaman" />
+        <SectionHeading title="Biar semua penghuni nyaman" />
         <div className="mt-8"><Accordion items={RULES} /></div>
       </div>
       <div id="faq">
-        <SectionHeading eyebrow="FAQ" title="Pertanyaan yang sering muncul" />
+        <SectionHeading title="Pertanyaan yang sering muncul" />
         <div className="mt-8"><Accordion items={FAQS.map((f) => ({ title: f.q, text: f.a }))} /></div>
       </div>
     </section>
@@ -113,8 +137,8 @@ export function Location() {
   const mapQuery = encodeURIComponent(CONTACT.address)
   return (
     <section id="lokasi" className="mx-auto grid max-w-6xl gap-6 px-4 py-20 lg:grid-cols-2">
-      <div className="rounded-2xl border border-gray-200 bg-[#f6f1e7] p-7">
-        <SectionHeading eyebrow="Lokasi" title="Strategis, dekat kampus" />
+      <Reveal className="rounded-2xl border border-gray-200 bg-[#f6f1e7] p-7">
+        <SectionHeading title="Strategis, dekat kampus" />
         <p className="mt-4 flex items-start gap-2 text-sm text-gray-600">
           <MapPin size={18} className="mt-0.5 shrink-0 text-brand-700" /> {CONTACT.address}
         </p>
@@ -126,7 +150,16 @@ export function Location() {
             </div>
           ))}
         </dl>
-      </div>
+        {/* Di luar peta: kartu info bawaan Google Maps menempati pojok kiri atas iframe. */}
+        <a
+          href={`https://www.google.com/maps/search/?api=1&query=${mapQuery}`}
+          target="_blank"
+          rel="noreferrer"
+          className="mt-4 inline-flex min-h-11 items-center gap-1.5 rounded-full border border-brand-700 px-4 text-sm font-semibold text-brand-700 transition hover:bg-brand-50"
+        >
+          Buka di Google Maps <ExternalLink size={14} />
+        </a>
+      </Reveal>
       <div className="relative min-h-80 overflow-hidden rounded-2xl bg-gray-200">
         <iframe
           title="Peta lokasi KostKuy"
@@ -134,14 +167,6 @@ export function Location() {
           className="absolute inset-0 size-full border-0"
           loading="lazy"
         />
-        <a
-          href={`https://www.google.com/maps/search/?api=1&query=${mapQuery}`}
-          target="_blank"
-          rel="noreferrer"
-          className="absolute left-4 top-4 flex items-center gap-1 rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-brand-700 shadow"
-        >
-          Buka di Maps <ExternalLink size={12} />
-        </a>
       </div>
     </section>
   )
@@ -150,56 +175,52 @@ export function Location() {
 export function Cta({ vacantCount }) {
   return (
     <section className="px-4 py-12">
-      <div className="relative mx-auto flex max-w-6xl flex-col items-start justify-between gap-6 overflow-hidden rounded-3xl bg-brand-700 p-8 sm:flex-row sm:items-center sm:p-12">
-        <span className="pointer-events-none absolute -right-16 -top-16 size-64 rounded-full border-40 border-white/5" />
+      <Reveal className="relative mx-auto flex max-w-6xl flex-col items-start justify-between gap-6 overflow-hidden rounded-3xl bg-brand-700 p-8 sm:flex-row sm:items-center sm:p-12">
         <div>
-          <h2 className="text-2xl font-extrabold text-white sm:text-3xl">
+          <h2 className="font-sans text-2xl font-bold text-white sm:text-3xl">
             {vacantCount ? `Masih ada ${vacantCount} kamar kosong.` : 'Tertarik ngekos di sini?'}
             <br />
-            Amankan sebelum terisi!
+            Amankan sebelum terisi.
           </h2>
-          <p className="mt-2 text-sm text-brand-100">{CONTACT.hours}. Balas cepat lewat WhatsApp.</p>
+          <p className="mt-2 text-sm text-brand-100">{CONTACT.hours}.</p>
         </div>
-        <a href={waLink()} target="_blank" rel="noreferrer" className="relative flex shrink-0 items-center gap-2 rounded-full bg-accent px-6 py-3 text-sm font-bold text-brand-900 hover:brightness-95">
-          <MessageCircle size={18} /> Chat Pemilik Sekarang
+        <a href={waLink()} target="_blank" rel="noreferrer" className="relative flex shrink-0 items-center gap-2 rounded-full bg-accent px-6 py-3 text-sm font-bold text-brand-900 hover:brightness-95 focus-visible:outline-white">
+          <MessageCircle size={18} /> Chat pemilik di WhatsApp
         </a>
-      </div>
+      </Reveal>
     </section>
   )
 }
 
+// Di HP tautan berjajar ke samping (bukan satu per baris) dengan tinggi tap 44px; mulai sm jadi kolom.
+const FOOTER_LINK = 'inline-flex min-h-11 items-center hover:text-white sm:min-h-0 focus-visible:outline-white'
+
 export function Footer() {
   return (
     <footer className="mt-8 bg-brand-900 text-sm text-brand-100">
-      <div className="mx-auto grid max-w-6xl gap-10 px-4 py-14 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mx-auto grid max-w-6xl gap-6 px-4 py-10 sm:grid-cols-[1.4fr_1fr_1fr] sm:gap-10 sm:py-14">
         <div>
           <Logo light />
-          <p className="mt-4 max-w-xs">Kost nyaman dengan pengelolaan modern. Tagihan, pembayaran, dan keluhan, semua di satu aplikasi.</p>
+          <p className="mt-3 max-w-xs sm:mt-4">{CONTACT.address}</p>
         </div>
         <div>
           <h3 className="font-semibold text-white">Jelajahi</h3>
-          <ul className="mt-3 space-y-2">
-            {NAV.map((n) => <li key={n.href}><a href={n.href} className="hover:text-white">{n.label}</a></li>)}
+          <ul className="mt-2 flex flex-wrap gap-x-5 sm:mt-3 sm:block sm:space-y-2">
+            {NAV.map((n) => <li key={n.href}><a href={n.href} className={FOOTER_LINK}>{n.label}</a></li>)}
           </ul>
         </div>
         <div>
           <h3 className="font-semibold text-white">Kontak</h3>
-          <ul className="mt-3 space-y-2">
-            <li><a href={waLink()} target="_blank" rel="noreferrer" className="hover:text-white">WA {CONTACT.whatsappLabel}</a></li>
-            <li>{CONTACT.hours}</li>
-          </ul>
-        </div>
-        <div>
-          <h3 className="font-semibold text-white">Penghuni</h3>
-          <ul className="mt-3 space-y-2">
-            <li><a href="/login" className="hover:text-white">Masuk ke aplikasi</a></li>
-            <li><a href="/login" className="hover:text-white">Lihat tagihan</a></li>
-            <li><a href="/login" className="hover:text-white">Lapor keluhan</a></li>
+          <p className="mt-1 text-xs text-brand-100/80 sm:mt-2">{CONTACT.hours}</p>
+          <ul className="mt-1 flex flex-wrap gap-x-5 sm:mt-3 sm:block sm:space-y-2">
+            <li><a href={waLink()} target="_blank" rel="noreferrer" className={FOOTER_LINK}>WhatsApp {CONTACT.whatsappLabel}</a></li>
+            {/* Satu tautan saja: tagihan dan keluhan sama-sama ada di balik login. */}
+            <li><a href="/login" className={FOOTER_LINK}>Masuk aplikasi</a></li>
           </ul>
         </div>
       </div>
-      <div className="mx-auto flex max-w-6xl justify-between border-t border-white/10 px-4 py-6 text-xs">
-        <p>© 2026 KostKuy. Kelompok 14 – FWD Final Project.</p>
+      <div className="mx-auto flex max-w-6xl flex-wrap justify-between gap-2 border-t border-white/10 px-4 py-6 text-xs">
+        <p>© {new Date().getFullYear()} KostKuy. Proyek Akhir FWD, Kelompok 14.</p>
         <p>Foto: Unsplash</p>
       </div>
     </footer>

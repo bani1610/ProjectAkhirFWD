@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../../lib/api'
@@ -85,8 +85,38 @@ describe('tenant dashboard', () => {
       </MemoryRouter>,
     )
 
-    expect(await screen.findByText('12 Bulan')).toBeInTheDocument()
-    expect(screen.getByText('2 Keluhan')).toBeInTheDocument()
+    expect(await screen.findByText('12 bulan')).toBeInTheDocument()
+    expect(screen.getByText('2 keluhan')).toBeInTheDocument()
     expect(screen.getByText(/Total 3 keluhan/)).toBeInTheDocument()
+  })
+
+  it('marks the saved period and only enables saving after a different choice', async () => {
+    const dashboard = (await api.get('/tenant/dashboard')).data
+    api.get.mockResolvedValue({
+      data: { data: { ...dashboard.data, prices: [
+        { period_months: 1, price: 1_000_000 },
+        { period_months: 6, price: 5_700_000 },
+        { period_months: 12, price: 11_000_000 },
+      ] } },
+    })
+    const patch = vi.spyOn(api, 'patch').mockResolvedValue({ data: { data: { next_period_months: 12 } } })
+
+    render(
+      <MemoryRouter>
+        <TenantDashboardPage />
+      </MemoryRouter>,
+    )
+
+    const save = await screen.findByRole('button', { name: 'Simpan lama sewa' })
+    expect(screen.getByRole('button', { name: /6 bulan.*Tersimpan/ })).toBeInTheDocument()
+    expect(save).toBeDisabled()
+
+    fireEvent.click(screen.getByRole('button', { name: /12 bulan/ }))
+    expect(save).toBeEnabled()
+    fireEvent.click(save)
+
+    expect(patch).toHaveBeenCalledWith('/tenant/occupancy/next-period', { next_period_months: 12 })
+    expect(await screen.findByRole('button', { name: /12 bulan.*Tersimpan/ })).toBeInTheDocument()
+    expect(screen.getByText(/Pemilik kost sudah diberi tahu/)).toBeInTheDocument()
   })
 })

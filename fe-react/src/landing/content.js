@@ -2,8 +2,8 @@
 // shortcut: kontak & alamat ditulis di sini, pindahkan ke API settings kalau endpoint-nya sudah ada.
 
 export const CONTACT = {
-  whatsapp: '6281234567890', // tanpa "+" untuk link wa.me
-  whatsappLabel: '+6281234567890',
+  whatsapp: '6285158658255', // tanpa "+" untuk link wa.me
+  whatsappLabel: '0851-5865-8255',
   hours: 'Survei setiap hari, 09.00–20.00 WIB',
   address: 'Jl. Lenteng Agung Raya No. 20, Srengseng Sawah, Jagakarsa, Jakarta Selatan',
 }
@@ -48,16 +48,16 @@ export const FACILITY_INFO = {
 
 export const APP_FEATURES = [
   { icon: 'Receipt', title: 'Tagihan otomatis', text: 'Tagihan sewa dibuat tiap periode, lengkap dengan tanggal jatuh tempo.' },
-  { icon: 'Upload', title: 'Upload bukti bayar', text: 'Transfer, unggah bukti, lalu pemilik mengonfirmasi dari aplikasi.' },
+  { icon: 'Upload', title: 'Bayar online atau transfer', text: 'Bayar langsung di aplikasi, atau transfer lalu unggah bukti transfer untuk dikonfirmasi pemilik.' },
   { icon: 'Wrench', title: 'Lapor keluhan', text: 'Kerusakan dilaporkan dengan foto dan statusnya bisa dipantau.' },
   { icon: 'BellRing', title: 'Pengingat', text: 'Notifikasi sebelum jatuh tempo, jadi tidak lupa bayar.' },
 ]
 
 export const STEPS = [
-  { title: 'Hubungi pemilik', text: 'Chat lewat WhatsApp, sebutkan kamar yang kamu incar.' },
-  { title: 'Survei kamar', text: 'Datang langsung untuk melihat kamar dan fasilitasnya.' },
-  { title: 'Akun dibuatkan', text: 'Pemilik menempatkanmu di kamar dan membuatkan akun KostKuy.' },
-  { title: 'Masuk & bayar', text: 'Login, ganti password, lalu bayar tagihan pertama. Selamat datang!' },
+  { title: 'Pilih kamar', text: 'Lihat kamar kosong di halaman ini, lalu tanya detail kamar dan aturan sewa ke pemilik lewat WhatsApp.' },
+  { title: 'Bayar DP Rp500.000', text: 'Isi data, lalu bayar DP secara online. Kamar ditahan untukmu.' },
+  { title: 'Akun dibuatkan', text: 'Pemilik menghubungimu dan membuatkan akun KostKuy saat kamu masuk.' },
+  { title: 'Masuk dan lunasi', text: 'Masuk ke aplikasi, ganti kata sandi, lalu bayar sisa tagihan pertama.' },
 ]
 
 export const RULES = [
@@ -69,11 +69,11 @@ export const RULES = [
 
 export const FAQS = [
   { q: 'Bisa bayar per berapa bulan?', a: 'Bisa per 1, 6, atau 12 bulan. Makin lama periodenya, makin hemat.' },
-  { q: 'Bagaimana cara bayarnya?', a: 'Transfer ke rekening pemilik, lalu unggah bukti transfer di aplikasi KostKuy. Pemilik akan mengonfirmasi pembayaranmu.' },
-  { q: 'Apakah ada deposit?', a: 'Ada. Deposit sebesar 1 bulan sewa dibayar saat masuk dan dikembalikan saat keluar, dipotong jika ada kerusakan.' },
+  { q: 'Bagaimana cara bayarnya?', a: 'Bayar online lewat aplikasi KostKuy, atau transfer ke rekening pemilik lalu unggah bukti transfernya. Transfer manual dikonfirmasi pemilik.' },
+  { q: 'Apakah ada deposit?', a: 'Tidak ada deposit terpisah. Saat reservasi kamu membayar DP Rp500.000, yang langsung mengurangi tagihan sewa pertama.' },
   { q: 'Listrik dan air bayar terpisah?', a: 'Tidak. Harga sewa sudah termasuk listrik, air, dan WiFi.' },
   { q: 'Kalau telat bayar kena denda?', a: 'Tidak ada denda keterlambatan, tapi pembayaran tetap wajib dilakukan paling lambat pada tanggal jatuh tempo.' },
-  { q: 'Bisa pesan kamar lewat website?', a: 'Belum. Hubungi pemilik lewat WhatsApp dan survei dulu. Akun aplikasi dibuatkan setelah kamu resmi menempati kamar.' },
+  { q: 'Bisa pesan kamar lewat situs ini?', a: 'Bisa. Tanyakan dulu detail kamar dan aturan sewa ke pemilik lewat WhatsApp. Setelah cocok, pilih kamar kosong, isi data, lalu bayar DP Rp500.000 secara online. Kamar ditahan 24 jam sampai DP dibayar. DP hangus jika reservasi dibatalkan.' },
 ]
 
 export const NEARBY = [

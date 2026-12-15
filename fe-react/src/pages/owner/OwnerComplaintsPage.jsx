@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useOutletContext } from 'react-router-dom';
 import { api, openFile } from '../../lib/api';
+import { panel, panelList, panelRow, panelBody } from '../../components/surface';
 import Modal from '../../components/owner/Modal';
 import { btn, field } from '../../components/owner/modalStyles';
 
@@ -9,14 +10,14 @@ const STATUS_SEQUENCE = ['submitted', 'accepted', 'in_progress', 'resolved'];
 const STATUS_META = {
   submitted: { label: 'Baru masuk', dot: 'bg-[#7A867E]' },
   accepted: { label: 'Diterima', dot: 'bg-[#2F5D9E]' },
-  in_progress: { label: 'Sedang ditangani', dot: 'bg-[#C27803]' },
-  resolved: { label: 'Menunggu konfirmasi', dot: 'bg-[#6D4EB2]' },
+  in_progress: { label: 'Sedang ditangani', dot: 'bg-[#2F5D9E]' },
+  resolved: { label: 'Menunggu konfirmasi', dot: 'bg-[#C27803]' },
   confirmed: { label: 'Selesai', dot: 'bg-[#14532D]' },
 };
-const headingFont = "font-['Fraunces',Georgia,serif]";
+const headingFont = "font-sans";
 const focusRing =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B6B3A]';
-const filterField = `h-10 w-full rounded-md border border-[#CFC9BC] bg-white px-3 text-sm text-[#112A1C] ${focusRing}`;
+const filterField = `h-10 w-full rounded-md border border-[#7A867E] bg-white px-3 text-sm max-sm:text-base max-sm:min-h-11 text-[#112A1C] ${focusRing}`;
 const fallbackNotify = (message) => window.alert(message);
 
 export default function OwnerComplaintsPage() {
@@ -26,6 +27,8 @@ export default function OwnerComplaintsPage() {
   const [complaints, setComplaints] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  // Galat submit tampil di dalam dialog (role="alert"); toast hanya untuk pesan sukses.
+  const [formError, setFormError] = useState('');
 
   const [filter, setFilter] = useState('all');
   const [search, setSearch] = useState('');
@@ -67,7 +70,21 @@ export default function OwnerComplaintsPage() {
     return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
   };
 
+  const formatDateTime = (val) => {
+    const d = new Date(val);
+    if (Number.isNaN(d.getTime())) return val;
+    return `${d.toLocaleString('id-ID', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      timeZone: 'Asia/Jakarta',
+    })} WIB`;
+  };
+
   const openInspect = async (c) => {
+    setFormError('');
     setSelected(c);
     setBaselineFacility(null);
     const currentStep = STATUS_SEQUENCE.indexOf(c.status);
@@ -103,6 +120,7 @@ export default function OwnerComplaintsPage() {
     if (!statusChanged && !form.comment.trim()) return;
 
     setSaving(true);
+    setFormError('');
     try {
       // API hanya menerima satu langkah per transisi; jalankan berurutan sampai status tujuan.
       const steps = ['submitted', 'accepted', 'in_progress', 'resolved'];
@@ -121,6 +139,9 @@ export default function OwnerComplaintsPage() {
             }
           : { action });
         current += 1;
+        // Langkah yang sudah tersimpan dicatat supaya percobaan ulang tidak mengirimnya lagi.
+        const reached = steps[current];
+        setSelected((prev) => (prev ? { ...prev, status: reached } : prev));
       }
 
       if (form.comment.trim()) {
@@ -130,14 +151,17 @@ export default function OwnerComplaintsPage() {
       }
 
       await fetchComplaints();
+      outlet.refreshCounts?.();
       setSelected(null);
       notify(statusChanged
         ? form.status === 'resolved'
-          ? 'Tiket ditandai selesai dan penghuni akan diminta melakukan konfirmasi.'
-          : 'Status tiket berhasil diperbarui.'
-        : 'Komentar berhasil dikirim ke penghuni.');
+          ? 'Keluhan ditandai selesai. Penyewa diminta mengonfirmasi hasilnya.'
+          : 'Status keluhan diperbarui.'
+        : 'Pesan terkirim ke penyewa.');
     } catch (err) {
-      notify(err?.response?.data?.message || 'Gagal memperbarui status keluhan.');
+      setFormError(err?.response?.data?.message || 'Perubahan belum tersimpan seluruhnya. Periksa koneksi, lalu coba lagi.');
+      // Sebagian langkah mungkin sudah tersimpan; segarkan daftar agar status tidak basi.
+      fetchComplaints();
     } finally {
       setSaving(false);
     }
@@ -156,6 +180,7 @@ export default function OwnerComplaintsPage() {
   ).length;
   const completedCount = complaints.filter((c) => c.status === 'confirmed').length;
   const waitingConfirmationCount = complaints.filter((c) => c.status === 'resolved').length;
+  const openCount = complaints.filter((c) => OPEN_STATUSES.includes(c.status)).length;
   const query = search.trim().toLocaleLowerCase('id-ID');
   const filtered = complaints.filter((c) => {
     const isOpen = OPEN_STATUSES.includes(c.status);
@@ -179,8 +204,8 @@ export default function OwnerComplaintsPage() {
   });
 
   const filters = [
-    { key: 'all', label: 'Semua tiket', count: complaints.length },
-    { key: 'action', label: 'Perlu ditangani', count: complaints.filter((c) => OPEN_STATUSES.includes(c.status)).length },
+    { key: 'all', label: 'Semua', count: complaints.length },
+    { key: 'action', label: 'Belum selesai', count: openCount },
     { key: 'emergency', label: 'Darurat aktif', count: activeEmergencies },
     { key: 'resolved', label: 'Menunggu konfirmasi', count: waitingConfirmationCount },
     { key: 'confirmed', label: 'Selesai', count: completedCount },
@@ -193,6 +218,14 @@ export default function OwnerComplaintsPage() {
     selected && form.status === 'resolved' && !['resolved', 'confirmed'].includes(selected.status),
   );
   const canSubmit = hasStatusChange || Boolean(form.comment.trim());
+  // Esc/klik latar hanya menutup selama belum ada ketikan yang akan hilang.
+  const hasTyped = Boolean(
+    selected && (
+      form.comment.trim()
+      || form.root_cause_note !== (selected.root_cause_note || '')
+      || form.action_taken !== (selected.action_taken || '')
+    ),
+  );
 
   useEffect(() => {
     const target = window.location.hash?.slice(1);
@@ -205,29 +238,29 @@ export default function OwnerComplaintsPage() {
 
   return (
     <>
-      <header className="flex flex-wrap items-end justify-between gap-5 border-b border-[#E5E1D8] pb-6">
+      <header className="flex flex-wrap items-end justify-between gap-5 page-hero">
         <div>
-          <h1 className={`${headingFont} text-3xl font-bold text-[#112A1C] sm:text-4xl`}>Keluhan dan perbaikan</h1>
+          <h1 className={`${headingFont} text-3xl font-bold text-[#112A1C] sm:text-4xl`}>Keluhan</h1>
           <p className="mt-2 max-w-prose text-sm leading-relaxed text-[#4B5850]">
-            Pantau laporan penghuni, lanjutkan penanganan, dan catat hasil perbaikan dalam satu tempat.
+            Pantau keluhan penyewa, lanjutkan penanganan, dan catat hasil perbaikan dalam satu tempat.
           </p>
         </div>
-        <p className="text-sm text-[#4B5850]">{complaints.length} tiket tercatat</p>
+        <p className="text-sm text-[#4B5850]">{openCount} belum selesai dari {complaints.length} keluhan</p>
       </header>
 
       <section aria-labelledby="complaint-list-title" className="mt-8">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 id="complaint-list-title" className={`${headingFont} text-xl font-bold text-[#112A1C]`}>
-              Daftar tiket
+              Daftar keluhan
             </h2>
-            <p className="mt-1 text-sm text-[#7A867E]">Pilih tiket untuk melihat bukti dan memperbarui penanganan.</p>
+            <p className="mt-1 text-sm text-[#5F6B63]">Pilih keluhan untuk melihat bukti dan memperbarui penanganan.</p>
           </div>
           <label className="block w-full sm:w-72">
-            <span className="sr-only">Cari tiket keluhan</span>
+            <span className="sr-only">Cari keluhan</span>
             <input
               type="search"
-              placeholder="Cari keluhan, penghuni, atau kamar"
+              placeholder="Cari keluhan, penyewa, atau kamar"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className={filterField}
@@ -237,9 +270,9 @@ export default function OwnerComplaintsPage() {
 
         {/* Filter: tab teks dengan garis bawah untuk yang aktif */}
         <div
-          className="mt-5 flex gap-x-6 overflow-x-auto border-b border-[#E5E1D8]"
+          className="mt-5 flex gap-x-6 overflow-x-auto overflow-y-hidden shadow-[inset_0_-1px_0_#E5E1D8] [scrollbar-width:none]"
           role="group"
-          aria-label="Filter tiket keluhan"
+          aria-label="Filter keluhan"
         >
           {filters.map((item) => (
             <button
@@ -247,31 +280,31 @@ export default function OwnerComplaintsPage() {
               type="button"
               aria-pressed={filter === item.key}
               onClick={() => setFilter(item.key)}
-              className={`-mb-px shrink-0 cursor-pointer border-b-2 pb-3 text-sm transition ${focusRing} ${
+              className={`shrink-0 cursor-pointer border-b-2 pb-3 max-sm:pt-3 text-sm transition ${focusRing} ${
                 filter === item.key
                   ? 'border-[#14532D] font-semibold text-[#112A1C]'
                   : 'border-transparent text-[#4B5850] hover:text-[#112A1C]'
               }`}
             >
-              {item.label} <span className="tabular-nums text-[#7A867E]">{item.count}</span>
+              {item.label} <span className="tabular-nums text-[#5F6B63]">{item.count}</span>
             </button>
           ))}
         </div>
 
         {loading ? (
-          <div className="mt-4 space-y-3" aria-busy="true" aria-label="Memuat tiket keluhan">
+          <div className={`mt-4 ${panel} ${panelBody} space-y-3`} aria-busy="true" aria-label="Memuat keluhan">
             {[1, 2, 3].map((item) => (
-              <div key={item} className="h-24 animate-pulse rounded-md bg-[#EDEAE0]" />
+              <div key={item} className="skeleton h-24 rounded-md" />
             ))}
           </div>
         ) : filtered.length === 0 ? (
-          <div className="py-12 text-center">
+          <div className={`mt-4 ${panel} px-4 py-12 text-center`}>
             <h3 className="text-sm font-semibold text-[#112A1C]">
-              {complaints.length === 0 ? 'Belum ada tiket keluhan' : 'Tidak ada tiket yang cocok'}
+              {complaints.length === 0 ? 'Belum ada keluhan' : 'Tidak ada keluhan yang cocok'}
             </h3>
-            <p className="mx-auto mt-1 max-w-sm text-sm text-[#7A867E]">
+            <p className="mx-auto mt-1 max-w-sm text-sm text-[#5F6B63]">
               {complaints.length === 0
-                ? 'Tiket dari penghuni akan muncul di sini dan siap ditinjau.'
+                ? 'Keluhan dari penyewa akan muncul di sini.'
                 : 'Coba ubah kata pencarian atau pilih filter yang lain.'}
             </p>
             {(search || filter !== 'all') && (
@@ -288,31 +321,31 @@ export default function OwnerComplaintsPage() {
             )}
           </div>
         ) : (
-          <ul className="divide-y divide-[#E5E1D8]">
+          <ul className={`mt-4 ${panel} ${panelList}`}>
             {filtered.map((c) => {
               const isOpen = OPEN_STATUSES.includes(c.status);
               const roomNum = c.room?.number || c.room_number || '-';
-              const tenantName = c.user?.name || c.tenant_name || 'Penghuni';
+              const tenantName = c.user?.name || c.tenant_name || 'Penyewa';
               const facName = c.facility?.name || c.facility_name;
               const status = STATUS_META[c.status] || { label: c.status, dot: 'bg-[#7A867E]' };
               const category = categoryLabel[c.category] || 'Keluhan umum';
               const urgent = c.urgency === 'emergency' && isOpen;
 
               return (
-                <li key={c.id} id={`complaint-${c.id}`} className="scroll-mt-24">
+                <li key={c.id} id={`complaint-${c.id}`} className={`scroll-mt-24 ${panelRow}`}>
                   <article
-                    className={`grid gap-x-6 gap-y-3 py-6 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start ${
+                    className={`grid gap-x-6 gap-y-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start ${
                       urgent ? 'border-l-4 border-[#B42318] pl-4' : ''
                     }`}
                   >
                     <div className="min-w-0">
                       <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
                         {c.urgency === 'emergency' && <span className="font-semibold text-[#B42318]">Darurat</span>}
-                        <span className="inline-flex items-center gap-2 text-[#112A1C]">
+                        <span className="inline-flex items-center gap-2 text-[#4B5850]">
                           <span className={`size-2 rounded-full ${status.dot}`} aria-hidden="true" />
                           {status.label}
                         </span>
-                        {c.created_at && <span className="text-[#7A867E]">{formatDate(c.created_at)}</span>}
+                        {c.created_at && <span className="text-[#5F6B63]">{formatDate(c.created_at)}</span>}
                       </p>
                       <h3 className={`${headingFont} mt-2 break-words text-lg font-bold leading-snug text-[#112A1C]`}>
                         {c.title}
@@ -339,7 +372,7 @@ export default function OwnerComplaintsPage() {
                       onClick={() => openInspect(c)}
                       className={isOpen ? btn.primary : btn.secondary}
                     >
-                      {isOpen ? 'Tinjau & tangani' : 'Lihat detail'}
+                      {isOpen ? 'Tinjau dan tangani' : 'Lihat detail'}
                     </button>
                   </article>
                 </li>
@@ -354,10 +387,11 @@ export default function OwnerComplaintsPage() {
         <Modal
           bare
           size="lg"
-          title={`Tiket #${selected.id}, Kamar ${selected.room?.number || selected.room_number || '-'}`}
-          subtitle={`${selected.user?.name || selected.tenant_name || 'Penghuni'}, ${selected.title}`}
+          title={`Keluhan #${selected.id}, Kamar ${selected.room?.number || selected.room_number || '-'}`}
+          subtitle={`${selected.user?.name || selected.tenant_name || 'Penyewa'}, ${selected.title}`}
           onClose={() => setSelected(null)}
-          dismissible={false}
+          dismissible={!hasTyped}
+          error={formError}
         >
           <form onSubmit={handleSaveInspection} className="flex flex-1 flex-col">
             <div className="flex flex-1 flex-col gap-5 px-6 py-5">
@@ -375,7 +409,7 @@ export default function OwnerComplaintsPage() {
                       onClick={() => openFile(baselineFacility.photo_url).catch(() => notify('Gagal membuka foto.'))}
                       className={`mt-2 cursor-pointer text-sm font-semibold text-[#1B6B3A] underline underline-offset-4 ${focusRing}`}
                     >
-                      Lihat Foto Awal
+                      Lihat foto awal
                     </button>
                   )}
                 </div>
@@ -393,7 +427,7 @@ export default function OwnerComplaintsPage() {
                           onClick={() => openFile(p.url).catch(() => notify('Gagal membuka foto.'))}
                           className={`cursor-pointer text-sm font-semibold text-[#B42318] underline underline-offset-4 ${focusRing}`}
                         >
-                          Foto #{idx + 1}
+                          Foto {idx + 1}
                         </button>
                       ))}
                     </div>
@@ -409,24 +443,24 @@ export default function OwnerComplaintsPage() {
                     value={form.status}
                     onChange={(e) => setForm({ ...form, status: e.target.value })}
                     disabled={['resolved', 'confirmed'].includes(selected.status)}
-                    className={`${field.input} disabled:cursor-not-allowed disabled:bg-[#F6F4EF] disabled:text-[#68736B]`}
+                    className={`${field.input} disabled:cursor-not-allowed disabled:bg-[#F6F4EF] disabled:text-[#5F6B63]`}
                   >
                     {statusOptions.map((statusValue) => (
                       <option key={statusValue} value={statusValue}>
                         {STATUS_META[statusValue]?.label || statusValue}
-                        {statusValue === 'resolved' ? ' — minta konfirmasi penghuni' : ''}
+                        {statusValue === 'resolved' ? ' — minta konfirmasi penyewa' : ''}
                       </option>
                     ))}
                   </select>
                 </div>
                 <div>
-                  <label htmlFor="complaint-root-cause-category" className={field.label}>Kategori Penyebab</label>
+                  <label htmlFor="complaint-root-cause-category" className={field.label}>Kategori penyebab</label>
                   <select
                     id="complaint-root-cause-category"
                     value={form.root_cause_category}
                     onChange={(e) => setForm({ ...form, root_cause_category: e.target.value })}
                     disabled={!canRecordResolution}
-                    className={`${field.input} disabled:cursor-not-allowed disabled:bg-[#F6F4EF] disabled:text-[#68736B]`}
+                    className={`${field.input} disabled:cursor-not-allowed disabled:bg-[#F6F4EF] disabled:text-[#5F6B63]`}
                   >
                     <option value="normal_wear">Usia / pemakaian wajar</option>
                     <option value="tenant_misuse">Kesalahan pemakaian penyewa</option>
@@ -438,7 +472,7 @@ export default function OwnerComplaintsPage() {
               </div>
 
               <div>
-                <label htmlFor="complaint-root-cause-note" className={field.label}>Catatan Penyebab</label>
+                <label htmlFor="complaint-root-cause-note" className={field.label}>Catatan penyebab</label>
                 <textarea
                   id="complaint-root-cause-note"
                   rows={2}
@@ -447,13 +481,13 @@ export default function OwnerComplaintsPage() {
                   placeholder="Contoh: Kapasitor kipas sudah lemah karena usia pemakaian."
                   value={form.root_cause_note}
                   onChange={(e) => setForm({ ...form, root_cause_note: e.target.value })}
-                  className={`${field.textarea} disabled:cursor-not-allowed disabled:bg-[#F6F4EF] disabled:text-[#68736B]`}
+                  className={`${field.textarea} disabled:cursor-not-allowed disabled:bg-[#F6F4EF] disabled:text-[#5F6B63]`}
                 />
               </div>
 
               <div>
                 <label htmlFor="complaint-action-taken" className={field.label}>
-                  Tindakan Perbaikan yang Dilakukan
+                  Tindakan perbaikan
                 </label>
                 <textarea
                   id="complaint-action-taken"
@@ -463,7 +497,7 @@ export default function OwnerComplaintsPage() {
                   placeholder="Contoh: Selang pembuangan AC dibersihkan & dites."
                   value={form.action_taken}
                   onChange={(e) => setForm({ ...form, action_taken: e.target.value })}
-                  className={`${field.textarea} disabled:cursor-not-allowed disabled:bg-[#F6F4EF] disabled:text-[#68736B]`}
+                  className={`${field.textarea} disabled:cursor-not-allowed disabled:bg-[#F6F4EF] disabled:text-[#5F6B63]`}
                 />
               </div>
 
@@ -478,10 +512,10 @@ export default function OwnerComplaintsPage() {
                     disabled={!canRecordResolution}
                     value={form.repair_cost}
                     onChange={(e) => setForm({ ...form, repair_cost: e.target.value })}
-                    className={`${field.input} tabular-nums disabled:cursor-not-allowed disabled:bg-[#F6F4EF] disabled:text-[#68736B]`}
+                    className={`${field.input} tabular-nums disabled:cursor-not-allowed disabled:bg-[#F6F4EF] disabled:text-[#5F6B63]`}
                   />
                   {form.status === 'resolved' && selected.status !== 'resolved' && selected.status !== 'confirmed' && (
-                    <p className={field.hint}>Isi catatan dan tindakan perbaikan sebelum menyelesaikan tiket.</p>
+                    <p className={field.hint}>Isi catatan dan tindakan perbaikan sebelum menyelesaikan keluhan.</p>
                   )}
                 </div>
                 {(selected.comments || []).length > 0 && (
@@ -498,8 +532,8 @@ export default function OwnerComplaintsPage() {
                           <span className="font-semibold">{comment.author}: </span>
                           <span>{comment.body}</span>
                           {comment.created_at && (
-                            <span className="ml-2 text-xs text-[#7A867E]">
-                              {formatDate(comment.created_at)}
+                            <span className="ml-2 text-xs text-[#5F6B63]">
+                              {formatDateTime(comment.created_at)}
                             </span>
                           )}
                         </li>
@@ -509,7 +543,7 @@ export default function OwnerComplaintsPage() {
                 )}
                 <div>
                   <label htmlFor="complaint-comment" className={field.label}>
-                    Pesan untuk penghuni <span className="font-normal text-[#7A867E]">(opsional)</span>
+                    Pesan untuk penyewa <span className="font-normal text-[#5F6B63]">(opsional)</span>
                   </label>
                   <input
                     id="complaint-comment"
@@ -528,12 +562,12 @@ export default function OwnerComplaintsPage() {
               </button>
               <button type="submit" disabled={saving || !canSubmit} className={btn.primary}>
                 {saving
-                  ? 'Menyimpan...'
+                  ? 'Menyimpan…'
                   : hasStatusChange && form.status === 'resolved'
-                    ? 'Selesaikan & beri kabar'
+                    ? 'Selesaikan dan beri kabar'
                     : hasStatusChange
                       ? 'Simpan perubahan status'
-                      : 'Kirim komentar'}
+                      : 'Kirim pesan'}
               </button>
             </div>
           </form>

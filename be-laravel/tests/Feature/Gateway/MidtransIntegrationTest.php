@@ -2,12 +2,16 @@
 
 namespace Tests\Feature\Gateway;
 
+use App\Exceptions\ApiException;
+use App\Models\AppNotification;
 use App\Models\Invoice;
 use App\Models\Payment;
 use App\Services\InvoiceService;
+use App\Services\PaymentService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Testing\TestResponse;
 use Laravel\Sanctum\Sanctum;
 use Tests\Concerns\BuildsBillingData;
 use Tests\TestCase;
@@ -383,6 +387,80 @@ class MidtransIntegrationTest extends TestCase
 
         // Membuka Snap tanpa membayar tidak mengubah status tagihan (AUDIT-008).
         $this->assertSame($before, $this->invoice->fresh()->status);
+    }
+
+    public function test_settlement_terlambat_untuk_snap_yang_digantikan_tunai_dicatat_sebagai_konflik(): void
+    {
+        $payment = $this->makeGatewayPayment();
+
+        Sanctum::actingAs($this->owner, ['owner']);
+        $this->postJson('/api/v1/owner/invoices/'.$this->invoice->id.'/cash-payment', [
+            'amount' => $this->invoice->amount,
+            'paid_at' => '2026-12-07',
+        ])->assertSuccessful();
+        $this->assertSame(Payment::STATUS_REJECTED, $payment->fresh()->status);
+
+        $this->sendSettlement($payment, (string) $payment->amount)->assertOk();
+        // Notifikasi yang diulang Midtrans tidak membuat notifikasi konflik kedua.
+        $this->sendSettlement($payment, (string) $payment->amount)->assertOk();
+
+        $fresh = $payment->fresh();
+        $this->assertSame(Payment::STATUS_REJECTED, $fresh->status);
+        $this->assertStringStartsWith('KONFLIK:', $fresh->reject_reason);
+        $this->assertSame(1, Payment::where('invoice_id', $this->invoice->id)
+            ->where('status', Payment::STATUS_APPROVED)->count());
+        $this->assertSame(1, AppNotification::where('type', 'payment_conflict')
+            ->where('user_id', $this->owner->id)->count());
+    }
+
+    public function test_settlement_dengan_nominal_berbeda_tidak_melunasi_tagihan(): void
+    {
+        $payment = $this->makeGatewayPayment();
+
+        $this->sendSettlement($payment, (string) ($payment->amount - 1000))->assertOk();
+
+        $this->assertSame(Payment::STATUS_PENDING, $payment->fresh()->status);
+        $this->assertNotSame(Invoice::STATUS_PAID, $this->invoice->fresh()->status);
+    }
+
+    public function test_verifikasi_dengan_data_basi_ditolak_setelah_lock(): void
+    {
+        $payment = Payment::create([
+            'invoice_id' => $this->invoice->id,
+            'method' => 'transfer',
+            'amount' => (int) $this->invoice->amount,
+            'paid_at' => '2026-12-07',
+            'proof_path' => null,
+            'status' => Payment::STATUS_PENDING,
+        ]);
+        $stale = $payment->fresh();
+        $service = app(PaymentService::class);
+
+        $service->verify($payment, 'accept', null, $this->owner);
+
+        // Permintaan kedua masih membawa model berstatus pending (dua tab / klik ganda).
+        try {
+            $service->verify($stale, 'reject', 'Salah', $this->owner);
+            $this->fail('Verifikasi kedua seharusnya ditolak.');
+        } catch (ApiException $e) {
+            $this->assertSame('Pembayaran ini sudah diproses sebelumnya.', $e->getMessage());
+        }
+
+        $this->assertSame(Payment::STATUS_APPROVED, $payment->fresh()->status);
+    }
+
+    private function sendSettlement(Payment $payment, string $gross): TestResponse
+    {
+        $orderId = $payment->gateway_reference;
+
+        return $this->postJson('/api/v1/webhooks/midtrans', [
+            'order_id' => $orderId,
+            'status_code' => '200',
+            'gross_amount' => $gross,
+            'transaction_status' => 'settlement',
+            'fraud_status' => 'accept',
+            'signature_key' => $this->signature($orderId, '200', $gross),
+        ]);
     }
 
     /** Membuat payment gateway pending untuk tagihan pada setUp. */

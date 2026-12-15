@@ -225,6 +225,7 @@ class QaRegressionTest extends TestCase
         Http::fake([
             'api.sandbox.midtrans.com/v2/*/status' => Http::response([
                 'order_id' => $payment->gateway_reference,
+                'gross_amount' => '900000.00',
                 'transaction_status' => 'settlement',
                 'fraud_status' => 'accept',
                 'settlement_time' => now()->toDateTimeString(),

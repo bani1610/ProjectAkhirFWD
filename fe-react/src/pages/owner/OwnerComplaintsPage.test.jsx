@@ -57,14 +57,14 @@ describe('OwnerComplaintsPage', () => {
 
     expect(await screen.findByText('WiFi lantai dua lambat')).toBeInTheDocument();
     expect(screen.getByText('Lampu kamar sudah diganti')).toBeInTheDocument();
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Cari tiket keluhan' }), {
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Cari keluhan' }), {
       target: { value: 'andi' },
     });
 
     expect(screen.getByText('WiFi lantai dua lambat')).toBeInTheDocument();
     expect(screen.queryByText('Lampu kamar sudah diganti')).not.toBeInTheDocument();
 
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Cari tiket keluhan' }), {
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Cari keluhan' }), {
       target: { value: '' },
     });
     fireEvent.click(screen.getByRole('button', { name: /Selesai/ }));
@@ -78,7 +78,7 @@ describe('OwnerComplaintsPage', () => {
 
     const ticketTitle = await screen.findByText('WiFi lantai dua lambat');
     const ticketCard = ticketTitle.closest('article');
-    fireEvent.click(within(ticketCard).getByRole('button', { name: 'Tinjau & tangani' }));
+    fireEvent.click(within(ticketCard).getByRole('button', { name: 'Tinjau dan tangani' }));
 
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Status penanganan' })).toHaveValue('accepted');
@@ -87,7 +87,7 @@ describe('OwnerComplaintsPage', () => {
     fireEvent.change(screen.getByRole('combobox', { name: 'Status penanganan' }), {
       target: { value: 'resolved' },
     });
-    expect(screen.getByRole('button', { name: 'Selesaikan & beri kabar' })).toBeInTheDocument();
-    expect(screen.getByRole('textbox', { name: 'Catatan Penyebab' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Selesaikan dan beri kabar' })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Catatan penyebab' })).toBeEnabled();
   });
 });

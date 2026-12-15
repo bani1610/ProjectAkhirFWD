@@ -4,19 +4,32 @@ import { api } from '../../lib/api';
 import { formatDateOnly, getSafeApiError } from '../../lib/format';
 import { isAuthenticated } from '../../services/auth';
 import { LoadingState, ErrorState } from '../../components/states';
+import { panel, panelBody } from '../../components/surface';
 
-const headingFont = "font-['Fraunces',Georgia,serif]";
+const headingFont = "font-sans";
 const focusRing =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B6B3A]';
-const primaryButton = `inline-flex cursor-pointer items-center justify-center rounded-md bg-[#14532D] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#0B331C] disabled:cursor-not-allowed disabled:opacity-60 ${focusRing}`;
-const secondaryButton = `inline-flex cursor-pointer items-center justify-center rounded-md border border-[#CFC9BC] px-4 py-2 text-sm font-semibold text-[#112A1C] transition hover:bg-[#F1EDE3] ${focusRing}`;
+const primaryButton = `inline-flex cursor-pointer items-center justify-center rounded-md bg-[#14532D] min-h-11 px-4 py-2 text-sm font-semibold text-white md:h-10 md:min-h-0 md:py-0 transition hover:bg-[#0B331C] disabled:cursor-not-allowed disabled:opacity-60 ${focusRing}`;
+const secondaryButton = `inline-flex cursor-pointer items-center justify-center rounded-md border border-[#CFC9BC] min-h-11 px-4 py-2 text-sm font-semibold text-[#112A1C] transition md:h-10 md:min-h-0 md:py-0 hover:bg-[#F1EDE3] ${focusRing}`;
 
 // Status tagihan aktif: titik warna + label.
 const INVOICE_STATUS = {
-  unpaid: { label: 'Belum Bayar', dot: 'bg-[#C27803]' },
-  pending_verification: { label: 'Menunggu Verifikasi', dot: 'bg-[#2F5D9E]' },
+  unpaid: { label: 'Belum bayar', dot: 'bg-[#7A867E]' },
+  pending_verification: { label: 'Menunggu verifikasi', dot: 'bg-[#C27803]' },
   overdue: { label: 'Terlambat', dot: 'bg-[#B42318]' },
 };
+// "5 hari lagi" / "hari ini" / "terlambat 2 hari": lebih mudah dipahami daripada tanggal saja.
+const dueHint = (due) => {
+  const match = String(due || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!match) return null;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const days = Math.round((new Date(+match[1], +match[2] - 1, +match[3]) - today) / 86_400_000);
+  if (days > 0) return { text: `${days} hari lagi`, late: false };
+  if (days === 0) return { text: 'hari ini', late: true };
+  return { text: `terlambat ${-days} hari`, late: true };
+};
+
 const invoiceStatusOf = (status) =>
   INVOICE_STATUS[status] ?? { label: 'Lunas', dot: 'bg-[#14532D]' };
 
@@ -24,7 +37,9 @@ export default function TenantDashboardPage() {
   const navigate = useNavigate();
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
-  const [nextPeriod, setNextPeriod] = useState(6);
+  const [nextPeriod, setNextPeriod] = useState(null);
+  // Pilihan yang sudah tersimpan di server, dibedakan dari pilihan yang baru diklik.
+  const [savedPeriod, setSavedPeriod] = useState(null);
   // Harga per periode dari tipe kamar (database) dan hitungan keluhan milik penyewa.
   // Endpoint /tenant/dashboard belum mengirim keduanya, jadi diambil dari endpoint lain.
   const [typePrices, setTypePrices] = useState([]);
@@ -53,6 +68,7 @@ export default function TenantDashboardPage() {
         setData(payload);
         if (payload?.occupancy?.next_period_months) {
           setNextPeriod(payload.occupancy.next_period_months);
+          setSavedPeriod(payload.occupancy.next_period_months);
         }
 
         // Pilihan periode: harga tipe kamar yang ditempati penyewa.
@@ -82,26 +98,27 @@ export default function TenantDashboardPage() {
     const available = (data?.prices?.length ? data.prices : typePrices) || [];
     if (available.length === 0) {
       setPeriodFeedbackType('error');
-      setPeriodFeedback('Pilihan periode belum tersedia untuk tipe kamar Anda.');
+      setPeriodFeedback('Pilihan lama sewa belum tersedia untuk tipe kamar Anda. Hubungi pemilik kost.');
       return;
     }
 
     if (!available.some((price) => price.period_months === nextPeriod)) {
       setPeriodFeedbackType('error');
-      setPeriodFeedback('Pilih salah satu periode yang tersedia terlebih dahulu.');
+      setPeriodFeedback('Pilih salah satu lama sewa yang tersedia terlebih dahulu.');
       return;
     }
 
     setSavingPeriod(true);
     setPeriodFeedback('');
     try {
-      await api.patch('/tenant/occupancy/next-period', { next_period_months: nextPeriod });
+      const res = await api.patch('/tenant/occupancy/next-period', { next_period_months: nextPeriod });
+      setSavedPeriod(res.data?.data?.next_period_months ?? nextPeriod);
       setPeriodFeedbackType('success');
-      setPeriodFeedback('Pilihan periode bayar berikutnya berhasil disimpan.');
+      setPeriodFeedback(`Tersimpan: tagihan berikutnya memakai paket ${nextPeriod} bulan. Pemilik kost sudah diberi tahu.`);
     } catch (err) {
       setPeriodFeedbackType('error');
       setPeriodFeedback(
-        getSafeApiError(err, 'Pilihan periode belum dapat disimpan. Silakan coba lagi.')
+        getSafeApiError(err, 'Lama sewa belum dapat disimpan. Periksa koneksi, lalu coba lagi.')
       );
     } finally {
       setSavingPeriod(false);
@@ -109,11 +126,7 @@ export default function TenantDashboardPage() {
   };
 
   const formatRp = (n) =>
-    new Intl.NumberFormat('id-ID', {
-      style: 'currency',
-      currency: 'IDR',
-      maximumFractionDigits: 0,
-    }).format(n || 0);
+    'Rp' + new Intl.NumberFormat('id-ID').format(n || 0);
 
   // Pakai data dari dashboard kalau backend nanti mengirimnya, kalau tidak pakai hasil endpoint lain.
   const prices = data?.prices?.length ? data.prices : typePrices;
@@ -121,12 +134,19 @@ export default function TenantDashboardPage() {
 
   // Loading state
   if (!data && !error) {
-    return <LoadingState message="Memuat ringkasan penghuni..." />;
+    return <LoadingState />;
   }
 
   // Error state
   if (error) {
-    return <ErrorState message={error} onRetry={() => window.location.reload()} />;
+    return (
+      <>
+        <ErrorState message={error} />
+        <button type="button" onClick={() => window.location.reload()} className={`${secondaryButton} mt-4`}>
+          Muat ulang halaman
+        </button>
+      </>
+    );
   }
 
   const room = data.occupancy?.room;
@@ -140,7 +160,7 @@ export default function TenantDashboardPage() {
     <div className="grid gap-x-14 gap-y-12 lg:grid-cols-[minmax(0,1fr)_20rem]">
       <div>
         {/* Sapaan */}
-        <header className="border-b border-[#E5E1D8] pb-6">
+        <header className="page-hero">
           <h1 className={`${headingFont} text-3xl font-bold text-[#112A1C] sm:text-4xl`}>
             Halo, {data.user?.name}
           </h1>
@@ -150,43 +170,39 @@ export default function TenantDashboardPage() {
           </p>
           <dl className="mt-5 flex flex-wrap gap-x-12 gap-y-3 text-sm">
             <div>
-              <dt className="text-[#7A867E]">
+              <dt className="text-[#5F6B63]">
                 {paidUntil ? 'Masa sewa aktif hingga' : 'Periode tagihan berlaku hingga'}
               </dt>
               <dd className="mt-0.5 font-semibold text-[#112A1C]">
                 {formatDateOnly(paidUntil || currentPeriodEnd) || '-'}
               </dd>
               {!data.occupancy?.paid_until && !data.occupancy?.active_until && currentPeriodEnd && (
-                <dd className="mt-0.5 text-xs text-[#7A867E]">Belum ada pembayaran lunas.</dd>
+                <dd className="mt-0.5 text-xs text-[#5F6B63]">Belum ada pembayaran lunas.</dd>
               )}
             </div>
             {Number(data.occupancy?.rent_credit_balance) > 0 && (
               <div>
-                <dt className="text-[#7A867E]">Kredit sewa tersisa</dt>
+                <dt className="text-[#5F6B63]">Saldo sewa (memotong tagihan berikutnya)</dt>
                 <dd className="mt-0.5 font-semibold tabular-nums text-[#112A1C]">
                   {formatRp(data.occupancy.rent_credit_balance)}
                 </dd>
               </div>
             )}
           </dl>
-          <div className="mt-5 flex flex-wrap gap-3">
-            <Link to="/penghuni/tagihan" className={primaryButton}>
-              Bayar atau unggah bukti
-            </Link>
-            <Link to="/penghuni/keluhan" className={secondaryButton}>
-              Buat keluhan
-            </Link>
-          </div>
         </header>
 
         {/* Tagihan aktif */}
         <section aria-labelledby="tagihan-aktif" className="pt-7">
           <h2 id="tagihan-aktif" className={`${headingFont} text-xl font-bold text-[#112A1C]`}>
-            {invoice ? 'Tagihan yang perlu dibayar' : 'Tidak ada tagihan aktif'}
+            {!invoice
+              ? 'Tidak ada tagihan aktif'
+              : invoice.status === 'pending_verification'
+                ? 'Tagihan sedang diverifikasi'
+                : 'Tagihan yang perlu dibayar'}
           </h2>
 
           {invoice ? (
-            <div className="mt-4 grid gap-x-10 gap-y-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+            <div className={`${panel} ${panelBody} mt-3 grid gap-x-10 gap-y-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end`}>
               <div>
                 <p className="inline-flex items-center gap-2 text-sm text-[#112A1C]">
                   <span className={`size-2 rounded-full ${invoiceStatus.dot}`} aria-hidden="true" />
@@ -194,90 +210,119 @@ export default function TenantDashboardPage() {
                 </p>
                 <dl className="mt-3 space-y-2 text-sm">
                   <div className="flex flex-wrap gap-x-3">
-                    <dt className="w-32 shrink-0 text-[#7A867E]">Nomor tagihan</dt>
+                    <dt className="w-44 shrink-0 text-[#5F6B63]">Nomor tagihan</dt>
                     <dd className="font-semibold text-[#112A1C]">{invoice.number}</dd>
                   </div>
                   <div className="flex flex-wrap gap-x-3">
-                    <dt className="w-32 shrink-0 text-[#7A867E]">Periode sewa ({invoice.period_months} bulan)</dt>
+                    <dt className="w-44 shrink-0 text-[#5F6B63]">Periode sewa ({invoice.period_months} bulan)</dt>
                     <dd className="font-semibold text-[#112A1C]">
-                      {`${formatDateOnly(invoice.period_start)} s/d ${formatDateOnly(invoice.period_end)}`}
+                      {`${formatDateOnly(invoice.period_start)} s.d. ${formatDateOnly(invoice.period_end)}`}
                     </dd>
                   </div>
                   <div className="flex flex-wrap gap-x-3">
-                    <dt className="w-32 shrink-0 text-[#7A867E]">Jatuh tempo</dt>
-                    <dd className="font-semibold text-[#112A1C]">{formatDateOnly(invoice.due_date)}</dd>
+                    <dt className="w-44 shrink-0 text-[#5F6B63]">Jatuh tempo</dt>
+                    <dd className="font-semibold text-[#112A1C]">
+                      {formatDateOnly(invoice.due_date)}
+                      {invoice.status !== 'pending_verification' && dueHint(invoice.due_date) && (
+                        <span className={`ml-2 font-medium ${dueHint(invoice.due_date).late ? 'text-[#B42318]' : 'text-[#5F6B63]'}`}>
+                          ({dueHint(invoice.due_date).text})
+                        </span>
+                      )}
+                    </dd>
                   </div>
                 </dl>
               </div>
               <div className="sm:text-right">
-                <p className="text-xs text-[#7A867E]">Sisa tagihan</p>
+                <p className="text-xs text-[#5F6B63]">Sisa tagihan</p>
                 <p className="text-2xl font-semibold tabular-nums text-[#14532D]">
                   {formatRp(invoice.outstanding_amount ?? invoice.amount)}
                 </p>
                 <Link to="/penghuni/tagihan" className={`${primaryButton} mt-3`}>
-                  {invoice.status === 'pending_verification' ? 'Lihat Status Pembayaran' : 'Bayar Tagihan'}
+                  {invoice.status === 'pending_verification' ? 'Lihat status pembayaran' : 'Bayar tagihan'}
                 </Link>
               </div>
             </div>
           ) : (
-            <p className="mt-3 max-w-prose text-sm text-[#4B5850]">
-              Tidak ada tagihan yang perlu dibayar saat ini. Riwayat dan kuitansi tersedia di menu Tagihan.
+            <p className={`${panel} ${panelBody} mt-3 text-sm text-[#4B5850]`}>
+              Semua tagihan sudah lunas. Riwayat dan kuitansi ada di menu Tagihan.
             </p>
           )}
         </section>
 
         {/* Pilihan periode bayar berikutnya */}
-        <section aria-labelledby="lama-sewa" className="mt-9 border-t border-[#E5E1D8] pt-7">
+        <section aria-labelledby="lama-sewa" className="mt-9">
           <h2 id="lama-sewa" className={`${headingFont} text-xl font-bold text-[#112A1C]`}>
             Lama sewa berikutnya
           </h2>
           <p className="mt-1 text-sm text-[#4B5850]">
-            Pilih lama sewa yang Anda inginkan untuk tagihan berikutnya.
+            Mau bayar untuk berapa bulan ke depan? Pilihan ini dipakai saat tagihan berikutnya dibuat.
           </p>
 
+          <div className={`${panel} ${panelBody} mt-3`}>
           {prices.length === 0 && (
-            <p className="mt-3 text-sm text-[#7A867E]">Pilihan periode belum tersedia untuk tipe kamar Anda.</p>
+            <p className="text-sm text-[#5F6B63]">Pilihan lama sewa belum tersedia untuk tipe kamar Anda.</p>
           )}
-          <div className="mt-4 grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             {prices.map((p) => {
               const selected = nextPeriod === p.period_months;
+              const saved = savedPeriod === p.period_months;
               return (
                 <button
                   key={p.period_months}
                   type="button"
                   aria-pressed={selected}
-                  onClick={() => setNextPeriod(p.period_months)}
-                  className={`cursor-pointer rounded-md border px-3 py-3 text-left transition ${focusRing} ${
+                  onClick={() => {
+                    setNextPeriod(p.period_months);
+                    setPeriodFeedback('');
+                  }}
+                  className={`cursor-pointer rounded-md border px-2 py-3 text-left sm:px-3 transition ${focusRing} ${
                     selected
                       ? 'border-[#14532D] bg-[#EEF4EF] ring-1 ring-[#14532D]'
                       : 'border-[#CFC9BC] bg-white hover:bg-[#F1EDE3]'
                   }`}
                 >
-                  <span className="block text-sm font-semibold text-[#112A1C]">{p.period_months} Bulan</span>
-                  <span className="mt-0.5 block text-xs tabular-nums text-[#4B5850]">{formatRp(p.price)}</span>
+                  <span className="flex items-center justify-between gap-2 text-sm font-semibold text-[#112A1C]">
+                    {p.period_months} bulan
+                    {saved && (
+                      <span className="rounded-full bg-[#14532D] px-2 py-0.5 text-[11px] font-semibold text-white">
+                        Tersimpan
+                      </span>
+                    )}
+                  </span>
+                  <span className="mt-0.5 block text-xs tabular-nums text-[#4B5850]">
+                    {formatRp(p.price)}
+                    {p.period_months > 1 && (
+                      <span className="block text-[#5F6B63]">≈ {formatRp(Math.round(p.price / p.period_months))}/bulan</span>
+                    )}
+                  </span>
                 </button>
               );
             })}
           </div>
 
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-            <p className="text-xs text-[#7A867E]">Pilihan ini digunakan saat tagihan berikutnya dibuat.</p>
+            <p className="text-xs text-[#5F6B63]">
+              {nextPeriod !== null && nextPeriod !== savedPeriod
+                ? 'Pilihan belum disimpan. Tekan Simpan agar dipakai pada tagihan berikutnya.'
+                : 'Pilihan bertanda Tersimpan dipakai saat tagihan berikutnya dibuat.'}
+            </p>
             <button
               type="button"
               disabled={
                 savingPeriod ||
+                nextPeriod === savedPeriod ||
                 prices.length === 0 ||
                 !prices.some((price) => price.period_months === nextPeriod)
               }
               onClick={handleSaveNextPeriod}
               className={primaryButton}
             >
-              {savingPeriod ? 'Menyimpan...' : 'Simpan Pilihan Periode'}
+              {savingPeriod ? 'Menyimpan…' : 'Simpan lama sewa'}
             </button>
           </div>
           {periodFeedback && (
             <p
-              role="status"
+              role={periodFeedbackType === 'success' ? 'status' : 'alert'}
               className={`mt-3 text-sm font-medium ${
                 periodFeedbackType === 'success' ? 'text-[#14532D]' : 'text-[#B42318]'
               }`}
@@ -285,23 +330,25 @@ export default function TenantDashboardPage() {
               {periodFeedback}
             </p>
           )}
+          </div>
         </section>
       </div>
 
       {/* Keluhan */}
-      <aside className="lg:border-l lg:border-[#E5E1D8] lg:pl-8">
+      <aside>
         <h2 className={`${headingFont} text-xl font-bold text-[#112A1C]`}>Status keluhan Anda</h2>
         <p className="mt-1 text-sm text-[#4B5850]">
           Laporkan kerusakan atau fasilitas yang tidak sesuai, lengkap dengan foto.
         </p>
-        <p className="mt-5 text-sm text-[#7A867E]">Keluhan yang masih ditangani</p>
-        <p className="text-3xl font-semibold tabular-nums text-[#112A1C]">{openComplaints} Keluhan</p>
-        <p className="mt-1 text-xs text-[#7A867E]">
+        <div className={`${panel} ${panelBody} mt-3`}>
+        <p className="text-sm text-[#4B5850]">Keluhan yang masih ditangani</p>
+        <p className="text-3xl font-semibold tabular-nums text-[#112A1C]">{openComplaints} keluhan</p>
+        <p className="mt-1 text-xs text-[#5F6B63]">
           Total {complaintStats.total} keluhan yang pernah Anda kirim
         </p>
         <div className="mt-5 flex flex-col items-start gap-3">
           <Link to="/penghuni/keluhan" className={primaryButton}>
-            Lihat keluhan
+            Lihat atau buat keluhan
           </Link>
           <Link
             to="/penghuni/kamar"
@@ -309,6 +356,7 @@ export default function TenantDashboardPage() {
           >
             Detail kamar dan peraturan
           </Link>
+        </div>
         </div>
       </aside>
     </div>

@@ -14,7 +14,7 @@ export default function ActionMenu({ items, label = 'Aksi lainnya' }) {
   useLayoutEffect(() => {
     if (!open) return;
     const r = btnRef.current.getBoundingClientRect();
-    const menuH = visible.length * 40 + 12;
+    const menuH = visible.length * (window.innerWidth < 640 ? 44 : 40) + 12;
     const below = window.innerHeight - r.bottom > menuH + 8;
     setPos({ top: below ? r.bottom + 6 : r.top - menuH - 6, right: window.innerWidth - r.right });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -69,7 +69,7 @@ export default function ActionMenu({ items, label = 'Aksi lainnya' }) {
           e.stopPropagation();
           setOpen((o) => !o);
         }}
-        className={`w-9 h-9 grid place-items-center rounded-lg text-[#5F6B63] hover:bg-[#F3F0E8] hover:text-[#112A1C] focus-visible:outline-2 focus-visible:outline-[#1B6B3A] cursor-pointer ${
+        className={`w-9 h-9 max-sm:min-h-11 max-sm:min-w-11 grid place-items-center rounded-lg text-[#5F6B63] hover:bg-[#F3F0E8] hover:text-[#112A1C] focus-visible:outline-2 focus-visible:outline-[#1B6B3A] cursor-pointer ${
           open ? 'bg-[#F3F0E8] text-[#112A1C]' : ''
         }`}
       >
@@ -97,7 +97,7 @@ export default function ActionMenu({ items, label = 'Aksi lainnya' }) {
                 setOpen(false);
                 item.onSelect();
               }}
-              className={`w-full text-left px-3.5 h-10 text-[13.5px] focus:outline-none cursor-pointer ${
+              className={`w-full text-left px-3.5 h-10 max-sm:min-h-11 text-[13.5px] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#1B6B3A] cursor-pointer ${
                 item.danger
                   ? 'text-[#B42318] hover:bg-[#FEF3F2] focus:bg-[#FEF3F2]'
                   : 'text-[#112A1C] hover:bg-[#F6F4EE] focus:bg-[#F6F4EE]'
