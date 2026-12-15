@@ -7,10 +7,11 @@ use App\Models\Invoice;
 use App\Models\Payment;
 use App\Models\Reservation;
 use App\Models\Room;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 use Tests\Concerns\BuildsBillingData;
@@ -34,17 +35,14 @@ class QaRegressionTest extends TestCase
         config()->set('midtrans.client_key', 'SB-Mid-client-test');
     }
 
-    public function test_demo_seeder_writes_readable_payment_proof_files(): void
+    public function test_seeder_tidak_membuat_penyewa_dummy(): void
     {
         $this->seed();
 
-        $payment = Payment::query()
-            ->where('proof_path', 'like', 'payments/demo/%')
-            ->where('status', Payment::STATUS_PENDING)
-            ->first();
-
-        $this->assertNotNull($payment);
-        $this->assertTrue(Storage::disk('local')->exists($payment->proof_path));
+        // Hanya data master (pemilik, kamar, fasilitas); penyewa dibuat lewat aplikasi.
+        $this->assertSame(0, User::where('role', User::ROLE_TENANT)->count());
+        $this->assertSame(0, Payment::count());
+        $this->assertGreaterThan(0, Room::count());
     }
 
     public function test_reservation_rejects_invalid_phone_number(): void
@@ -286,7 +284,7 @@ class QaRegressionTest extends TestCase
         \DateTimeInterface $dueDate,
         string $status = Invoice::STATUS_UNPAID,
     ): Invoice {
-        $due = \Illuminate\Support\Carbon::instance($dueDate)->startOfDay();
+        $due = Carbon::instance($dueDate)->startOfDay();
         $periodEnd = $due->copy()->addMonth()->subDay();
 
         return Invoice::create([

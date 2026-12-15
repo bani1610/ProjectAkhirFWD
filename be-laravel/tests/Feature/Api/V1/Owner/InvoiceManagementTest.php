@@ -242,6 +242,61 @@ class InvoiceManagementTest extends TestCase
         $this->assertDatabaseCount('invoices', 1);
     }
 
+    public function test_kredit_sewa_kembali_saat_batal_dan_terpakai_lagi_saat_terbit_ulang(): void
+    {
+        $invoice = $this->buatTagihan();
+        $credit = Payment::create([
+            'invoice_id' => $invoice->id,
+            'method' => Payment::METHOD_RENT_CREDIT,
+            'amount' => 500000,
+            'paid_at' => '2026-11-01',
+            'status' => Payment::STATUS_APPROVED,
+            'verified_at' => now(),
+        ]);
+
+        $this->postJson('/api/v1/owner/invoices/'.$invoice->id.'/cancel', [
+            'cancel_reason' => 'Nominal salah.',
+        ])->assertOk();
+
+        // Kredit tidak hangus: saldo kembali, pembayaran kredit lama tetap tercatat.
+        $this->assertSame(500000, (int) $this->occupancy->fresh()->rent_credit_balance);
+        $this->assertSame(Payment::STATUS_REJECTED, $credit->fresh()->status);
+
+        $newId = $this->postJson('/api/v1/owner/invoices/'.$invoice->id.'/reissue')
+            ->assertCreated()
+            ->json('data.id');
+
+        // Tagihan pengganti langsung dipotong kredit yang sama, sisanya yang ditagih.
+        $this->assertSame(0, (int) $this->occupancy->fresh()->rent_credit_balance);
+        $this->assertSame(500000, (int) Payment::where('invoice_id', $newId)
+            ->where('method', Payment::METHOD_RENT_CREDIT)
+            ->where('status', Payment::STATUS_APPROVED)
+            ->sum('amount'));
+        $this->assertSame(Invoice::STATUS_UNPAID, Invoice::find($newId)->status);
+    }
+
+    public function test_terbit_ulang_ditolak_bila_periode_sudah_punya_tagihan_aktif(): void
+    {
+        $cancelled = $this->buatTagihan(Invoice::STATUS_CANCELLED);
+        // Misalnya scheduler sudah menerbitkan ulang periode yang sama.
+        Invoice::create([
+            'number' => 'INV-202611-0002',
+            'occupancy_id' => $this->occupancy->id,
+            'period_start' => '2026-11-01',
+            'period_end' => '2026-11-30',
+            'period_months' => 1,
+            'amount' => 900000,
+            'due_date' => '2026-11-01',
+            'status' => Invoice::STATUS_UNPAID,
+        ]);
+
+        $this->postJson('/api/v1/owner/invoices/'.$cancelled->id.'/reissue')
+            ->assertStatus(409)
+            ->assertJsonPath('code', 'INVOICE_PERIOD_ALREADY_BILLED');
+
+        $this->assertSame(1, Invoice::where('status', '!=', Invoice::STATUS_CANCELLED)->count());
+    }
+
     public function test_penerbitan_ulang_tidak_menghapus_riwayat_pembayaran_lama(): void
     {
         $invoice = $this->buatTagihan(Invoice::STATUS_CANCELLED);

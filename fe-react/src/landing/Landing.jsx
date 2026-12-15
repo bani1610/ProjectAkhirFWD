@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from '../lib/api'
+import { applyKostInfo } from './content'
 import { Hero, Navbar } from './Hero'
 import { Pricing, RoomList } from './Rooms'
 import { AppFeatures, Cta, Footer, Gallery, Location, RulesFaq, SharedFacilities, Steps } from './Sections'
@@ -9,10 +10,13 @@ export default function Landing() {
   const [filter, setFilter] = useState({ type: 'all', months: 1 })
 
   useEffect(() => {
-    Promise.all([api.get('/rooms'), api.get('/room-types'), api.get('/facilities')])
-      .then(([rooms, types, facilities]) =>
-        setData({ rooms: rooms.data.data, types: types.data.data, facilities: facilities.data.data, error: null }),
-      )
+    // Info kost opsional: kalau gagal, halaman tetap tampil dengan kontak cadangan.
+    const kostInfo = api.get('/kost-info').catch(() => null)
+    Promise.all([api.get('/rooms'), api.get('/room-types'), api.get('/facilities'), kostInfo])
+      .then(([rooms, types, facilities, info]) => {
+        applyKostInfo(info?.data?.data)
+        setData({ rooms: rooms.data.data, types: types.data.data, facilities: facilities.data.data, error: null })
+      })
       .catch(() => setData((d) => ({ ...d, error: 'Data kamar gagal dimuat. Periksa koneksi internet, lalu muat ulang halaman.' })))
   }, [])
 

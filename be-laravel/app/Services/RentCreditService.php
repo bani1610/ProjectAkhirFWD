@@ -54,6 +54,49 @@ class RentCreditService
         });
     }
 
+    /**
+     * Mengembalikan kredit yang sudah memotong tagihan yang dibatalkan ke saldo
+     * penyewa. Pembayaran kredit tidak dihapus, hanya ditandai ditolak agar
+     * riwayatnya tetap ada. Dipanggil di dalam transaksi pembatalan.
+     */
+    public function refundFromInvoice(Invoice $invoice): int
+    {
+        $payments = $invoice->payments()
+            ->where('method', Payment::METHOD_RENT_CREDIT)
+            ->where('status', Payment::STATUS_APPROVED)
+            ->lockForUpdate()
+            ->get();
+        $total = (int) $payments->sum('amount');
+
+        if ($total === 0) {
+            return 0;
+        }
+
+        $payments->each->update([
+            'status' => Payment::STATUS_REJECTED,
+            'reject_reason' => 'Kredit sewa dikembalikan karena tagihan dibatalkan.',
+        ]);
+        Occupancy::query()
+            ->whereKey($this->creditOccupancy($invoice)->id)
+            ->increment('rent_credit_balance', $total);
+
+        return $total;
+    }
+
+    /**
+     * Hunian yang memegang saldo kredit untuk tagihan ini. Saldo ikut pindah
+     * saat pindah kamar, jadi yang dipakai hunian aktif penyewa bila ada.
+     */
+    public function creditOccupancy(Invoice $invoice): Occupancy
+    {
+        $occupancy = $invoice->occupancy;
+
+        return Occupancy::query()
+            ->where('user_id', $occupancy->user_id)
+            ->where('status', Occupancy::STATUS_ACTIVE)
+            ->first() ?? $occupancy;
+    }
+
     public function applyAvailable(Occupancy $occupancy): void
     {
         $invoices = $occupancy->invoices()
