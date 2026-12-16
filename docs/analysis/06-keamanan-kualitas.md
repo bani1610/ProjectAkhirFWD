@@ -76,8 +76,8 @@ Hasil dijalankan pada 16 Desember 2026 di branch `fix/audit-bug-sisa`:
 
 | Suite | Hasil | Perintah |
 |---|---|---|
-| Backend (PHPUnit, SQLite in-memory) | **166 lulus**, 739 assertion | `php artisan test` |
-| Frontend (Vitest) | **30 lulus**, 11 file | `pnpm test` |
+| Backend (PHPUnit, SQLite in-memory) | **164 lulus**, 731 assertion | `php artisan test` |
+| Frontend (Vitest) | **28 lulus**, 11 file | `pnpm test` |
 | Lint frontend | 0 error, 4 peringatan | `pnpm lint` |
 
 Sebaran tes backend ([be-laravel/tests/Feature](../../be-laravel/tests/Feature)):
@@ -108,7 +108,7 @@ Tes frontend mencakup `Login`, `OwnerBillsPage`, `OwnerComplaintsPage`, `OwnerNa
 ## Temuan
 
 1. Fondasi keamanan sudah baik untuk aplikasi skala satu kost. Risiko terbesar justru ada di **fitur di luar MVP** (S1, reservasi publik).
-2. **CI frontend tidak menjalankan tes.** 30 tes Vitest tidak menjaga PR.
+2. **CI frontend tidak menjalankan tes.** 28 tes Vitest tidak menjaga PR.
 3. Belum ada tes end-to-end (browser) dan belum ada tes beban.
 
 ## Rekomendasi

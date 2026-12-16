@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Tanggal analisis | 16 Desember 2026 |
-| Kode yang dianalisis | branch `fix/audit-bug-sisa` (dari `origin/main` `f19243d` + perbaikan BUG-2 s.d. BUG-5) |
+| Kode yang dianalisis | branch `fix/audit-bug-sisa` (dari `origin/main` `f19243d` + perbaikan BUG-2 s.d. BUG-5, pembatasan reservasi, dan penghapusan unggah bukti transfer) |
 | Cara | Membaca kode backend, frontend, migrasi, route, dan workflow CI; menjalankan seluruh tes; mencocokkan pemanggilan API frontend dengan route backend |
 | Tidak mengubah | Kode aplikasi. Dokumen ini hanya menambah file di `docs/analysis/` |
 
@@ -44,7 +44,7 @@ flowchart LR
 | Tabel domain | 19 (+ tabel bawaan Laravel) |
 | Model / Service / Policy | 19 / 11 / 3 |
 | Halaman frontend | 2 auth + 5 penyewa + 8 pemilik + landing |
-| Tes | Backend 166 lulus, frontend 30 lulus |
+| Tes | Backend 164 lulus, frontend 28 lulus |
 
 ## Temuan utama (lintas dokumen)
 

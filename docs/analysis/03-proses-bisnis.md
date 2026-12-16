@@ -105,7 +105,6 @@ flowchart TD
 |---|---|
 | Pembayaran harus melunasi seluruh sisa tagihan (bayar sebagian ditolak) | [PaymentService.php](../../be-laravel/app/Services/PaymentService.php) |
 | Jalur bayar penyewa: Midtrans (online) atau tunai ke pemilik. **Unggah bukti transfer sudah dihapus**; bukti lama yang masih `pending` tetap bisa diverifikasi | [routes/api/v1/tenant.php](../../be-laravel/routes/api/v1/tenant.php) |
-| Kirim bukti membuat tagihan menjadi `pending_verification`. Transaksi Midtrans yang menggantung digantikan | `submitTransfer`, `supersedePendingGateway` |
 | Verifikasi hanya oleh pemilik, terkunci (`lockForUpdate`), tidak bisa diverifikasi dua kali (409) | `verify` |
 | Ditolak wajib ada alasan. Tagihan kembali ke `unpaid` atau `overdue` sesuai tanggal | `verify`, `unpaidStatusFor` |
 | Tunai dicatat pemilik langsung sebagai `approved` | `recordCash` |
@@ -156,7 +155,7 @@ stateDiagram-v2
     [*] --> unpaid: terbit (penempatan / H-14 / terbit ulang)
     unpaid --> paid: kredit sewa menutup penuh
     unpaid --> pending_verification: bukti transfer (jalur lama, sudah dihapus)
-    overdue --> pending_verification: penyewa kirim bukti
+    overdue --> pending_verification: bukti transfer (jalur lama)
     unpaid --> overdue: scheduler, due_date < hari ini
     pending_verification --> paid: pemilik terima
     pending_verification --> unpaid: pemilik tolak (sebelum jatuh tempo)
@@ -172,7 +171,7 @@ stateDiagram-v2
 ### Pembayaran (`payments.status`)
 ```mermaid
 stateDiagram-v2
-    [*] --> pending: transfer + bukti / Snap dibuka
+    [*] --> pending: Snap dibuka (dulu juga: unggah bukti transfer)
     [*] --> approved: tunai / kredit sewa
     pending --> approved: verifikasi pemilik / Midtrans settlement
     pending --> rejected: ditolak pemilik / Midtrans gagal / digantikan transaksi baru
