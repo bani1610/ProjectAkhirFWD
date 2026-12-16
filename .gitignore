@@ -3,5 +3,5 @@ fe-react/dist/
 .env
 .agents
 .claude
-docs
+
 fe-react/package-lock.json
