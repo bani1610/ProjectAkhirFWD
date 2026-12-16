@@ -1,4 +1,4 @@
-import { Navigate } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import { getCurrentUser, isAuthenticated } from '../services/auth';
 
 // Beranda tiap role. Dipakai untuk mengarahkan user yang nyasar ke area role lain.
@@ -19,6 +19,7 @@ const HOME_BY_ROLE = {
  * Aturan:
  *  - Belum login / data user hilang   -> /login
  *  - Wajib ganti password (akun baru) -> /change-password
+ *  - Penyewa belum lengkapi biodata    -> /penghuni/profil
  *  - Role tidak sesuai `allow`        -> dialihkan ke beranda role-nya sendiri
  *    (mis. owner yang buka /penghuni/... dilempar ke /owner/dashboard)
  *  - Lolos semua                      -> tampilkan children
@@ -28,6 +29,8 @@ const HOME_BY_ROLE = {
  * Catatan: ini pengaman tampilan saja. Keamanan data tetap di backend (middleware role + Policy).
  */
 export default function RoleRoute({ allow, children }) {
+    const { pathname } = useLocation();
+
     if (!isAuthenticated()) {
         return <Navigate to="/login" replace />;
     }
@@ -39,6 +42,11 @@ export default function RoleRoute({ allow, children }) {
 
     if (user.must_change_password) {
         return <Navigate to="/change-password" replace />;
+    }
+
+    // `=== false`: sesi lama tanpa field ini tidak ikut ditahan.
+    if (user.role === 'tenant' && user.profile_complete === false && pathname !== '/penghuni/profil') {
+        return <Navigate to="/penghuni/profil" replace />;
     }
 
     const allowed = Array.isArray(allow) ? allow : [allow];

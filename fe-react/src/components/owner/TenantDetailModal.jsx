@@ -255,7 +255,7 @@ export default function TenantDetailModal({ tenantId, notify, onClose, onChanged
                       id={`tp-${key}`}
                       type={key.endsWith('phone') ? 'tel' : 'text'}
                       inputMode={key.endsWith('phone') ? 'numeric' : undefined}
-                      required
+                      required={key === 'name' || key === 'phone'}
                       value={profileForm[key]}
                       onChange={(e) => setProfileForm({ ...profileForm, [key]: e.target.value })}
                       className={field.input}

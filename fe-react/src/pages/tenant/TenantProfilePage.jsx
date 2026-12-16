@@ -71,6 +71,11 @@ export default function TenantProfilePage() {
         emergency_relation: profile.emergency_relation,
         emergency_phone: profile.emergency_phone,
       });
+      if (currentUser?.profile_complete === false) {
+        localStorage.setItem('auth_user', JSON.stringify({ ...currentUser, profile_complete: true }));
+        navigate('/penghuni/dashboard', { replace: true });
+        return;
+      }
       setMsg('Profil dan kontak darurat berhasil disimpan.');
       setMsgType('success');
     } catch (err) {
@@ -124,6 +129,12 @@ export default function TenantProfilePage() {
           Untuk mengubah nama atau nomor HP, hubungi pemilik kost.
         </p>
       </header>
+
+      {currentUser?.profile_complete === false && (
+        <p role="status" className="mt-6 border-l-4 border-[#8A5300] bg-[#FEF6E7] px-4 py-3 text-sm text-[#5C3800]">
+          Lengkapi pekerjaan dan kontak darurat dulu sebelum memakai menu lain.
+        </p>
+      )}
 
       {/* Pesan hasil simpan, warna mengikuti jenisnya */}
       {msg && (

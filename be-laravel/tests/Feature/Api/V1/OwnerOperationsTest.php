@@ -76,7 +76,7 @@ class OwnerOperationsTest extends TestCase
         $this->assertTrue(password_verify($created->json('data.temporary_password'), $siti->password));
 
         $this->postJson('/api/v1/owner/tenants', ['name' => 'X', 'phone' => '084400000044'])
-            ->assertStatus(422)->assertJsonValidationErrors(['phone', 'occupation']);
+            ->assertStatus(422)->assertJsonValidationErrors(['phone'])->assertJsonMissingValidationErrors(['occupation']);
 
         $this->getJson('/api/v1/owner/tenants?q=bud')->assertOk()
             ->assertJsonPath('data.total', 1)
