@@ -60,6 +60,73 @@ class ReservationFlowTest extends TestCase
         ]);
     }
 
+    public function test_kamar_hanya_ditahan_selama_masa_tahan_reservasi(): void
+    {
+        $this->fakeSnap();
+        $room = $this->makeRoom('203', $this->makeRoomType());
+
+        $this->postJson('/api/v1/reservations', $this->reservationPayload($room, '081234567892'))->assertOk();
+
+        $reservation = Reservation::where('room_id', $room->id)->firstOrFail();
+        $this->assertEqualsWithDelta(
+            now()->addMinutes(config('midtrans.reservation_hold_minutes'))->timestamp,
+            $reservation->expires_at->timestamp,
+            5,
+        );
+        $this->assertSame(30, config('midtrans.reservation_hold_minutes'));
+        Http::assertSent(fn ($request) => $request['expiry']['duration'] === 30);
+    }
+
+    public function test_satu_nomor_hp_tidak_bisa_menahan_dua_kamar_sekaligus(): void
+    {
+        $this->fakeSnap();
+        $type = $this->makeRoomType();
+        $first = $this->makeRoom('204', $type);
+        $second = $this->makeRoom('205', $type);
+
+        $this->postJson('/api/v1/reservations', $this->reservationPayload($first, '081234567893'))->assertOk();
+
+        $this->postJson('/api/v1/reservations', $this->reservationPayload($second, '081234567893'))
+            ->assertStatus(409)
+            ->assertJsonPath('code', 'RESERVATION_ALREADY_PENDING');
+        $this->assertDatabaseHas('rooms', ['id' => $second->id, 'status' => Room::STATUS_VACANT]);
+    }
+
+    public function test_reservasi_dari_satu_ip_dibatasi(): void
+    {
+        $this->fakeSnap();
+        $type = $this->makeRoomType();
+
+        foreach (range(1, 3) as $i) {
+            $room = $this->makeRoom('30'.$i, $type);
+            $this->postJson('/api/v1/reservations', $this->reservationPayload($room, '08123456780'.$i))->assertOk();
+        }
+
+        $room = $this->makeRoom('304', $type);
+        $this->postJson('/api/v1/reservations', $this->reservationPayload($room, '081234567809'))->assertStatus(429);
+    }
+
+    private function fakeSnap(): void
+    {
+        Http::fake([
+            'app.sandbox.midtrans.com/snap/v1/transactions' => Http::response([
+                'token' => 'reservation-snap-token',
+                'redirect_url' => 'https://app.sandbox.midtrans.com/snap/redirect',
+            ], 201),
+        ]);
+    }
+
+    private function reservationPayload(Room $room, string $phone): array
+    {
+        return [
+            'room_id' => $room->id,
+            'guest_name' => 'Ayu',
+            'guest_phone' => $phone,
+            'period_months' => 1,
+            'start_date' => now()->addDays(3)->toDateString(),
+        ];
+    }
+
     public function test_gateway_failure_releases_room_and_expires_reservation(): void
     {
         $type = $this->makeRoomType();

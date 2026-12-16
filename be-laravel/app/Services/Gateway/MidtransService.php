@@ -164,7 +164,7 @@ class MidtransService
             ],
             'expiry' => [
                 'unit' => 'minutes',
-                'duration' => (int) config('midtrans.expiry_minutes'),
+                'duration' => (int) config('midtrans.reservation_hold_minutes'),
             ],
         ];
 

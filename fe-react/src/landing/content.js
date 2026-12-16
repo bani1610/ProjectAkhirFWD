@@ -86,7 +86,7 @@ export const FAQS = [
   { q: 'Apakah ada deposit?', a: 'Tidak ada deposit terpisah. Saat reservasi kamu membayar DP Rp500.000, yang langsung mengurangi tagihan sewa pertama.' },
   { q: 'Listrik dan air bayar terpisah?', a: 'Tidak. Harga sewa sudah termasuk listrik, air, dan WiFi.' },
   { q: 'Kalau telat bayar kena denda?', a: 'Tidak ada denda keterlambatan, tapi pembayaran tetap wajib dilakukan paling lambat pada tanggal jatuh tempo.' },
-  { q: 'Bisa pesan kamar lewat situs ini?', a: 'Bisa. Tanyakan dulu detail kamar dan aturan sewa ke pemilik lewat WhatsApp. Setelah cocok, pilih kamar kosong, isi data, lalu bayar DP Rp500.000 secara online. Kamar ditahan 24 jam sampai DP dibayar. DP hangus jika reservasi dibatalkan.' },
+  { q: 'Bisa pesan kamar lewat situs ini?', a: 'Bisa. Tanyakan dulu detail kamar dan aturan sewa ke pemilik lewat WhatsApp. Setelah cocok, pilih kamar kosong, isi data, lalu bayar DP Rp500.000 secara online. Kamar ditahan sebentar sampai DP dibayar; batas waktunya tampil saat kamu memesan. DP hangus jika reservasi dibatalkan.' },
 ]
 
 export const NEARBY = [

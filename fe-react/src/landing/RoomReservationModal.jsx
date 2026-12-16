@@ -7,6 +7,9 @@ const PHONE_PATTERN = /^08[0-9]{8,13}$/
 // text-base (16px) mencegah iOS zoom saat fokus; read-only dipakai setelah data terkirim.
 const INPUT_CLASS = 'mt-1 w-full rounded-lg border px-3 py-2.5 text-base read-only:bg-gray-100 read-only:text-gray-600'
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+// Batas tahan kamar dari server (expires_at), mis. "pukul 14.30".
+const holdUntil = (data) =>
+  'pukul ' + new Date(data.expires_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
 
 function loadSnapScript(url, clientKey) {
   if (window.snap) return Promise.resolve()
@@ -53,7 +56,7 @@ export default function RoomReservationModal({ room, periodMonths, onClose, onRe
   // Menutup tidak boleh membuang isian atau jalur pembayaran tanpa bertanya.
   const dismiss = () => {
     if (busy || verifying) return
-    if (unpaidHold && !window.confirm('Tutup sebelum DP dibayar? Kamar tetap ditahan 24 jam, tetapi halaman pembayaran tidak bisa dibuka lagi dari sini.')) return
+    if (unpaidHold && !window.confirm(`Tutup sebelum DP dibayar? Kamar tetap ditahan sampai ${holdUntil(booking)}, tetapi halaman pembayaran tidak bisa dibuka lagi dari sini.`)) return
     if (dirty && !window.confirm('Tutup formulir reservasi? Data yang sudah diisi akan hilang.')) return
     onClose()
   }
@@ -128,15 +131,15 @@ export default function RoomReservationModal({ room, periodMonths, onClose, onRe
       },
       onPending: () => {
         setSnapOpen(false)
-        say('info', 'Pembayaran belum selesai. Ikuti petunjuk pembayaran yang kamu terima dalam 24 jam. Setelah DP masuk, pemilik menghubungimu lewat WhatsApp.')
+        say('info', `Pembayaran belum selesai. Ikuti petunjuk pembayaran yang kamu terima sebelum ${holdUntil(data)}. Setelah DP masuk, pemilik menghubungimu lewat WhatsApp.`)
       },
       onError: () => {
         setSnapOpen(false)
-        say('error', 'Pembayaran belum berhasil. Kamar masih ditahan untukmu selama 24 jam. Tekan Lanjutkan pembayaran untuk mencoba lagi.')
+        say('error', `Pembayaran belum berhasil. Kamar masih ditahan untukmu sampai ${holdUntil(data)}. Tekan Lanjutkan pembayaran untuk mencoba lagi.`)
       },
       onClose: () => {
         setSnapOpen(false)
-        say('info', 'Pembayaran belum selesai. Kamar ditahan untukmu selama 24 jam. Tekan Lanjutkan pembayaran untuk membayar DP.')
+        say('info', `Pembayaran belum selesai. Kamar ditahan untukmu sampai ${holdUntil(data)}. Tekan Lanjutkan pembayaran untuk membayar DP.`)
       },
     })
   }
@@ -177,7 +180,7 @@ export default function RoomReservationModal({ room, periodMonths, onClose, onRe
         await openSnap(data)
       } catch {
         setSnapOpen(false)
-        say('error', 'Halaman pembayaran gagal dimuat. Kamar sudah ditahan untukmu selama 24 jam. Periksa koneksi, lalu tekan Lanjutkan pembayaran.')
+        say('error', `Halaman pembayaran gagal dimuat. Kamar sudah ditahan untukmu sampai ${holdUntil(data)}. Periksa koneksi, lalu tekan Lanjutkan pembayaran.`)
       }
     } finally {
       setBusy(false)
@@ -202,7 +205,12 @@ export default function RoomReservationModal({ room, periodMonths, onClose, onRe
 
         <div className="mt-5 rounded-xl bg-[#F6F1E7] p-4 text-sm text-gray-700">
           <p>Bayar DP <strong>{DP_LABEL}</strong> untuk menahan kamar. DP akan mengurangi tagihan sewa pertama; bila lebih, sisanya menjadi kredit sewa berikutnya.</p>
-          <p className="mt-2 text-xs">Selesaikan pembayaran dalam 24 jam. Jika tidak dibayar, kamar otomatis tersedia kembali.</p>
+          <p className="mt-2 text-xs">
+            {booking
+              ? `Selesaikan pembayaran sebelum ${holdUntil(booking)}.`
+              : 'Kamar ditahan sebentar setelah kamu memesan; batas waktunya tampil di sini.'}{' '}
+            Jika tidak dibayar, kamar otomatis tersedia kembali.
+          </p>
           <p className="mt-2 text-xs font-semibold text-[#B42318]">DP hangus jika reservasi dibatalkan.</p>
           <p className="mt-2 text-xs">
             Belum yakin?{' '}
