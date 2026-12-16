@@ -3,5 +3,7 @@ fe-react/dist/
 .env
 .agents
 .claude
-docs
+
 fe-react/package-lock.json
+docs/DEPLOY_KostKuy.md
+docs/Panduan_Deploy_KostKuy.md

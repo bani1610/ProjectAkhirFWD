@@ -61,7 +61,7 @@ export const FACILITY_INFO = {
 
 export const APP_FEATURES = [
   { icon: 'Receipt', title: 'Tagihan otomatis', text: 'Tagihan sewa dibuat tiap periode, lengkap dengan tanggal jatuh tempo.' },
-  { icon: 'Upload', title: 'Bayar online atau transfer', text: 'Bayar langsung di aplikasi, atau transfer lalu unggah bukti transfer untuk dikonfirmasi pemilik.' },
+  { icon: 'Upload', title: 'Bayar online', text: 'Bayar langsung di aplikasi. Tagihan lunas otomatis dan kuitansi bisa diunduh.' },
   { icon: 'Wrench', title: 'Lapor keluhan', text: 'Kerusakan dilaporkan dengan foto dan statusnya bisa dipantau.' },
   { icon: 'BellRing', title: 'Pengingat', text: 'Notifikasi sebelum jatuh tempo, jadi tidak lupa bayar.' },
 ]
@@ -82,11 +82,11 @@ export const RULES = [
 
 export const FAQS = [
   { q: 'Bisa bayar per berapa bulan?', a: 'Bisa per 1, 6, atau 12 bulan. Makin lama periodenya, makin hemat.' },
-  { q: 'Bagaimana cara bayarnya?', a: 'Bayar online lewat aplikasi KostKuy, atau transfer ke rekening pemilik lalu unggah bukti transfernya. Transfer manual dikonfirmasi pemilik.' },
+  { q: 'Bagaimana cara bayarnya?', a: 'Bayar online lewat aplikasi KostKuy, atau tunai langsung ke pemilik kost.' },
   { q: 'Apakah ada deposit?', a: 'Tidak ada deposit terpisah. Saat reservasi kamu membayar DP Rp500.000, yang langsung mengurangi tagihan sewa pertama.' },
   { q: 'Listrik dan air bayar terpisah?', a: 'Tidak. Harga sewa sudah termasuk listrik, air, dan WiFi.' },
   { q: 'Kalau telat bayar kena denda?', a: 'Tidak ada denda keterlambatan, tapi pembayaran tetap wajib dilakukan paling lambat pada tanggal jatuh tempo.' },
-  { q: 'Bisa pesan kamar lewat situs ini?', a: 'Bisa. Tanyakan dulu detail kamar dan aturan sewa ke pemilik lewat WhatsApp. Setelah cocok, pilih kamar kosong, isi data, lalu bayar DP Rp500.000 secara online. Kamar ditahan 24 jam sampai DP dibayar. DP hangus jika reservasi dibatalkan.' },
+  { q: 'Bisa pesan kamar lewat situs ini?', a: 'Bisa. Tanyakan dulu detail kamar dan aturan sewa ke pemilik lewat WhatsApp. Setelah cocok, pilih kamar kosong, isi data, lalu bayar DP Rp500.000 secara online. Kamar ditahan sebentar sampai DP dibayar; batas waktunya tampil saat kamu memesan. DP hangus jika reservasi dibatalkan.' },
 ]
 
 export const NEARBY = [

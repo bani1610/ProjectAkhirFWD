@@ -285,7 +285,6 @@ Seluruh endpoint di bawah menggunakan prefix `/api/v1`.
 | GET | `/tenant/invoices` | Tenant | Daftar invoice sendiri |
 | GET | `/tenant/invoices/{id}` | Tenant pemilik data | Detail invoice sendiri |
 | POST | `/tenant/invoices/{id}/period-selection` | Tenant pemilik data | Memilih periode pembayaran berikutnya |
-| POST | `/tenant/invoices/{id}/payments` | Tenant pemilik data | Mengirim percobaan pembayaran dan bukti transfer |
 | GET | `/owner/payments/pending` | Owner | Daftar pembayaran menunggu verifikasi |
 | GET | `/owner/payments/{id}` | Owner | Detail percobaan pembayaran |
 | POST | `/owner/payments/{id}/verify` | Owner | Menerima atau menolak bukti pembayaran |
@@ -304,7 +303,7 @@ Respons dashboard dan tagihan tenant hanya mengirim data yang diperlukan portal,
 | POST | `/owner/reservations/{id}/cancel` | Owner | Membatalkan reservasi berbayar; DP hangus dan kamar dilepas |
 | GET | `/owner/occupancies/{id}/deposits` | Owner | Melihat transaksi deposit hunian |
 
-Histori deposit lama hanya dapat dibaca; endpoint penulisan deposit tidak lagi tersedia. Reservasi publik menerima nama, nomor telepon, kamar, tanggal masuk, dan periode 1/6/12 bulan. DP tetap Rp500.000 dan dibayar melalui Midtrans; kamar dikunci selama 24 jam menunggu pembayaran. Setelah DP lunas, pemilik meninjau reservasi dan membuat akun/occupancy melalui `POST /owner/occupancies` dengan `reservation_id`.
+Histori deposit lama hanya dapat dibaca; endpoint penulisan deposit tidak lagi tersedia. Reservasi publik menerima nama, nomor telepon, kamar, tanggal masuk, dan periode 1/6/12 bulan. DP tetap Rp500.000 dan dibayar melalui Midtrans; kamar dikunci selama `RESERVATION_HOLD_MINUTES` (default 30 menit) menunggu pembayaran. Satu nomor telepon hanya boleh punya satu reservasi yang menunggu pembayaran (409 `RESERVATION_ALREADY_PENDING`), dan satu IP dibatasi 3 reservasi per menit dan 10 per jam (429). Setelah DP lunas, pemilik meninjau reservasi dan membuat akun/occupancy melalui `POST /owner/occupancies` dengan `reservation_id`.
 
 DP yang dibayar menjadi pembayaran kredit atas invoice sewa, bukan deposit terpisah. Kredit mengurangi invoice pertama; kelebihan saldo otomatis diterapkan pada invoice berikutnya. Pembayaran sisa invoice boleh berupa nominal tersisa setelah kredit/pembayaran yang telah disetujui. Reservasi berbayar yang dibatalkan pemilik tidak mengembalikan DP. Deposit aktif lama dikonversi ke saldo kredit saat migrasi; transaksi deposit yang sudah direfund/dipotong/hangus tidak dikreditkan kembali.
 
@@ -584,41 +583,9 @@ Ketentuan:
 - Pemilihan periode tidak boleh mengubah invoice yang sudah diterbitkan.
 - Bila aturan bisnis tidak mengizinkan perubahan karena status invoice tertentu, backend mengembalikan `409`.
 
-### 5.9 Upload bukti transfer
+### 5.9 Upload bukti transfer (dihapus)
 
-`POST /api/v1/tenant/invoices/{id}/payments`
-
-Content-Type: `multipart/form-data`
-
-| Field | Tipe | Wajib | Keterangan |
-|---|---|---:|---|
-| `amount` | integer | Ya | Nominal pembayaran penuh |
-| `paid_at` | datetime | Ya | Waktu transfer |
-| `proof` | file | Ya | JPG, PNG, atau PDF sesuai batas upload |
-
-Response `201`:
-
-```json
-{
-  "data": {
-    "id": 91,
-    "invoice_id": 45,
-    "amount": 1000000,
-    "method": "bank_transfer",
-    "status": "pending_verification",
-    "proof_available": true
-  }
-}
-```
-
-Ketentuan:
-- Penyewa hanya dapat mengirim pembayaran untuk invoice miliknya.
-- Pembayaran sebagian tidak tersedia.
-- Nominal harus sama dengan jumlah yang harus dibayar untuk invoice tersebut.
-- Bukti disimpan pada private storage.
-- Path internal file tidak ditampilkan.
-- Backend membuat payment attempt dan histori status.
-- Pengiriman berulang tidak boleh membuat transaksi ganda secara tidak sengaja; frontend dianjurkan menggunakan mekanisme pencegahan double-submit. Jika idempotency key diterapkan, kontraknya harus ditetapkan konsisten oleh backend dan frontend.
+Endpoint `POST /api/v1/tenant/invoices/{id}/payments` sudah dihapus karena pembayaran online memakai Midtrans (`POST /tenant/invoices/{id}/snap-token`). Pembayaran lain dicatat pemilik sebagai tunai. Bukti transfer lama tetap tersimpan, bisa dibuka, dan yang masih `pending` tetap diverifikasi lewat 5.10.
 
 ### 5.10 Verifikasi pembayaran
 

@@ -4,13 +4,9 @@ namespace App\Http\Controllers\Api\V1\Tenant;
 
 use App\Http\Controllers\Controller;
 use App\Http\Responses\ApiResponse;
-use App\Models\Invoice;
 use App\Models\Payment;
 use App\Services\Gateway\MidtransReconciler;
-use App\Services\PaymentService;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Gate;
 
 /**
  * Pembayaran tagihan oleh penyewa (API Specification 5.9).
@@ -18,38 +14,8 @@ use Illuminate\Support\Facades\Gate;
 class PaymentController extends Controller
 {
     public function __construct(
-        private readonly PaymentService $payments,
         private readonly MidtransReconciler $reconciler,
     ) {}
-
-    /** POST /tenant/invoices/{invoice}/payments — unggah bukti transfer. */
-    public function store(Request $request, Invoice $invoice): JsonResponse
-    {
-        Gate::authorize('view', $invoice);
-
-        $validated = $request->validate([
-            'amount' => ['required', 'integer', 'min:1'],
-            'paid_at' => ['required', 'date'],
-            'proof' => [
-                'required',
-                'file',
-                'max:'.(int) config('kostkuy.upload.max_kilobytes'),
-                'mimes:'.implode(',', config('kostkuy.upload.proof_mimes')),
-            ],
-        ]);
-
-        $payment = $this->payments->submitTransfer(
-            $invoice,
-            $validated,
-            $request->file('proof'),
-        );
-
-        return ApiResponse::success(
-            $this->present($payment),
-            'Bukti pembayaran berhasil dikirim dan menunggu verifikasi.',
-            201,
-        );
-    }
 
     /**
      * Menyinkronkan status pembayaran gateway dengan Midtrans.

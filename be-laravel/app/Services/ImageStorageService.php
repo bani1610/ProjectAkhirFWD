@@ -52,35 +52,6 @@ class ImageStorageService
         return $path;
     }
 
-    /**
-     * Menyimpan berkas sesuai jenisnya: gambar dikompres, PDF disimpan apa adanya.
-     * Dipakai untuk bukti transfer yang boleh berupa JPG, PNG, atau PDF.
-     */
-    public function storeImageOrDocument(UploadedFile $file, string $folder): string
-    {
-        return $this->isPdf($file)
-            ? $this->storeDocument($file, $folder)
-            : $this->storeImage($file, $folder);
-    }
-
-    /** True bila berkas yang diunggah berupa PDF. */
-    private function isPdf(UploadedFile $file): bool
-    {
-        return strtolower($file->getClientOriginalExtension() ?: '') === 'pdf';
-    }
-
-    /** Menyimpan berkas non-gambar (misalnya bukti transfer PDF) tanpa kompresi. */
-    private function storeDocument(UploadedFile $file, string $folder): string
-    {
-        $extension = strtolower($file->getClientOriginalExtension() ?: 'bin');
-        $path = $folder.'/'.Str::uuid()->toString().'.'.$extension;
-
-        Storage::disk(self::DISK)->put($path, $file->get());
-
-        return $path;
-    }
-
-    /** Menghapus berkas bila ada. Dipakai saat berkas diganti. */
     public function delete(?string $path): void
     {
         if ($path !== null && $path !== '' && Storage::disk(self::DISK)->exists($path)) {

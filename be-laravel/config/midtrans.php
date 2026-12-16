@@ -37,4 +37,8 @@ return [
     // Batas waktu transaksi Snap (menit).
     'expiry_minutes' => (int) env('MIDTRANS_EXPIRY_MINUTES', 1440),
 
+    // Lama kamar ditahan untuk reservasi yang belum dibayar, sekaligus batas bayar DP.
+    // Dibuat pendek agar kamar tidak bisa ditahan berjam-jam tanpa pembayaran.
+    'reservation_hold_minutes' => (int) env('RESERVATION_HOLD_MINUTES', 30),
+
 ];

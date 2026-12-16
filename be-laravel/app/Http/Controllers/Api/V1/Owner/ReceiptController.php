@@ -13,13 +13,17 @@ use Illuminate\Http\Response;
  * Kuitansi PDF untuk tagihan yang sudah lunas (F-BILL-08).
  *
  * Penyewa dapat mengunduh kuitansinya sendiri lewat endpoint tenant;
- * pemilik dapat mengunduh kuitansi pembayaran mana pun.
+ * pemilik dapat mengunduh kuitansi pembayaran mana pun yang sudah diterima.
  */
 class ReceiptController extends Controller
 {
     /** GET /owner/payments/{payment}/receipt */
     public function owner(Payment $payment, ImageStorageService $storage): Response
     {
+        if ($payment->status !== Payment::STATUS_APPROVED) {
+            abort(409, 'Kuitansi hanya tersedia untuk pembayaran yang sudah diterima.');
+        }
+
         return $this->build($payment, $storage);
     }
 

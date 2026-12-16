@@ -36,6 +36,22 @@ class ReservationController extends Controller
             'guest_phone.regex' => 'Nomor HP harus diawali 08 dan terdiri dari 10 sampai 15 digit.',
         ]);
 
+        // Satu nomor HP satu reservasi menunggu bayar, agar satu orang tidak menahan banyak kamar.
+        // shortcut: cek di luar lock, dua request bersamaan dari nomor yang sama bisa lolos; limiter per IP membatasinya.
+        $hasPending = Reservation::query()
+            ->where('guest_phone', $validated['guest_phone'])
+            ->where('status', Reservation::STATUS_PENDING_PAYMENT)
+            ->where('expires_at', '>', now())
+            ->exists();
+
+        if ($hasPending) {
+            return ApiResponse::error(
+                'Nomor HP ini masih punya reservasi yang menunggu pembayaran. Selesaikan atau tunggu sampai batas waktunya habis.',
+                409,
+                'RESERVATION_ALREADY_PENDING',
+            );
+        }
+
         $reservation = DB::transaction(function () use ($validated) {
             $room = Room::query()->whereKey($validated['room_id'])->lockForUpdate()->firstOrFail();
 
@@ -53,7 +69,7 @@ class ReservationController extends Controller
                 'dp_amount' => Reservation::DP_AMOUNT,
                 'gateway_reference' => 'RSV-'.Str::upper(Str::uuid()->toString()),
                 'status' => Reservation::STATUS_PENDING_PAYMENT,
-                'expires_at' => now()->addMinutes((int) config('midtrans.expiry_minutes')),
+                'expires_at' => now()->addMinutes((int) config('midtrans.reservation_hold_minutes')),
             ]);
 
             $room->update(['status' => Room::STATUS_RESERVED]);
