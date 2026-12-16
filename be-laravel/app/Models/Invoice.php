@@ -14,6 +14,9 @@ class Invoice extends Model
     public const STATUS_OVERDUE = 'overdue';
     public const STATUS_CANCELLED = 'cancelled';
 
+    // Kolom virtual khusus unique index; bukan bagian respons API.
+    protected $hidden = ['active_period_start'];
+
     protected $fillable = [
         'number',
         'occupancy_id',

@@ -7,6 +7,7 @@ use App\Models\Invoice;
 use App\Models\Occupancy;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
 
 /**
@@ -172,16 +173,25 @@ class InvoiceService
             ->sum('period_months');
         $end = $this->anchor($occupancy)->addMonthsNoOverflow($billedMonths + $months)->subDay();
 
-        $invoice = Invoice::create([
-            'number' => $this->generateNumber($start),
-            'occupancy_id' => $occupancy->id,
-            'period_start' => $start,
-            'period_end' => $end,
-            'period_months' => $months,
-            'amount' => $amount,
-            'due_date' => $start,
-            'status' => Invoice::STATUS_UNPAID,
-        ]);
+        try {
+            $invoice = Invoice::create([
+                'number' => $this->generateNumber($start),
+                'occupancy_id' => $occupancy->id,
+                'period_start' => $start,
+                'period_end' => $end,
+                'period_months' => $months,
+                'amount' => $amount,
+                'due_date' => $start,
+                'status' => Invoice::STATUS_UNPAID,
+            ]);
+        } catch (UniqueConstraintViolationException $e) {
+            // Proses lain menerbitkan periode ini lebih dulu; tetap idempotent, pakai tagihan itu.
+            return Invoice::query()
+                ->where('occupancy_id', $occupancy->id)
+                ->whereDate('period_start', $start->toDateString())
+                ->where('status', '!=', Invoice::STATUS_CANCELLED)
+                ->first() ?? throw $e;
+        }
 
         $this->rentCredits->applyToInvoice($occupancy, $invoice);
         $invoice->refresh();

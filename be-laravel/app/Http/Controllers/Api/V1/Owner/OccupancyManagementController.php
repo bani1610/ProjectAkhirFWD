@@ -322,6 +322,11 @@ class OccupancyManagementController extends Controller
                 ]);
             }
 
+            // Penyewa yang keluar tidak boleh masuk lagi sampai pemilik mengaktifkan akunnya.
+            $tenant = User::findOrFail($current->user_id);
+            $tenant->update(['is_active' => false]);
+            $tenant->tokens()->delete();
+
             return $current;
         });
 

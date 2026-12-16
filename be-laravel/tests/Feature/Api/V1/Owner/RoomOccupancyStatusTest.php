@@ -226,4 +226,17 @@ class RoomOccupancyStatusTest extends TestCase
             ->assertStatus(422)
             ->assertJsonValidationErrors('end_date');
     }
+
+    public function test_checkout_menonaktifkan_akun_dan_mencabut_token_penyewa(): void
+    {
+        $this->tenant->createToken('tenant', ['tenant']);
+
+        $this->postJson('/api/v1/owner/occupancies/'.$this->occupancy->id.'/checkout', [
+            'end_date' => '2026-12-01',
+        ])->assertOk();
+
+        $this->assertFalse($this->tenant->fresh()->is_active);
+        $this->assertSame(0, $this->tenant->tokens()->count());
+        $this->assertSame(Room::STATUS_VACANT, $this->room->fresh()->status);
+    }
 }

@@ -9,6 +9,7 @@ use App\Services\PaymentService;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use Tests\Concerns\BuildsBillingData;
@@ -264,6 +265,78 @@ class BillingFlowTest extends TestCase
         Sanctum::actingAs($this->budi, ['tenant']);
 
         $this->getJson('/api/v1/tenant/payments/'.$payment->id.'/receipt')->assertStatus(409);
+    }
+
+    public function test_pemilik_tidak_bisa_mengunduh_kuitansi_pembayaran_yang_belum_diterima(): void
+    {
+        $payment = $this->payFor($this->invoiceBudi);
+
+        Sanctum::actingAs($this->owner, ['owner']);
+        $this->getJson('/api/v1/owner/payments/'.$payment->id.'/receipt')->assertStatus(409);
+
+        $this->postJson('/api/v1/owner/payments/'.$payment->id.'/verify', ['decision' => 'accept'])->assertOk();
+        $this->get('/api/v1/owner/payments/'.$payment->id.'/receipt')->assertOk();
+    }
+
+    public function test_database_menolak_dua_tagihan_aktif_di_periode_yang_sama(): void
+    {
+        $this->expectException(\Illuminate\Database\UniqueConstraintViolationException::class);
+
+        Invoice::create([...$this->invoiceBudi->only(['occupancy_id', 'period_start', 'period_end', 'period_months', 'amount', 'due_date']), 'number' => 'INV-DUP-1', 'status' => Invoice::STATUS_UNPAID]);
+    }
+
+    public function test_tagihan_batal_tidak_menghalangi_tagihan_baru_di_periode_yang_sama(): void
+    {
+        $this->invoiceBudi->update(['status' => Invoice::STATUS_CANCELLED]);
+
+        Invoice::create([...$this->invoiceBudi->only(['occupancy_id', 'period_start', 'period_end', 'period_months', 'amount', 'due_date']), 'number' => 'INV-DUP-2', 'status' => Invoice::STATUS_UNPAID]);
+
+        $this->assertSame(2, Invoice::where('occupancy_id', $this->invoiceBudi->occupancy_id)->count());
+    }
+
+    public function test_penerbitan_bersamaan_memakai_tagihan_yang_sudah_terbit(): void
+    {
+        $occupancy = $this->invoiceBudi->occupancy;
+        $this->invoiceBudi->update(['status' => Invoice::STATUS_CANCELLED]);
+        $racing = $this->simulateRacingInsert($this->invoiceBudi);
+
+        $invoice = app(InvoiceService::class)->issueFirst($occupancy);
+
+        $this->assertSame($racing(), $invoice->id);
+    }
+
+    public function test_terbit_ulang_bersamaan_dijawab_409_bukan_error_server(): void
+    {
+        $this->invoiceBudi->update(['status' => Invoice::STATUS_CANCELLED]);
+        $this->simulateRacingInsert($this->invoiceBudi);
+
+        Sanctum::actingAs($this->owner, ['owner']);
+        $this->postJson('/api/v1/owner/invoices/'.$this->invoiceBudi->id.'/reissue')
+            ->assertStatus(409)
+            ->assertJsonPath('code', 'INVOICE_PERIOD_ALREADY_BILLED');
+    }
+
+    /**
+     * Sesaat sebelum Invoice::create berikutnya, "proses lain" menyisipkan tagihan aktif
+     * di periode yang sama. Mengembalikan fungsi pembaca id tagihan sisipan itu.
+     */
+    private function simulateRacingInsert(Invoice $source): \Closure
+    {
+        $id = null;
+        Invoice::creating(function () use ($source, &$id) {
+            $id ??= DB::table('invoices')->insertGetId([
+                // Nilai mentah, supaya format tanggal sama persis dengan yang ditulis Eloquent.
+                ...array_intersect_key($source->getRawOriginal(), array_flip(['occupancy_id', 'period_start', 'period_end', 'period_months', 'amount', 'due_date'])),
+                'number' => 'INV-RACE-1',
+                'status' => Invoice::STATUS_UNPAID,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        });
+
+        return function () use (&$id) {
+            return $id;
+        };
     }
 
     /** Membuat pembayaran transfer untuk sebuah tagihan. */
