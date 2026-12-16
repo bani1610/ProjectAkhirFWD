@@ -3,16 +3,9 @@ import { api, openFile } from '../../lib/api';
 import Modal from './Modal';
 import { btn, field } from './modalStyles';
 
-const DEPOSIT_TYPES = [
-  { value: 'received', label: 'Diterima', hint: 'Uang deposit masuk dari penyewa.' },
-  { value: 'deducted', label: 'Dipotong', hint: 'Sebagian dipakai, misalnya untuk biaya kerusakan.' },
-  { value: 'refunded', label: 'Dikembalikan', hint: 'Deposit dikembalikan ke penyewa.' },
-  { value: 'forfeited', label: 'Hangus', hint: 'Deposit tidak dikembalikan.' },
-];
-const DEPOSIT_LABEL = Object.fromEntries(DEPOSIT_TYPES.map((t) => [t.value, t.label]));
+const DEPOSIT_LABEL = { received: 'Diterima', deducted: 'Dipotong', refunded: 'Dikembalikan', forfeited: 'Hangus' };
 const OCC_STATUS = { active: 'Aktif', moved: 'Pindah kamar', ended: 'Sudah keluar' };
 
-const today = () => new Date().toLocaleDateString('en-CA');
 const formatRp = (n) => 'Rp' + new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 }).format(Number(n) || 0);
 const formatDate = (val) => {
   if (!val) return '';
@@ -32,8 +25,6 @@ const EMERGENCY = [
 ];
 const PROFILE_KEYS = [...PERSONAL, ...EMERGENCY].map(([k]) => k);
 
-const emptyDeposit = () => ({ type: 'received', amount: '', transaction_date: today(), note: '' });
-
 /**
  * Detail penyewa dalam tab: profil, deposit hunian aktif, riwayat hunian.
  * Aksi hunian (pindah, akhiri, reset sandi) datang dari halaman lewat callback.
@@ -49,8 +40,6 @@ export default function TenantDetailModal({ tenantId, notify, onClose, onChanged
   const [tab, setTab] = useState('profile');
   const [editing, setEditing] = useState(false);
   const [profileForm, setProfileForm] = useState({});
-  const [depositOpen, setDepositOpen] = useState(false);
-  const [depositForm, setDepositForm] = useState(emptyDeposit);
 
   const occ = tenant?.active_occupancy;
 
@@ -120,27 +109,6 @@ export default function TenantDetailModal({ tenantId, notify, onClose, onChanged
       'Status akun gagal diubah.'
     );
   };
-
-  const saveDeposit = async (e) => {
-    e.preventDefault();
-    const ok = await run(
-      () =>
-        api.post(`/owner/occupancies/${occ.id}/deposits`, {
-          type: depositForm.type,
-          amount: Number(depositForm.amount),
-          transaction_date: depositForm.transaction_date,
-          note: depositForm.note.trim() || null,
-        }),
-      'Transaksi deposit tercatat.',
-      'Transaksi deposit gagal dicatat.'
-    );
-    if (ok) {
-      setDepositForm(emptyDeposit());
-      setDepositOpen(false);
-    }
-  };
-
-  const noteRequired = depositForm.type === 'deducted' || depositForm.type === 'forfeited';
 
   const tabs = [
     { id: 'profile', label: 'Profil' },
@@ -331,107 +299,6 @@ export default function TenantDetailModal({ tenantId, notify, onClose, onChanged
             </div>
           </div>
 
-          {depositOpen ? (
-            <form onSubmit={saveDeposit} className="rounded-xl border border-[#D9D4C7] p-4 space-y-4">
-              <fieldset>
-                <legend className={field.label}>Jenis transaksi</legend>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  {DEPOSIT_TYPES.map((t) => (
-                    <label
-                      key={t.value}
-                      className={`flex items-center justify-center h-10 rounded-lg border text-[13.5px] font-semibold cursor-pointer has-focus-visible:outline-2 has-focus-visible:outline-[#1B6B3A] ${
-                        depositForm.type === t.value
-                          ? 'border-[#14532D] bg-[#EEF5F0] text-[#14532D]'
-                          : 'border-[#D9D4C7] text-[#4B5850] hover:bg-[#F6F4EE]'
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="deposit-type"
-                        value={t.value}
-                        checked={depositForm.type === t.value}
-                        onChange={() => setDepositForm({ ...depositForm, type: t.value })}
-                        className="sr-only"
-                      />
-                      {t.label}
-                    </label>
-                  ))}
-                </div>
-                <p className={field.hint}>{DEPOSIT_TYPES.find((t) => t.value === depositForm.type)?.hint}</p>
-              </fieldset>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label htmlFor="dp-amount" className={field.label}>Nominal</label>
-                  <div className="relative">
-                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[14px] text-[#5F6B63]">Rp</span>
-                    <input
-                      id="dp-amount"
-                      type="number"
-                      inputMode="numeric"
-                      required
-                      min={1}
-                      value={depositForm.amount}
-                      onChange={(e) => setDepositForm({ ...depositForm, amount: e.target.value })}
-                      className={field.input + ' pl-10 tabular-nums'}
-                    />
-                  </div>
-                  {depositForm.type === 'received' && !depositForm.amount && (
-                    <button
-                      type="button"
-                      className="mt-1 text-[12.5px] font-semibold text-[#14532D] hover:underline cursor-pointer"
-                      onClick={() => setDepositForm({ ...depositForm, amount: String(occ.deposit_amount) })}
-                    >
-                      Isi sesuai nominal deposit ({formatRp(occ.deposit_amount)})
-                    </button>
-                  )}
-                </div>
-                <div>
-                  <label htmlFor="dp-date" className={field.label}>Tanggal</label>
-                  <input
-                    id="dp-date"
-                    type="date"
-                    required
-                    max={today()}
-                    value={depositForm.transaction_date}
-                    onChange={(e) => setDepositForm({ ...depositForm, transaction_date: e.target.value })}
-                    className={field.input}
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label htmlFor="dp-note" className={field.label}>
-                  Catatan {!noteRequired && <span className="font-normal text-[#5F6B63]">(opsional)</span>}
-                </label>
-                <textarea
-                  id="dp-note"
-                  rows={2}
-                  required={noteRequired}
-                  placeholder={noteRequired ? 'Tulis alasannya, misalnya: kaca jendela pecah' : ''}
-                  value={depositForm.note}
-                  onChange={(e) => setDepositForm({ ...depositForm, note: e.target.value })}
-                  className={field.textarea}
-                />
-              </div>
-
-              <div className="flex justify-end gap-2">
-                <button
-                  type="button"
-                  className={btn.secondary}
-                  onClick={() => {
-                    setDepositOpen(false);
-                    setDepositForm(emptyDeposit());
-                  }}
-                >
-                  Batal
-                </button>
-                <button type="submit" className={btn.primary} disabled={saving}>
-                  {saving ? 'Menyimpan…' : 'Catat transaksi'}
-                </button>
-              </div>
-            </form>
-          ) : null}
 
           <section>
             <h3 className="text-[14px] font-semibold text-[#112A1C] mb-2">Riwayat deposit sebelumnya</h3>
