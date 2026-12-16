@@ -26,6 +26,9 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('invoices', function (Blueprint $table) {
+            // MySQL membuang index FK occupancy_id saat unique ini dibuat (unique bisa melayani FK),
+            // jadi index FK dikembalikan dulu sebelum unique-nya di-drop.
+            $table->index('occupancy_id', 'invoices_occupancy_id_foreign');
             $table->dropUnique('invoices_active_period_unique');
             $table->dropColumn('active_period_start');
         });
