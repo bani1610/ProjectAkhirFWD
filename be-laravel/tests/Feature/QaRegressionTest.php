@@ -9,7 +9,6 @@ use App\Models\Reservation;
 use App\Models\Room;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -158,7 +157,7 @@ class QaRegressionTest extends TestCase
         $this->assertNotNull($response->json('data.occupancy.current_period_end'));
     }
 
-    public function test_payment_submission_and_verification_create_notifications_with_context(): void
+    public function test_payment_verification_creates_notification_with_context(): void
     {
         $owner = $this->makeOwner();
         $tenant = $this->makeTenant();
@@ -168,23 +167,16 @@ class QaRegressionTest extends TestCase
         $occupancy = $this->makeOccupancy($tenant, $room, now()->subMonth()->toDateString());
         $invoice = $this->makeInvoice($occupancy, now()->subDay(), status: Invoice::STATUS_UNPAID);
 
-        Sanctum::actingAs($tenant, ['tenant']);
-
-        $this->post("/api/v1/tenant/invoices/{$invoice->id}/payments", [
+        // Bukti transfer lama yang masih menunggu verifikasi.
+        $invoice->update(['status' => Invoice::STATUS_PENDING]);
+        $payment = Payment::create([
+            'invoice_id' => $invoice->id,
+            'method' => 'transfer',
             'amount' => 900_000,
             'paid_at' => now()->toDateString(),
-            'proof' => UploadedFile::fake()->image('bukti.jpg'),
-        ], ['Accept' => 'application/json'])->assertCreated();
-
-        $submitted = AppNotification::query()
-            ->where('user_id', $owner->id)
-            ->where('type', 'payment_submitted')
-            ->first();
-
-        $this->assertNotNull($submitted);
-        $this->assertSame($invoice->id, $submitted->data['invoice_id']);
-
-        $payment = Payment::query()->where('invoice_id', $invoice->id)->firstOrFail();
+            'proof_path' => 'payments/bukti-lama.jpg',
+            'status' => Payment::STATUS_PENDING,
+        ]);
 
         Sanctum::actingAs($owner, ['owner']);
 
@@ -241,26 +233,6 @@ class QaRegressionTest extends TestCase
             'id' => $payment->id,
             'status' => Payment::STATUS_APPROVED,
         ]);
-    }
-
-    public function test_oversized_payment_proof_is_rejected(): void
-    {
-        $tenant = $this->makeTenant();
-        $type = $this->makeRoomType();
-        $room = $this->makeRoom('307', $type);
-        $room->update(['status' => Room::STATUS_OCCUPIED]);
-        $occupancy = $this->makeOccupancy($tenant, $room, now()->subMonth()->toDateString());
-        $invoice = $this->makeInvoice($occupancy, now()->subDay(), status: Invoice::STATUS_UNPAID);
-
-        Sanctum::actingAs($tenant, ['tenant']);
-
-        $this->post("/api/v1/tenant/invoices/{$invoice->id}/payments", [
-            'amount' => 900_000,
-            'paid_at' => now()->toDateString(),
-            'proof' => UploadedFile::fake()->create('bukti.pdf', 6000, 'application/pdf'),
-        ], ['Accept' => 'application/json'])
-            ->assertStatus(422)
-            ->assertJsonValidationErrors('proof');
     }
 
     private function makePendingReservation(Room $room, \DateTimeInterface $expiresAt): Reservation

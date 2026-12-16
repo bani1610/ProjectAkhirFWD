@@ -34,9 +34,6 @@ Route::middleware(['auth:sanctum', 'active', 'password.changed', 'role:tenant'])
         Route::get('/invoices', [InvoiceController::class, 'index'])->name('invoices.index');
         Route::get('/invoices/{invoice}', [InvoiceController::class, 'show'])->name('invoices.show');
 
-        // Mengirim bukti pembayaran transfer.
-        Route::post('/invoices/{invoice}/payments', [PaymentController::class, 'store'])
-            ->name('invoices.payments.store');
 
         // Pembayaran melalui payment gateway (di luar MVP).
         Route::post('/invoices/{invoice}/snap-token', [GatewayPaymentController::class, 'snapToken'])

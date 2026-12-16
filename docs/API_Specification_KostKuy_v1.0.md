@@ -285,7 +285,6 @@ Seluruh endpoint di bawah menggunakan prefix `/api/v1`.
 | GET | `/tenant/invoices` | Tenant | Daftar invoice sendiri |
 | GET | `/tenant/invoices/{id}` | Tenant pemilik data | Detail invoice sendiri |
 | POST | `/tenant/invoices/{id}/period-selection` | Tenant pemilik data | Memilih periode pembayaran berikutnya |
-| POST | `/tenant/invoices/{id}/payments` | Tenant pemilik data | Mengirim percobaan pembayaran dan bukti transfer |
 | GET | `/owner/payments/pending` | Owner | Daftar pembayaran menunggu verifikasi |
 | GET | `/owner/payments/{id}` | Owner | Detail percobaan pembayaran |
 | POST | `/owner/payments/{id}/verify` | Owner | Menerima atau menolak bukti pembayaran |
@@ -584,41 +583,9 @@ Ketentuan:
 - Pemilihan periode tidak boleh mengubah invoice yang sudah diterbitkan.
 - Bila aturan bisnis tidak mengizinkan perubahan karena status invoice tertentu, backend mengembalikan `409`.
 
-### 5.9 Upload bukti transfer
+### 5.9 Upload bukti transfer (dihapus)
 
-`POST /api/v1/tenant/invoices/{id}/payments`
-
-Content-Type: `multipart/form-data`
-
-| Field | Tipe | Wajib | Keterangan |
-|---|---|---:|---|
-| `amount` | integer | Ya | Nominal pembayaran penuh |
-| `paid_at` | datetime | Ya | Waktu transfer |
-| `proof` | file | Ya | JPG, PNG, atau PDF sesuai batas upload |
-
-Response `201`:
-
-```json
-{
-  "data": {
-    "id": 91,
-    "invoice_id": 45,
-    "amount": 1000000,
-    "method": "bank_transfer",
-    "status": "pending_verification",
-    "proof_available": true
-  }
-}
-```
-
-Ketentuan:
-- Penyewa hanya dapat mengirim pembayaran untuk invoice miliknya.
-- Pembayaran sebagian tidak tersedia.
-- Nominal harus sama dengan jumlah yang harus dibayar untuk invoice tersebut.
-- Bukti disimpan pada private storage.
-- Path internal file tidak ditampilkan.
-- Backend membuat payment attempt dan histori status.
-- Pengiriman berulang tidak boleh membuat transaksi ganda secara tidak sengaja; frontend dianjurkan menggunakan mekanisme pencegahan double-submit. Jika idempotency key diterapkan, kontraknya harus ditetapkan konsisten oleh backend dan frontend.
+Endpoint `POST /api/v1/tenant/invoices/{id}/payments` sudah dihapus karena pembayaran online memakai Midtrans (`POST /tenant/invoices/{id}/snap-token`). Pembayaran lain dicatat pemilik sebagai tunai. Bukti transfer lama tetap tersimpan, bisa dibuka, dan yang masih `pending` tetap diverifikasi lewat 5.10.
 
 ### 5.10 Verifikasi pembayaran
 

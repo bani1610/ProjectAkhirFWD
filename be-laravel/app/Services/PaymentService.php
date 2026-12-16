@@ -6,7 +6,6 @@ use App\Exceptions\ApiException;
 use App\Models\Invoice;
 use App\Models\Payment;
 use App\Models\User;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -15,73 +14,16 @@ use Illuminate\Support\Facades\DB;
  *
  * Aturan yang diterapkan:
  * - Pembayaran harus melunasi seluruh saldo tersisa pada tagihan.
- * - Bukti transfer disimpan pada penyimpanan privat.
+ * - Unggah bukti transfer oleh penyewa sudah dihapus (diganti Midtrans);
+ *   verifikasi tetap ada untuk bukti transfer lama yang masih menunggu.
  * - Verifikasi hanya oleh pemilik dan bersifat transaksional.
  * - Setiap percobaan pembayaran tetap tersimpan sebagai histori.
  */
 class PaymentService
 {
     public function __construct(
-        private readonly ImageStorageService $storage,
         private readonly Notifier $notifier,
     ) {}
-
-    /**
-     * Menyimpan percobaan pembayaran transfer dari penyewa.
-     */
-    public function submitTransfer(Invoice $invoice, array $data, UploadedFile $proof): Payment
-    {
-        $this->assertPayable($invoice);
-
-        if ((int) $data['amount'] !== $this->outstandingAmount($invoice)) {
-            throw ApiException::unprocessable(
-                'Nominal harus sama dengan sisa tagihan setelah kredit dan pembayaran sebelumnya.',
-                'PAYMENT_AMOUNT_MISMATCH',
-                ['amount' => ['Nominal harus sama dengan sisa tagihan.']],
-            );
-        }
-
-        $path = $this->storage->storeImageOrDocument($proof, 'payments');
-
-        $payment = DB::transaction(function () use ($invoice, $data, $path): Payment {
-            $lockedInvoice = Invoice::query()->whereKey($invoice->id)->lockForUpdate()->firstOrFail();
-            $this->assertPayable($lockedInvoice);
-            if ((int) $data['amount'] !== $this->outstandingAmount($lockedInvoice)) {
-                throw ApiException::conflict(
-                    'Sisa tagihan berubah. Muat ulang sebelum mengirim pembayaran.',
-                    'INVOICE_BALANCE_CHANGED',
-                );
-            }
-
-            $this->supersedePendingGateway($lockedInvoice);
-
-            $payment = Payment::create([
-                'invoice_id' => $lockedInvoice->id,
-                'method' => 'transfer',
-                'amount' => (int) $data['amount'],
-                'paid_at' => $data['paid_at'],
-                'proof_path' => $path,
-                'status' => Payment::STATUS_PENDING,
-            ]);
-
-            $lockedInvoice->update(['status' => Invoice::STATUS_PENDING]);
-
-            return $payment;
-        });
-
-        $invoice->loadMissing('occupancy.user');
-        $tenantName = $invoice->occupancy?->user?->name ?? 'Penyewa';
-
-        $this->notifier->toOwners(
-            'payment_submitted',
-            'Bukti transfer baru',
-            "{$tenantName} mengunggah bukti transfer untuk tagihan {$invoice->number}. Tinjau dan verifikasi pembayaran.",
-            "payment-submitted:{$payment->id}",
-            ['payment_id' => $payment->id, 'invoice_id' => $invoice->id],
-        );
-
-        return $payment;
-    }
 
     /**
      * Memverifikasi atau menolak bukti pembayaran oleh pemilik.

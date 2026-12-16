@@ -9,7 +9,6 @@ use App\Models\Payment;
 use App\Services\InvoiceService;
 use App\Services\PaymentService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Testing\TestResponse;
 use Laravel\Sanctum\Sanctum;
@@ -319,34 +318,6 @@ class MidtransIntegrationTest extends TestCase
         $second = $this->postJson('/api/v1/tenant/invoices/'.$this->invoice->id.'/snap-token')->json('data.order_id');
 
         $this->assertNotSame($first, $second);
-    }
-
-    public function test_transfer_tetap_bisa_diupload_dan_menggantikan_snap_yang_belum_dibayar(): void
-    {
-        Http::fake([
-            'app.sandbox.midtrans.com/*' => Http::response([
-                'token' => 'tok', 'redirect_url' => 'https://x',
-            ], 201),
-        ]);
-
-        Sanctum::actingAs($this->budi, ['tenant']);
-
-        $this->postJson('/api/v1/tenant/invoices/'.$this->invoice->id.'/snap-token')->assertOk();
-
-        // Snap yang dibuka lalu ditutup tidak boleh mengunci tagihan (AUDIT-008).
-        $this->postJson('/api/v1/tenant/invoices/'.$this->invoice->id.'/payments', [
-            'amount' => $this->invoice->amount,
-            'paid_at' => '2026-12-07',
-            'proof' => UploadedFile::fake()->image('bukti.jpg', 400, 300),
-        ])->assertStatus(201);
-
-        // Hanya bukti transfer yang menunggu verifikasi pemilik.
-        $pending = Payment::where('invoice_id', $this->invoice->id)
-            ->where('status', Payment::STATUS_PENDING)
-            ->pluck('method')
-            ->all();
-        $this->assertSame(['transfer'], $pending);
-        $this->assertSame(Invoice::STATUS_PENDING, $this->invoice->fresh()->status);
     }
 
     public function test_pembayaran_tunai_tetap_bisa_dicatat_setelah_snap_dibuka(): void

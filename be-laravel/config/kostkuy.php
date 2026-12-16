@@ -43,9 +43,8 @@ return [
     'upload' => [
         'max_kilobytes' => (int) env('UPLOAD_MAX_KILOBYTES', 5120),
 
-        // Format yang diterima untuk foto (dikompres) dan bukti pembayaran.
+        // Format yang diterima untuk foto (dikompres).
         'image_mimes' => ['jpg', 'jpeg', 'png'],
-        'proof_mimes' => ['jpg', 'jpeg', 'png', 'pdf'],
 
         // Lebar maksimum setelah kompresi, sisi terpanjang.
         'image_max_width' => 1600,

@@ -5,7 +5,6 @@ namespace Tests\Feature\Billing;
 use App\Models\Invoice;
 use App\Models\Payment;
 use App\Services\InvoiceService;
-use App\Services\PaymentService;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -78,58 +77,17 @@ class BillingFlowTest extends TestCase
             ->assertJsonPath('code', 'FORBIDDEN');
     }
 
-    public function test_penyewa_mengunggah_bukti_transfer(): void
-    {
-        Sanctum::actingAs($this->budi, ['tenant']);
-
-        $response = $this->postJson('/api/v1/tenant/invoices/'.$this->invoiceBudi->id.'/payments', [
-            'amount' => $this->invoiceBudi->amount,
-            'paid_at' => '2026-12-01',
-            'proof' => $this->proof(),
-        ]);
-
-        $response->assertStatus(201)
-            ->assertJsonPath('data.status', 'pending')
-            ->assertJsonPath('data.proof_available', true);
-
-        // Path berkas tidak boleh dikirim ke klien.
-        $this->assertArrayNotHasKey('proof_path', $response->json('data'));
-
-        $this->assertSame(Invoice::STATUS_PENDING, $this->invoiceBudi->fresh()->status);
-        $this->assertSame(1, Payment::count());
-    }
-
-    public function test_pembayaran_sebagian_ditolak(): void
-    {
-        Sanctum::actingAs($this->budi, ['tenant']);
-
-        $this->postJson('/api/v1/tenant/invoices/'.$this->invoiceBudi->id.'/payments', [
-            'amount' => 1000,
-            'paid_at' => '2026-12-01',
-            'proof' => $this->proof(),
-        ])->assertStatus(422)->assertJsonPath('code', 'PAYMENT_AMOUNT_MISMATCH');
-    }
-
-    public function test_bukti_berformat_tidak_didukung_ditolak(): void
+    public function test_unggah_bukti_transfer_sudah_tidak_tersedia(): void
     {
         Sanctum::actingAs($this->budi, ['tenant']);
 
         $this->postJson('/api/v1/tenant/invoices/'.$this->invoiceBudi->id.'/payments', [
             'amount' => $this->invoiceBudi->amount,
             'paid_at' => '2026-12-01',
-            'proof' => UploadedFile::fake()->create('virus.exe', 10),
-        ])->assertStatus(422)->assertJsonValidationErrors('proof');
-    }
-
-    public function test_penyewa_tidak_bisa_membayar_tagihan_penyewa_lain(): void
-    {
-        Sanctum::actingAs($this->budi, ['tenant']);
-
-        $this->postJson('/api/v1/tenant/invoices/'.$this->invoiceSiti->id.'/payments', [
-            'amount' => $this->invoiceSiti->amount,
-            'paid_at' => '2026-12-01',
             'proof' => $this->proof(),
-        ])->assertStatus(403);
+        ])->assertNotFound();
+
+        $this->assertSame(0, Payment::count());
     }
 
     // -------------------------------------------------------------- pemilik
@@ -339,13 +297,18 @@ class BillingFlowTest extends TestCase
         };
     }
 
-    /** Membuat pembayaran transfer untuk sebuah tagihan. */
+    /** Bukti transfer lama yang masih menunggu verifikasi (unggah baru sudah dihapus). */
     private function payFor(Invoice $invoice): Payment
     {
-        return app(PaymentService::class)->submitTransfer(
-            $invoice,
-            ['amount' => $invoice->amount, 'paid_at' => '2026-12-01'],
-            $this->proof(),
-        );
+        $invoice->update(['status' => Invoice::STATUS_PENDING]);
+
+        return Payment::create([
+            'invoice_id' => $invoice->id,
+            'method' => 'transfer',
+            'amount' => $invoice->amount,
+            'paid_at' => '2026-12-01',
+            'proof_path' => 'payments/bukti-lama.jpg',
+            'status' => Payment::STATUS_PENDING,
+        ]);
     }
 }

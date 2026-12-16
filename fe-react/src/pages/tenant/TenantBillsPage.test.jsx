@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -37,82 +37,7 @@ describe('tenant payment flow', () => {
     delete window.snap
   })
 
-  it('uploads proof for the selected invoice and changes its status to pending verification', async () => {
-    const user = userEvent.setup({ applyAccept: false })
-    const { container } = render(
-      <MemoryRouter>
-        <TenantBillsPage />
-      </MemoryRouter>,
-    )
-
-    expect(await screen.findByText('INV-2027-0042')).toBeVisible()
-    // Setelah unggah, backend mengembalikan tagihan berstatus menunggu verifikasi.
-    get.mockImplementation((url) => {
-      if (url === '/tenant/dashboard') {
-        return Promise.resolve({ data: { data: { bank: null } } })
-      }
-
-      return Promise.resolve({
-        data: { data: [{ ...invoice, status: 'pending_verification' }] },
-      })
-    })
-    await user.click(screen.getByRole('button', { name: /Unggah bukti transfer/ }))
-
-    const file = new File(['transfer proof'], 'transfer.jpg', { type: 'image/jpeg' })
-    const proofInput = container.querySelector('input[type="file"]')
-    await user.upload(proofInput, file)
-    expect(proofInput.files).toHaveLength(1)
-    expect(proofInput.files[0]).toBe(file)
-    fireEvent.change(proofInput, { target: { files: [file] } })
-    fireEvent.submit(container.querySelector('form'))
-
-    await waitFor(() => {
-      expect(post).toHaveBeenCalledWith(
-        '/tenant/invoices/42/payments',
-        expect.any(FormData),
-        expect.objectContaining({
-          headers: { 'Content-Type': 'multipart/form-data' },
-        }),
-      )
-    })
-    const formData = post.mock.calls[0][1]
-    expect(formData.get('amount')).toBe('1500000')
-    expect(formData.get('proof')).toBe(file)
-    expect(await screen.findByText('Menunggu verifikasi')).toBeVisible()
-    expect(
-      screen.getByText(/Bukti transfer terkirim dan menunggu verifikasi pemilik/),
-    ).toBeVisible()
-    // Tombol pemicu sudah hilang, jadi fokus pindah ke pesan hasil.
-    expect(screen.getByText(/Bukti transfer terkirim dan menunggu verifikasi pemilik/)).toHaveFocus()
-    expect(get).toHaveBeenCalledWith('/tenant/invoices')
-  })
-
-  it('rejects a proof file larger than 5 MB before sending it', async () => {
-    const user = userEvent.setup({ applyAccept: false })
-    const { container } = render(
-      <MemoryRouter>
-        <TenantBillsPage />
-      </MemoryRouter>,
-    )
-
-    await screen.findByText('INV-2027-0042')
-    await user.click(screen.getByRole('button', { name: /Unggah bukti transfer/ }))
-
-    const oversized = new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'besar.jpg', {
-      type: 'image/jpeg',
-    })
-    const proofInput = container.querySelector('input[type="file"]')
-    fireEvent.change(proofInput, { target: { files: [oversized] } })
-
-    expect(screen.getByText(/Ukuran file bukti maksimal 5 MB/)).toBeVisible()
-    expect(screen.getByRole('button', { name: 'Kirim bukti transfer' })).toBeDisabled()
-
-    fireEvent.submit(container.querySelector('form'))
-    expect(post).not.toHaveBeenCalled()
-  })
-
-  it('moves focus into the upload dialog and returns it to the opener on Escape', async () => {
-    const user = userEvent.setup()
+  it('offers online payment only, without a transfer proof upload', async () => {
     render(
       <MemoryRouter>
         <TenantBillsPage />
@@ -120,19 +45,9 @@ describe('tenant payment flow', () => {
     )
 
     await screen.findByText('INV-2027-0042')
-    const opener = screen.getByRole('button', { name: /Unggah bukti transfer/ })
-    await user.click(opener)
-
-    const dialog = screen.getByRole('dialog', { name: 'Unggah bukti transfer' })
-    expect(dialog).toHaveFocus()
-    // Default tanggal transfer memakai tanggal lokal, bukan UTC.
-    const now = new Date()
-    const local = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
-    expect(screen.getByLabelText('Tanggal transfer')).toHaveValue(local)
-
-    await user.keyboard('{Escape}')
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(opener).toHaveFocus()
+    expect(screen.getByRole('button', { name: /Bayar online/ })).toBeVisible()
+    expect(screen.queryByRole('button', { name: /Unggah bukti transfer/ })).not.toBeInTheDocument()
+    expect(get).not.toHaveBeenCalledWith('/tenant/dashboard')
   })
 
   it('opens Snap and syncs the gateway status after a successful payment', async () => {
