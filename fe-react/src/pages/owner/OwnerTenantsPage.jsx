@@ -636,8 +636,8 @@ export default function OwnerTenantsPage() {
                   <p className={field.hint}>Minimal 8 karakter. Penyewa wajib menggantinya saat masuk pertama.</p>
                 </div>
                 <div>
-                  <label htmlFor="ob-job" className={field.label}>Pekerjaan</label>
-                  <input id="ob-job" type="text" required value={onboardForm.occupation}
+                  <label htmlFor="ob-job" className={field.label}>Pekerjaan <span className="font-normal text-[#5F6B63]">(opsional)</span></label>
+                  <input id="ob-job" type="text" value={onboardForm.occupation}
                     onChange={(e) => setOnboardForm({ ...onboardForm, occupation: e.target.value })} className={field.input} />
                 </div>
                 <div>
@@ -652,16 +652,17 @@ export default function OwnerTenantsPage() {
             </fieldset>
 
             <fieldset>
-              <legend className="text-[14px] font-semibold text-[#112A1C] mb-3">Kontak darurat</legend>
+              <legend className="text-[14px] font-semibold text-[#112A1C] mb-3">Kontak darurat <span className="font-normal text-[#5F6B63]">(opsional)</span></legend>
+              <p className={field.hint + ' -mt-2 mb-3'}>Kalau kosong, penyewa wajib mengisinya sendiri saat pertama masuk.</p>
               <div className="grid grid-cols-1 sm:grid-cols-[2fr_1fr] gap-4">
                 <div>
                   <label htmlFor="ob-ename" className={field.label}>Nama</label>
-                  <input id="ob-ename" type="text" required value={onboardForm.emergency_name}
+                  <input id="ob-ename" type="text" value={onboardForm.emergency_name}
                     onChange={(e) => setOnboardForm({ ...onboardForm, emergency_name: e.target.value })} className={field.input} />
                 </div>
                 <div>
                   <label htmlFor="ob-erel" className={field.label}>Hubungan</label>
-                  <input id="ob-erel" type="text" required list="ob-erel-list" value={onboardForm.emergency_relation}
+                  <input id="ob-erel" type="text" list="ob-erel-list" value={onboardForm.emergency_relation}
                     onChange={(e) => setOnboardForm({ ...onboardForm, emergency_relation: e.target.value })} className={field.input} />
                   <datalist id="ob-erel-list">
                     {['Ibu', 'Ayah', 'Kakak', 'Adik', 'Suami', 'Istri', 'Wali'].map((r) => <option key={r} value={r} />)}
@@ -669,7 +670,7 @@ export default function OwnerTenantsPage() {
                 </div>
                 <div className="sm:col-span-2">
                   <label htmlFor="ob-ephone" className={field.label}>Nomor HP</label>
-                  <input id="ob-ephone" type="tel" inputMode="numeric" required placeholder="08xxxxxxxxxx" value={onboardForm.emergency_phone}
+                  <input id="ob-ephone" type="tel" inputMode="numeric" placeholder="08xxxxxxxxxx" value={onboardForm.emergency_phone}
                     onChange={(e) => setOnboardForm({ ...onboardForm, emergency_phone: e.target.value })} className={field.input + ' sm:max-w-[50%]'} />
                 </div>
               </div>

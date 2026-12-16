@@ -88,6 +88,26 @@ class TenantBillingTest extends TestCase
         $this->assertSame(Room::STATUS_OCCUPIED, $this->room->fresh()->status);
     }
 
+    public function test_pemilik_cukup_isi_nama_dan_hp_lalu_penyewa_melengkapi_biodata(): void
+    {
+        $this->onboard([
+            'occupation' => '', 'emergency_name' => '', 'emergency_relation' => '', 'emergency_phone' => '',
+        ])->assertCreated();
+
+        $tenant = User::where('phone', '082200000022')->firstOrFail();
+        $tenant->update(['must_change_password' => false]);
+        Sanctum::actingAs($tenant);
+
+        $this->getJson('/api/v1/auth/me')->assertOk()->assertJsonPath('data.profile_complete', false);
+
+        $this->putJson('/api/v1/tenant/profile', [
+            'occupation' => 'Mahasiswa', 'emergency_name' => 'Ibu Budi',
+            'emergency_relation' => 'Ibu', 'emergency_phone' => '0833',
+        ])->assertOk();
+
+        $this->getJson('/api/v1/auth/me')->assertOk()->assertJsonPath('data.profile_complete', true);
+    }
+
     public function test_harga_belum_diatur_membatalkan_seluruh_onboarding(): void
     {
         $this->room->roomType->prices()->where('period_months', 6)->delete();

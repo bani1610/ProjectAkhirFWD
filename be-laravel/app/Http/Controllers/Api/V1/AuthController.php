@@ -109,6 +109,7 @@ class AuthController extends Controller
                 'phone' => $user->phone,
                 'role' => $user->role,
                 'must_change_password' => $user->must_change_password,
+                'profile_complete' => $user->profileComplete(),
             ],
             'token' => $token,
             'token_type' => 'Bearer',
@@ -129,6 +130,7 @@ class AuthController extends Controller
             'role' => $user->role,
             'is_active' => $user->is_active,
             'must_change_password' => $user->must_change_password,
+            'profile_complete' => $user->profileComplete(),
             'consented_at' => $user->consented_at,
         ], 'Data pengguna berhasil diambil.');
     }

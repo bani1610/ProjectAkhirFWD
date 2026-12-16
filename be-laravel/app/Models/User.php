@@ -45,16 +45,21 @@ class User extends Authenticatable
         ];
     }
 
-    /** Aturan validasi akun + profil penyewa baru (API Specification 5.2). */
+    /**
+     * Aturan validasi akun penyewa baru (API Specification 5.2). Biodata opsional:
+     * penyewa wajib melengkapinya sendiri setelah masuk pertama kali.
+     */
     public const NEW_TENANT_RULES = [
         'name' => ['required', 'string', 'max:100'],
         'phone' => ['required', 'string', 'max:20', 'regex:/^08[0-9]{8,13}$/', 'unique:users,phone'],
         'password' => ['sometimes', 'string', 'min:8'],
-        'occupation' => ['required', 'string', 'max:100'],
-        'emergency_name' => ['required', 'string', 'max:100'],
-        'emergency_relation' => ['required', 'string', 'max:50'],
-        'emergency_phone' => ['required', 'string', 'max:20'],
+        'occupation' => ['nullable', 'string', 'max:100'],
+        'emergency_name' => ['nullable', 'string', 'max:100'],
+        'emergency_relation' => ['nullable', 'string', 'max:50'],
+        'emergency_phone' => ['nullable', 'string', 'max:20'],
     ];
+
+    public const PROFILE_FIELDS = ['occupation', 'emergency_name', 'emergency_relation', 'emergency_phone'];
 
     /**
      * Membuat akun penyewa beserta profilnya. Bila pemilik tidak mengisi
@@ -75,14 +80,22 @@ class User extends Authenticatable
             'must_change_password' => true,
         ]);
 
-        $tenant->tenantProfile()->create([
-            'occupation' => $data['occupation'],
-            'emergency_name' => $data['emergency_name'],
-            'emergency_relation' => $data['emergency_relation'],
-            'emergency_phone' => $data['emergency_phone'],
-        ]);
+        $tenant->tenantProfile()->create(\Illuminate\Support\Arr::only($data, self::PROFILE_FIELDS));
 
         return [$tenant, $password];
+    }
+
+    /** Penyewa dianggap lengkap bila semua biodata terisi; pemilik selalu lengkap. */
+    public function profileComplete(): bool
+    {
+        if (! $this->isTenant()) {
+            return true;
+        }
+
+        $profile = $this->tenantProfile;
+
+        return $profile !== null
+            && collect(self::PROFILE_FIELDS)->every(fn ($f) => filled($profile->{$f}));
     }
 
     public function isOwner(): bool
