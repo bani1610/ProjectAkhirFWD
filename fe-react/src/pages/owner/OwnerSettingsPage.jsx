@@ -18,9 +18,6 @@ export default function OwnerSettingsPage() {
     kost_name: '',
     kost_address: '',
     kost_whatsapp: '',
-    bank_name: '',
-    bank_account_number: '',
-    bank_account_name: '',
     kost_rules: '',
   });
   const [logs, setLogs] = useState([]);
@@ -160,54 +157,6 @@ export default function OwnerSettingsPage() {
                 </p>
               </div>
             </div>
-
-            <fieldset className="space-y-4 border-t border-[#E5E1D8] pt-5">
-              <legend className="pr-2 text-sm font-semibold text-[#112A1C]">Rekening tujuan transfer</legend>
-              <div className="grid gap-4 sm:grid-cols-3">
-                <div>
-                  <label htmlFor="set-bank" className={labelClass}>Bank</label>
-                  <input
-                    id="set-bank"
-                    type="text"
-                    maxLength={50}
-                    placeholder="Contoh: BCA"
-                    value={settings.bank_name}
-                    onChange={(e) => setSettings({ ...settings, bank_name: e.target.value })}
-                    className={fieldClass}
-                  />
-                </div>
-                <div>
-                  <label htmlFor="set-rekening" className={labelClass}>Nomor rekening</label>
-                  <input
-                    id="set-rekening"
-                    type="text"
-                    inputMode="numeric"
-                    autoComplete="off"
-                    maxLength={30}
-                    pattern="[0-9][0-9 \-]*"
-                    title="Diawali angka; hanya angka, spasi, dan tanda hubung"
-                    aria-describedby="set-rekening-hint"
-                    value={settings.bank_account_number}
-                    onChange={(e) => setSettings({ ...settings, bank_account_number: e.target.value })}
-                    className={`${fieldClass} tabular-nums`}
-                  />
-                  <p id="set-rekening-hint" className="mt-1 text-xs text-[#5F6B63]">
-                    Hanya angka, maksimal 30 karakter. Spasi dan tanda hubung boleh.
-                  </p>
-                </div>
-                <div>
-                  <label htmlFor="set-atas-nama" className={labelClass}>Atas nama</label>
-                  <input
-                    id="set-atas-nama"
-                    type="text"
-                    maxLength={100}
-                    value={settings.bank_account_name}
-                    onChange={(e) => setSettings({ ...settings, bank_account_name: e.target.value })}
-                    className={fieldClass}
-                  />
-                </div>
-              </div>
-            </fieldset>
 
             <div className="border-t border-[#E5E1D8] pt-5">
               <label htmlFor="set-peraturan" className={labelClass}>

@@ -91,11 +91,6 @@ class TenantPortalController extends Controller
                 'due_date' => $activeInvoice->due_date?->toDateString(),
                 'status' => $activeInvoice->status,
             ] : null,
-            'bank' => [
-                'bank_name' => Setting::get('bank_name'),
-                'bank_account_number' => Setting::get('bank_account_number'),
-                'bank_account_name' => Setting::get('bank_account_name'),
-            ],
         ], 'Dashboard penyewa berhasil diambil.');
     }
 

@@ -23,9 +23,6 @@ TXT;
             'kost_name' => 'Kost KostKuy',
             'kost_address' => 'Jl. Margonda Raya No. 100, Depok, Jawa Barat',
             'kost_rules' => $rules,
-            'bank_name' => 'BCA',
-            'bank_account_number' => '1234567890',
-            'bank_account_name' => 'Pemilik KostKuy',
         ];
 
         foreach ($settings as $key => $value) {

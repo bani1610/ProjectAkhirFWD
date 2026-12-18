@@ -105,19 +105,14 @@ class OwnerOperationsTest extends TestCase
 
     public function test_pengaturan_kost(): void
     {
-        Setting::put('bank_name', 'BCA');
-
         $this->getJson('/api/v1/owner/settings')->assertOk()
-            ->assertJsonPath('data.bank_name', 'BCA')
-            ->assertJsonPath('data.kost_name', null);
+            ->assertJsonPath('data.kost_name', null)
+            ->assertJsonMissingPath('data.bank_name');
 
-        $this->putJson('/api/v1/owner/settings', ['kost_name' => 'Kost Melati', 'bank_account_number' => '123-456'])
+        $this->putJson('/api/v1/owner/settings', ['kost_name' => 'Kost Melati'])
             ->assertOk()->assertJsonPath('data.kost_name', 'Kost Melati');
 
-        $this->putJson('/api/v1/owner/settings', ['bank_account_number' => 'abc'])->assertStatus(422);
-        $this->assertSame('123-456', Setting::get('bank_account_number'));
-
-        // Nomor WhatsApp kost diatur pemilik lalu dipakai halaman publik, tanpa rekening.
+        // Nomor WhatsApp kost diatur pemilik lalu dipakai halaman publik.
         $this->putJson('/api/v1/owner/settings', ['kost_whatsapp' => '+62 812'])->assertStatus(422);
         $this->putJson('/api/v1/owner/settings', ['kost_whatsapp' => '081234567890'])
             ->assertOk()->assertJsonPath('data.kost_whatsapp', '081234567890');
@@ -125,7 +120,6 @@ class OwnerOperationsTest extends TestCase
         $public = $this->getJson('/api/v1/kost-info')->assertOk()
             ->assertJsonPath('data.kost_whatsapp', '081234567890')
             ->assertJsonPath('data.kost_name', 'Kost Melati');
-        $this->assertArrayNotHasKey('bank_account_number', $public->json('data'));
     }
 
     public function test_legacy_deposit_writes_are_disabled_and_history_remains_readable(): void
