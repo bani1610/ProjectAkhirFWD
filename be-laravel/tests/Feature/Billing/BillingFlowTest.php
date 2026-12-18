@@ -216,6 +216,40 @@ class BillingFlowTest extends TestCase
         $this->assertStringContainsString('application/pdf', $response->headers->get('Content-Type'));
     }
 
+    public function test_kuitansi_tagihan_terlambat_yang_dilunasi_lewat_gateway_bisa_diunduh(): void
+    {
+        $this->invoiceBudi->update(['due_date' => now()->subDays(10)->toDateString(), 'status' => Invoice::STATUS_OVERDUE]);
+        $payment = Payment::create([
+            'invoice_id' => $this->invoiceBudi->id,
+            'method' => Payment::METHOD_GATEWAY,
+            'amount' => $this->invoiceBudi->amount,
+            'paid_at' => now()->toDateString(),
+            'status' => Payment::STATUS_APPROVED,
+            'verified_at' => now(),
+        ]);
+        $this->invoiceBudi->update(['status' => Invoice::STATUS_PAID]);
+
+        Sanctum::actingAs($this->budi, ['tenant']);
+        $this->getJson('/api/v1/tenant/invoices')->assertOk();
+        $this->get('/api/v1/tenant/payments/'.$payment->id.'/receipt')->assertOk();
+
+        Sanctum::actingAs($this->owner, ['owner']);
+        $this->get('/api/v1/owner/payments/'.$payment->id.'/receipt')->assertOk();
+    }
+
+    public function test_kuitansi_tagihan_dengan_kredit_dp_dan_pelunasan_terlambat_bisa_diunduh(): void
+    {
+        $this->invoiceBudi->update(['due_date' => now()->subDays(10)->toDateString(), 'status' => Invoice::STATUS_OVERDUE]);
+        $credit = Payment::create(['invoice_id' => $this->invoiceBudi->id, 'method' => Payment::METHOD_RENT_CREDIT, 'amount' => 500000, 'paid_at' => now()->subDays(10)->toDateString(), 'status' => Payment::STATUS_APPROVED, 'verified_at' => now()]);
+        $rest = Payment::create(['invoice_id' => $this->invoiceBudi->id, 'method' => Payment::METHOD_GATEWAY, 'amount' => $this->invoiceBudi->amount - 500000, 'paid_at' => now()->toDateString(), 'status' => Payment::STATUS_APPROVED, 'verified_at' => now()]);
+        $this->invoiceBudi->update(['status' => Invoice::STATUS_PAID]);
+
+        Sanctum::actingAs($this->budi, ['tenant']);
+        foreach ([$credit, $rest] as $payment) {
+            $this->get('/api/v1/tenant/payments/'.$payment->id.'/receipt')->assertOk();
+        }
+    }
+
     public function test_kuitansi_belum_tersedia_sebelum_pembayaran_diterima(): void
     {
         $payment = $this->payFor($this->invoiceBudi);

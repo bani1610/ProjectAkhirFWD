@@ -142,6 +142,33 @@ class MidtransIntegrationTest extends TestCase
 
     // --------------------------------------------------------------- webhook
 
+    public function test_pelunasan_terlambat_setelah_kredit_dp_menghasilkan_kuitansi_tersedia(): void
+    {
+        $this->invoice->update(['due_date' => now()->subDays(9)->toDateString(), 'status' => Invoice::STATUS_OVERDUE]);
+        $this->invoice->occupancy->update(['rent_credit_balance' => 500000]);
+        app(\App\Services\RentCreditService::class)->applyToInvoice($this->invoice->occupancy->fresh(), $this->invoice->fresh());
+
+        Http::fake(['app.sandbox.midtrans.com/snap/v1/transactions' => Http::response(['token' => 't', 'redirect_url' => 'https://x.test'], 201)]);
+        Sanctum::actingAs($this->budi, ['tenant']);
+        $paymentId = $this->postJson('/api/v1/tenant/invoices/'.$this->invoice->id.'/snap-token')->assertOk()->json('data.payment_id');
+        $payment = Payment::findOrFail($paymentId);
+
+        $this->postJson('/api/v1/webhooks/midtrans', [
+            'order_id' => $payment->gateway_reference,
+            'status_code' => '200',
+            'gross_amount' => (string) $payment->amount,
+            'transaction_status' => 'settlement',
+            'fraud_status' => 'accept',
+            'signature_key' => $this->signature($payment->gateway_reference, '200', (string) $payment->amount),
+        ])->assertOk();
+
+        $invoice = collect($this->getJson('/api/v1/tenant/invoices')->assertOk()->json('data'))->firstWhere('id', $this->invoice->id);
+        $this->assertSame('paid', $invoice['status']);
+        $approved = collect($invoice['payments'])->where('status', 'approved');
+        $this->assertCount(2, $approved);
+        $this->get('/api/v1/tenant/payments/'.$payment->id.'/receipt')->assertOk();
+    }
+
     public function test_notifikasi_dengan_signature_valid_menandai_lunas(): void
     {
         $payment = $this->makeGatewayPayment();
