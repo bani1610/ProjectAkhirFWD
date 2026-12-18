@@ -595,7 +595,6 @@ export default function OwnerTenantsPage() {
                     required
                     placeholder="08xxxxxxxxxx"
                     value={onboardForm.phone}
-                    readOnly={Boolean(selectedReservation)}
                     aria-invalid={Boolean(onboardErrors.phone)}
                     onChange={(e) => {
                       setOnboardForm({ ...onboardForm, phone: e.target.value });

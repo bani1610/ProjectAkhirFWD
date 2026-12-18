@@ -38,7 +38,11 @@ class ReservationController extends Controller
         ]);
 
         // Nomor yang sudah jadi akun akan membuat pembuatan akun penyewa gagal setelah DP dibayar (DP hangus), jadi tolak sebelum bayar.
-        if (User::where('phone', $validated['guest_phone'])->exists()) {
+        // Mantan penyewa dengan nama yang sama boleh memesan lagi; akunnya dipakai ulang saat penempatan.
+        if (
+            User::where('phone', $validated['guest_phone'])->exists()
+            && User::returningTenant($validated['guest_phone'], $validated['guest_name']) === null
+        ) {
             return ApiResponse::error(
                 'Nomor HP ini sudah terdaftar sebagai pengguna. Periksa kembali nomor yang Anda masukkan, atau hubungi pengelola kost.',
                 409,

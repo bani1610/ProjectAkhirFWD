@@ -85,6 +85,20 @@ class User extends Authenticatable
         return [$tenant, $password];
     }
 
+    /**
+     * Mantan penyewa (aktif, tanpa hunian aktif) yang nomor dan namanya sama dengan data pemesan.
+     * Nama wajib cocok agar salah ketik ke nomor orang lain tidak menempatkan orang yang keliru.
+     */
+    public static function returningTenant(string $phone, string $name): ?self
+    {
+        $user = static::tenants()->where('phone', $phone)->where('is_active', true)->first();
+
+        return $user !== null
+            && mb_strtolower(trim($user->name)) === mb_strtolower(trim($name))
+            && ! $user->activeOccupancy()->exists()
+            ? $user : null;
+    }
+
     /** Penyewa dianggap lengkap bila semua biodata terisi; pemilik selalu lengkap. */
     public function profileComplete(): bool
     {

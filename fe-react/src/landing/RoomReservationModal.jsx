@@ -31,6 +31,7 @@ function loadSnapScript(url, clientKey) {
 export default function RoomReservationModal({ room, periodMonths, onClose, onReserved }) {
   const today = new Date().toLocaleDateString('en-CA') // tanggal lokal, bukan UTC
   const [form, setForm] = useState({ guest_name: '', guest_phone: '', start_date: today })
+  const [phoneConfirm, setPhoneConfirm] = useState('')
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [messageTone, setMessageTone] = useState('info')
@@ -149,6 +150,11 @@ export default function RoomReservationModal({ room, periodMonths, onClose, onRe
 
     if (!booking && !PHONE_PATTERN.test(form.guest_phone.trim())) {
       setPhoneError('Nomor HP harus diawali 08 dan terdiri dari 10 sampai 15 digit.')
+      return
+    }
+
+    if (!booking && phoneConfirm.trim() !== form.guest_phone.trim()) {
+      setPhoneError('Nomor HP dan ulangannya belum sama. Periksa kembali agar tidak salah ketik.')
       return
     }
 
@@ -286,6 +292,27 @@ export default function RoomReservationModal({ room, periodMonths, onClose, onRe
             />
             {phoneError && <span id="reservation-phone-error" role="alert" className="mt-1 block text-xs font-semibold text-[#B42318]">{phoneError}</span>}
           </label>
+          {!booking && (
+            <label className="block text-sm font-medium text-gray-700">
+              Ulangi nomor HP
+              <input
+                required
+                maxLength={20}
+                type="tel"
+                inputMode="tel"
+                autoComplete="off"
+                placeholder="Ketik ulang nomor yang sama"
+                value={phoneConfirm}
+                onChange={(event) => {
+                  setPhoneConfirm(event.target.value)
+                  if (phoneError) setPhoneError('')
+                }}
+                onPaste={(event) => event.preventDefault()}
+                className={`${INPUT_CLASS} ${fieldBorder}`}
+              />
+              <span className="mt-1 block text-xs text-gray-500">Nomor ini dipakai untuk akun login Anda. Salah ketik membuat DP tidak bisa diproses.</span>
+            </label>
+          )}
           <label className="block text-sm font-medium text-gray-700">
             Rencana tanggal masuk
             <input required type="date" readOnly={locked} min={today} value={form.start_date} onChange={(event) => setForm({ ...form, start_date: event.target.value })} className={`${INPUT_CLASS} ${fieldBorder}`} />

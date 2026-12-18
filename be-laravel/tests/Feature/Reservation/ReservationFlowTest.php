@@ -104,6 +104,76 @@ class ReservationFlowTest extends TestCase
         $this->assertDatabaseHas('rooms', ['id' => $room->id, 'status' => Room::STATUS_VACANT]);
     }
 
+    private function paidReservation(Room $room, string $name, string $phone): Reservation
+    {
+        $room->update(['status' => Room::STATUS_RESERVED]);
+
+        return Reservation::create([
+            'booking_code' => (string) \Illuminate\Support\Str::uuid(),
+            'room_id' => $room->id,
+            'guest_name' => $name,
+            'guest_phone' => $phone,
+            'period_months' => 1,
+            'start_date' => now()->toDateString(),
+            'dp_amount' => Reservation::DP_AMOUNT,
+            'gateway_reference' => 'RSV-'.\Illuminate\Support\Str::upper(\Illuminate\Support\Str::uuid()),
+            'status' => Reservation::STATUS_PAID,
+            'expires_at' => now()->addDay(),
+            'paid_at' => now(),
+        ]);
+    }
+
+    public function test_mantan_penyewa_dengan_nama_sama_boleh_reservasi_dan_akunnya_dipakai_ulang(): void
+    {
+        $this->fakeSnap();
+        $former = \App\Models\User::factory()->create(['role' => 'tenant', 'name' => 'Budi', 'phone' => '081234567810', 'is_active' => true]);
+        $room = $this->makeRoom('207', $this->makeRoomType());
+
+        $this->postJson('/api/v1/reservations', array_merge($this->reservationPayload($room, '081234567810'), ['guest_name' => ' budi ']))->assertOk();
+        $reservation = Reservation::firstOrFail();
+        $reservation->update(['status' => Reservation::STATUS_PAID]);
+
+        Sanctum::actingAs($this->makeOwner(), ['owner']);
+        $this->postJson('/api/v1/owner/occupancies', [
+            'reservation_id' => $reservation->id,
+            'room_id' => $room->id,
+            'start_date' => now()->toDateString(),
+            'next_period_months' => 1,
+        ])->assertCreated()->assertJsonPath('data.user_id', $former->id);
+        $this->assertSame(1, \App\Models\User::where('phone', '081234567810')->count());
+    }
+
+    public function test_nomor_terdaftar_dengan_nama_berbeda_tetap_ditolak(): void
+    {
+        $this->fakeSnap();
+        \App\Models\User::factory()->create(['role' => 'tenant', 'name' => 'Budi', 'phone' => '081234567811', 'is_active' => true]);
+        $room = $this->makeRoom('208', $this->makeRoomType());
+
+        $this->postJson('/api/v1/reservations', array_merge($this->reservationPayload($room, '081234567811'), ['guest_name' => 'Orang Lain']))
+            ->assertStatus(409)
+            ->assertJsonPath('code', 'PHONE_ALREADY_REGISTERED');
+    }
+
+    public function test_owner_bisa_mengoreksi_nomor_reservasi_yang_bentrok(): void
+    {
+        $room = $this->makeRoom('209', $this->makeRoomType());
+        \App\Models\User::factory()->create(['role' => 'tenant', 'name' => 'Orang Lain', 'phone' => '081234567820']);
+        $reservation = $this->paidReservation($room, 'Citra', '081234567820');
+
+        Sanctum::actingAs($this->makeOwner(), ['owner']);
+        $this->postJson('/api/v1/owner/occupancies', [
+            'reservation_id' => $reservation->id,
+            'name' => 'Citra',
+            'phone' => '081234567821',
+            'room_id' => $room->id,
+            'start_date' => now()->toDateString(),
+            'next_period_months' => 1,
+        ])->assertCreated();
+
+        $this->assertDatabaseHas('users', ['name' => 'Citra', 'phone' => '081234567821']);
+        $this->assertDatabaseHas('reservations', ['id' => $reservation->id, 'guest_phone' => '081234567821', 'status' => Reservation::STATUS_PLACED]);
+    }
+
     public function test_reservasi_dari_satu_ip_dibatasi(): void
     {
         $this->fakeSnap();
