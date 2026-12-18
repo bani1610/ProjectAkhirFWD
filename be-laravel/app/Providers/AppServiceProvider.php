@@ -34,6 +34,8 @@ class AppServiceProvider extends ServiceProvider
      */
     private function configureRateLimiting(): void
     {
+        RateLimiter::for('phone-check', fn (Request $request) => Limit::perMinute(20)->by($request->ip()));
+
         RateLimiter::for('reservations', fn (Request $request) => [
             Limit::perMinute(3)->by('minute:'.$request->ip()),
             Limit::perHour(10)->by('hour:'.$request->ip()),

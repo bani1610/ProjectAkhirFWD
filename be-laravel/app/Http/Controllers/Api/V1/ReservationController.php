@@ -25,6 +25,27 @@ class ReservationController extends Controller
         private readonly ReservationService $reservations,
     ) {}
 
+    private const PHONE_TAKEN_MESSAGE = 'Nomor HP ini sudah terdaftar sebagai pengguna. Periksa kembali nomor yang Anda masukkan, atau hubungi pengelola kost.';
+
+    /** Nomor sudah jadi akun dan bukan mantan penyewa yang sama (nama cocok). */
+    private function phoneTaken(string $phone, string $name): bool
+    {
+        return User::where('phone', $phone)->exists() && User::returningTenant($phone, $name) === null;
+    }
+
+    /** Cek langsung saat tamu mengisi nomor, agar tahu bentrok sebelum DP dibayar. */
+    public function checkPhone(Request $request): JsonResponse
+    {
+        $v = $request->validate([
+            'phone' => ['required', 'string', 'regex:/^08[0-9]{8,13}$/'],
+            'name' => ['nullable', 'string', 'max:100'],
+        ]);
+
+        $taken = $this->phoneTaken($v['phone'], $v['name'] ?? '');
+
+        return ApiResponse::success(['available' => ! $taken], $taken ? self::PHONE_TAKEN_MESSAGE : 'Nomor HP dapat dipakai.');
+    }
+
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
@@ -39,15 +60,8 @@ class ReservationController extends Controller
 
         // Nomor yang sudah jadi akun akan membuat pembuatan akun penyewa gagal setelah DP dibayar (DP hangus), jadi tolak sebelum bayar.
         // Mantan penyewa dengan nama yang sama boleh memesan lagi; akunnya dipakai ulang saat penempatan.
-        if (
-            User::where('phone', $validated['guest_phone'])->exists()
-            && User::returningTenant($validated['guest_phone'], $validated['guest_name']) === null
-        ) {
-            return ApiResponse::error(
-                'Nomor HP ini sudah terdaftar sebagai pengguna. Periksa kembali nomor yang Anda masukkan, atau hubungi pengelola kost.',
-                409,
-                'PHONE_ALREADY_REGISTERED',
-            );
+        if ($this->phoneTaken($validated['guest_phone'], $validated['guest_name'])) {
+            return ApiResponse::error(self::PHONE_TAKEN_MESSAGE, 409, 'PHONE_ALREADY_REGISTERED');
         }
 
         // Satu nomor HP satu reservasi menunggu bayar, agar satu orang tidak menahan banyak kamar.

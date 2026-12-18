@@ -31,7 +31,6 @@ function loadSnapScript(url, clientKey) {
 export default function RoomReservationModal({ room, periodMonths, onClose, onReserved }) {
   const today = new Date().toLocaleDateString('en-CA') // tanggal lokal, bukan UTC
   const [form, setForm] = useState({ guest_name: '', guest_phone: '', start_date: today })
-  const [phoneConfirm, setPhoneConfirm] = useState('')
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [messageTone, setMessageTone] = useState('info')
@@ -145,16 +144,23 @@ export default function RoomReservationModal({ room, periodMonths, onClose, onRe
     })
   }
 
+  // Cek langsung ke server agar nomor yang sudah terdaftar ketahuan sebelum DP dibayar.
+  const checkPhone = async () => {
+    const phone = form.guest_phone.trim()
+    if (booking || !PHONE_PATTERN.test(phone)) return
+    try {
+      const response = await api.get('/reservations/check-phone', { params: { phone, name: form.guest_name.trim() } })
+      if (response.data?.data?.available === false) setPhoneError(response.data.message)
+    } catch {
+      // Gagal cek tidak memblokir; server tetap memeriksa saat reservasi dikirim.
+    }
+  }
+
   const reserve = async (event) => {
     event.preventDefault()
 
     if (!booking && !PHONE_PATTERN.test(form.guest_phone.trim())) {
       setPhoneError('Nomor HP harus diawali 08 dan terdiri dari 10 sampai 15 digit.')
-      return
-    }
-
-    if (!booking && phoneConfirm.trim() !== form.guest_phone.trim()) {
-      setPhoneError('Nomor HP dan ulangannya belum sama. Periksa kembali agar tidak salah ketik.')
       return
     }
 
@@ -286,33 +292,13 @@ export default function RoomReservationModal({ room, periodMonths, onClose, onRe
                 setForm({ ...form, guest_phone: event.target.value })
                 if (phoneError) setPhoneError('')
               }}
+              onBlur={checkPhone}
               aria-invalid={Boolean(phoneError)}
               aria-describedby={phoneError ? 'reservation-phone-error' : undefined}
               className={`${INPUT_CLASS} ${phoneError ? 'border-[#B42318]' : fieldBorder}`}
             />
             {phoneError && <span id="reservation-phone-error" role="alert" className="mt-1 block text-xs font-semibold text-[#B42318]">{phoneError}</span>}
           </label>
-          {!booking && (
-            <label className="block text-sm font-medium text-gray-700">
-              Ulangi nomor HP
-              <input
-                required
-                maxLength={20}
-                type="tel"
-                inputMode="tel"
-                autoComplete="off"
-                placeholder="Ketik ulang nomor yang sama"
-                value={phoneConfirm}
-                onChange={(event) => {
-                  setPhoneConfirm(event.target.value)
-                  if (phoneError) setPhoneError('')
-                }}
-                onPaste={(event) => event.preventDefault()}
-                className={`${INPUT_CLASS} ${fieldBorder}`}
-              />
-              <span className="mt-1 block text-xs text-gray-500">Nomor ini dipakai untuk akun login Anda. Salah ketik membuat DP tidak bisa diproses.</span>
-            </label>
-          )}
           <label className="block text-sm font-medium text-gray-700">
             Rencana tanggal masuk
             <input required type="date" readOnly={locked} min={today} value={form.start_date} onChange={(event) => setForm({ ...form, start_date: event.target.value })} className={`${INPUT_CLASS} ${fieldBorder}`} />

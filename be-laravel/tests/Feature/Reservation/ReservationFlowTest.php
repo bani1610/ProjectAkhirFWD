@@ -143,6 +143,14 @@ class ReservationFlowTest extends TestCase
         $this->assertSame(1, \App\Models\User::where('phone', '081234567810')->count());
     }
 
+    public function test_cek_nomor_langsung_memberi_tahu_nomor_yang_sudah_terdaftar(): void
+    {
+        \App\Models\User::factory()->create(['role' => 'tenant', 'name' => 'Budi', 'phone' => '081234567830']);
+
+        $this->getJson('/api/v1/reservations/check-phone?phone=081234567830&name=Orang')->assertOk()->assertJsonPath('data.available', false);
+        $this->getJson('/api/v1/reservations/check-phone?phone=081234567831&name=Orang')->assertOk()->assertJsonPath('data.available', true);
+    }
+
     public function test_nomor_terdaftar_dengan_nama_berbeda_tetap_ditolak(): void
     {
         $this->fakeSnap();
