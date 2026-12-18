@@ -151,6 +151,22 @@ class ReservationFlowTest extends TestCase
         $this->getJson('/api/v1/reservations/check-phone?phone=081234567831&name=Orang')->assertOk()->assertJsonPath('data.available', true);
     }
 
+    public function test_tamu_bisa_melepas_reservasi_belum_bayar_untuk_mengubah_data(): void
+    {
+        Http::fake([
+            'app.sandbox.midtrans.com/snap/v1/transactions' => Http::response(['token' => 't', 'redirect_url' => 'https://x.test'], 201),
+            '*/status' => Http::response(['status_code' => '404'], 404),
+        ]);
+        $room = $this->makeRoom('210', $this->makeRoomType());
+        $code = $this->postJson('/api/v1/reservations', $this->reservationPayload($room, '081234567840'))->json('data.booking_code');
+
+        $this->postJson("/api/v1/reservations/{$code}/release")->assertOk();
+
+        $this->assertDatabaseHas('reservations', ['booking_code' => $code, 'status' => Reservation::STATUS_CANCELLED]);
+        $this->assertDatabaseHas('rooms', ['id' => $room->id, 'status' => Room::STATUS_VACANT]);
+        $this->postJson('/api/v1/reservations', $this->reservationPayload($room, '081234567841'))->assertOk();
+    }
+
     public function test_nomor_terdaftar_dengan_nama_berbeda_tetap_ditolak(): void
     {
         $this->fakeSnap();

@@ -174,6 +174,42 @@ class ReservationController extends Controller
             : 'Transaksi belum ditemukan di Midtrans.');
     }
 
+    /**
+     * Tamu membatalkan reservasinya sendiri sebelum bayar (untuk mengubah data), kamar kembali kosong.
+     * Ditolak bila Midtrans sudah punya transaksi (mis. VA dibuat) agar pembayaran susulan tidak hangus.
+     */
+    public function release(string $bookingCode): JsonResponse
+    {
+        $reservation = Reservation::query()->where('booking_code', $bookingCode)->first();
+
+        if ($reservation === null) {
+            return ApiResponse::error('Reservasi tidak ditemukan.', 404, 'NOT_FOUND');
+        }
+
+        $result = $this->reconciler->syncReservation($reservation);
+        $reservation->refresh();
+
+        if ($reservation->status !== Reservation::STATUS_PENDING_PAYMENT || $result['found']) {
+            return ApiResponse::error(
+                'Reservasi ini tidak bisa diubah karena pembayaran sudah dimulai atau selesai. Hubungi pemilik lewat WhatsApp.',
+                409,
+                'RESERVATION_NOT_RELEASABLE',
+            );
+        }
+
+        DB::transaction(function () use ($reservation): void {
+            $locked = Reservation::query()->whereKey($reservation->id)->lockForUpdate()->firstOrFail();
+            if ($locked->status !== Reservation::STATUS_PENDING_PAYMENT) {
+                return;
+            }
+
+            $locked->update(['status' => Reservation::STATUS_CANCELLED]);
+            Room::query()->whereKey($locked->room_id)->where('status', Room::STATUS_RESERVED)->update(['status' => Room::STATUS_VACANT]);
+        });
+
+        return ApiResponse::success(null, 'Reservasi dibatalkan. Silakan isi data lagi.');
+    }
+
     public function ownerIndex(): JsonResponse
     {
         // Lepaskan kamar yang hold-nya sudah lewat walau scheduler belum jalan.
