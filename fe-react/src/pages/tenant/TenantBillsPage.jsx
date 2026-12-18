@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { api, openFile } from '../../lib/api';
 import { formatDateOnly, getSafeApiError } from '../../lib/format';
+import { receiptPayment } from '../../lib/receipt';
 import { isAuthenticated } from '../../services/auth';
 import { useNavigate } from 'react-router-dom';
 import { LoadingState, ErrorState, EmptyState } from '../../components/states';
@@ -87,15 +88,26 @@ export default function TenantBillsPage() {
     'Rp' + new Intl.NumberFormat('id-ID').format(n || 0);
 
   // Kuitansi melekat pada pembayaran yang diterima, bukan pada tagihan.
-  const downloadReceipt = (inv) => {
-    const approved = (inv.payments || []).find((p) => p.status === 'approved');
-    if (!approved) {
-      notify('error', `Kuitansi ${inv.number} belum tersedia. Muat ulang halaman, lalu coba lagi.`);
+  const downloadReceipt = async (inv) => {
+    let payment = receiptPayment(inv);
+    if (!payment) {
+      // Daftar di layar bisa basi (mis. pelunasan baru dikonfirmasi Midtrans): ambil ulang sekali sebelum menyerah.
+      try {
+        const res = await api.get('/tenant/invoices');
+        const fresh = res.data?.data || [];
+        setInvoices(fresh);
+        payment = receiptPayment(fresh.find((i) => i.id === inv.id));
+      } catch {
+        // Jatuh ke pesan di bawah.
+      }
+    }
+    if (!payment) {
+      notify('error', `Kuitansi ${inv.number} belum tersedia. Pembayaran belum tercatat diterima; coba lagi sebentar lagi atau hubungi pemilik kost.`);
       return;
     }
 
     notify('info', `Mengunduh kuitansi ${inv.number}…`);
-    openFile(`/tenant/payments/${approved.id}/receipt`, `Kuitansi_${inv.number}.pdf`)
+    openFile(`/tenant/payments/${payment.id}/receipt`, `Kuitansi_${inv.number}.pdf`)
       .then(() => notify('success', `Kuitansi ${inv.number} berhasil diunduh.`))
       .catch(() =>
         notify('error', `Kuitansi ${inv.number} belum dapat diunduh. Periksa koneksi, lalu coba lagi.`)
