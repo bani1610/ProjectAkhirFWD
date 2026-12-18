@@ -48,7 +48,7 @@
         </tr>
         <tr>
             <td class="label">Metode Pembayaran</td>
-            <td>{{ $payment->method === 'cash' ? 'Tunai' : 'Transfer Bank' }}</td>
+            <td>{{ ['cash' => 'Tunai', 'gateway' => 'Online (Midtrans)', 'rent_credit' => 'Kredit DP reservasi'][$payment->method] ?? 'Transfer Bank' }}</td>
         </tr>
         <tr>
             <td class="label">Tanggal Pembayaran</td>
@@ -58,6 +58,19 @@
             <td class="label">Status</td>
             <td>LUNAS</td>
         </tr>
+        @php
+            $dpCredit = $invoice ? (int) $invoice->payments->where('status', 'approved')->where('method', 'rent_credit')->sum('amount') : 0;
+        @endphp
+        @if ($dpCredit > 0 && $payment->method !== 'rent_credit')
+            <tr>
+                <td class="label">Tagihan</td>
+                <td>Rp {{ number_format((int) $invoice->amount, 0, ',', '.') }}</td>
+            </tr>
+            <tr>
+                <td class="label">Dikurangi DP reservasi</td>
+                <td>Rp {{ number_format($dpCredit, 0, ',', '.') }}</td>
+            </tr>
+        @endif
         <tr>
             <td class="label total">Jumlah Dibayar</td>
             <td class="total">Rp {{ number_format((int) $payment->amount, 0, ',', '.') }}</td>

@@ -19,6 +19,7 @@ class ReceiptController extends Controller
         $payment->load([
             'invoice.occupancy.user:id,name,phone',
             'invoice.occupancy.room:id,number,floor',
+            'invoice.payments',
         ]);
 
         // Penyewa hanya boleh mengunduh kuitansi miliknya sendiri.
