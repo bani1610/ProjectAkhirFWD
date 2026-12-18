@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Responses\ApiResponse;
 use App\Models\Reservation;
 use App\Models\Room;
+use App\Models\User;
 use App\Services\Gateway\MidtransReconciler;
 use App\Services\Gateway\MidtransService;
 use App\Services\ReservationService;
@@ -35,6 +36,15 @@ class ReservationController extends Controller
         ], [
             'guest_phone.regex' => 'Nomor HP harus diawali 08 dan terdiri dari 10 sampai 15 digit.',
         ]);
+
+        // Nomor yang sudah jadi akun akan membuat pembuatan akun penyewa gagal setelah DP dibayar (DP hangus), jadi tolak sebelum bayar.
+        if (User::where('phone', $validated['guest_phone'])->exists()) {
+            return ApiResponse::error(
+                'Nomor HP ini sudah terdaftar sebagai pengguna. Periksa kembali nomor yang Anda masukkan, atau hubungi pengelola kost.',
+                409,
+                'PHONE_ALREADY_REGISTERED',
+            );
+        }
 
         // Satu nomor HP satu reservasi menunggu bayar, agar satu orang tidak menahan banyak kamar.
         // shortcut: cek di luar lock, dua request bersamaan dari nomor yang sama bisa lolos; limiter per IP membatasinya.

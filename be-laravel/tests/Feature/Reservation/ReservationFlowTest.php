@@ -92,6 +92,18 @@ class ReservationFlowTest extends TestCase
         $this->assertDatabaseHas('rooms', ['id' => $second->id, 'status' => Room::STATUS_VACANT]);
     }
 
+    public function test_nomor_hp_yang_sudah_terdaftar_ditolak_sebelum_bayar_dp(): void
+    {
+        $this->fakeSnap();
+        $room = $this->makeRoom('206', $this->makeRoomType());
+        \App\Models\User::factory()->create(['phone' => '081234567800']);
+
+        $this->postJson('/api/v1/reservations', $this->reservationPayload($room, '081234567800'))
+            ->assertStatus(409)
+            ->assertJsonPath('code', 'PHONE_ALREADY_REGISTERED');
+        $this->assertDatabaseHas('rooms', ['id' => $room->id, 'status' => Room::STATUS_VACANT]);
+    }
+
     public function test_reservasi_dari_satu_ip_dibatasi(): void
     {
         $this->fakeSnap();
