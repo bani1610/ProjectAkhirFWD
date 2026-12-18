@@ -8,7 +8,7 @@ use App\Models\Setting;
 use Illuminate\Http\JsonResponse;
 
 /**
- * Info kost yang boleh dilihat publik. Rekening bank sengaja tidak ikut.
+ * Info kost yang boleh dilihat publik.
  */
 class KostInfoController extends Controller
 {

@@ -5,7 +5,7 @@ import { CONTACT, rupiah, waLink } from './content'
 const DP_LABEL = rupiah(500000)
 const PHONE_PATTERN = /^08[0-9]{8,13}$/
 // text-base (16px) mencegah iOS zoom saat fokus; read-only dipakai setelah data terkirim.
-const INPUT_CLASS = 'mt-1 w-full rounded-lg border px-3 py-2.5 text-base read-only:bg-gray-100 read-only:text-gray-600'
+const INPUT_CLASS = 'mt-1 w-full rounded-md border bg-white px-3 py-2 text-base text-brand-900 placeholder:text-gray-400 focus-visible:border-brand-700 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-700 read-only:bg-[#F3F1EA] read-only:text-gray-600'
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 // Batas tahan kamar dari server (expires_at), mis. "pukul 14.30".
 const holdUntil = (data) =>
@@ -37,14 +37,15 @@ export default function RoomReservationModal({ room, periodMonths, onClose, onRe
   const [phoneError, setPhoneError] = useState('')
   // Reservasi yang sudah dibuat (token Snap disimpan agar pembayaran bisa dilanjutkan).
   const [booking, setBooking] = useState(null)
+  // Isian saat reservasi dibuat; bila berubah sebelum bayar, reservasi lama dilepas dan dibuat ulang.
+  const [bookedForm, setBookedForm] = useState(null)
   // Snap sudah melaporkan pembayaran sukses: tidak boleh membayar lagi, apa pun hasil sinkronisasi.
   const [settled, setSettled] = useState(false)
-  const [paid, setPaid] = useState(false)
   const [verifying, setVerifying] = useState(false)
   const [snapOpen, setSnapOpen] = useState(false)
   const dialogRef = useRef(null)
   // Data tidak boleh berubah selagi/sesudah dikirim ke pembayaran.
-  const locked = busy || verifying || settled || Boolean(booking)
+  const locked = busy || verifying || settled
   const unpaidHold = Boolean(booking) && !settled
   const dirty = !booking && Boolean(form.guest_name || form.guest_phone)
 
@@ -100,7 +101,6 @@ export default function RoomReservationModal({ room, periodMonths, onClose, onRe
         const response = await api.post(`/reservations/${bookingCode}/sync`)
         const status = response.data?.data?.status
         if (status === 'paid') {
-          setPaid(true)
           say('success', 'DP berhasil dibayar. Kirim konfirmasi ke WhatsApp kost di bawah agar pemilik segera memproses reservasimu.')
           return
         }
@@ -144,10 +144,22 @@ export default function RoomReservationModal({ room, periodMonths, onClose, onRe
     })
   }
 
+  // Cek langsung ke server agar nomor yang sudah terdaftar ketahuan sebelum DP dibayar.
+  const checkPhone = async () => {
+    const phone = form.guest_phone.trim()
+    if (settled || !PHONE_PATTERN.test(phone)) return
+    try {
+      const response = await api.get('/reservations/check-phone', { params: { phone, name: form.guest_name.trim() } })
+      if (response.data?.data?.available === false) setPhoneError(response.data.message)
+    } catch {
+      // Gagal cek tidak memblokir; server tetap memeriksa saat reservasi dikirim.
+    }
+  }
+
   const reserve = async (event) => {
     event.preventDefault()
 
-    if (!booking && !PHONE_PATTERN.test(form.guest_phone.trim())) {
+    if (!settled && !PHONE_PATTERN.test(form.guest_phone.trim())) {
       setPhoneError('Nomor HP harus diawali 08 dan terdiri dari 10 sampai 15 digit.')
       return
     }
@@ -159,6 +171,17 @@ export default function RoomReservationModal({ room, periodMonths, onClose, onRe
     try {
       // Reservasi hanya dibuat sekali; tekan berikutnya membuka lagi pembayaran yang sama.
       let data = booking
+      const edited = data && ['guest_name', 'guest_phone', 'start_date'].some((key) => form[key].trim() !== bookedForm[key])
+      if (edited) {
+        try {
+          await api.post(`/reservations/${data.booking_code}/release`)
+        } catch (error) {
+          say('error', error?.response?.data?.message || 'Data belum bisa diubah. Periksa koneksi internet, lalu coba lagi.')
+          return
+        }
+        data = null
+        setBooking(null)
+      }
       if (!data) {
         try {
           const response = await api.post('/reservations', {
@@ -173,6 +196,7 @@ export default function RoomReservationModal({ room, periodMonths, onClose, onRe
           return
         }
         setBooking(data)
+        setBookedForm({ guest_name: form.guest_name.trim(), guest_phone: form.guest_phone.trim(), start_date: form.start_date })
         onReserved(room.id)
       }
 
@@ -187,57 +211,56 @@ export default function RoomReservationModal({ room, periodMonths, onClose, onRe
     }
   }
 
-  const fieldBorder = 'border-[#7A867E]'
+  const fieldBorder = 'border-[#CFC9BC]'
+
+  const fieldLabel = 'block text-sm font-semibold text-brand-900'
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#112A1C]/50 p-4" role="presentation" onMouseDown={(event) => {
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3" role="presentation" onMouseDown={(event) => {
       if (event.target === event.currentTarget && !snapOpen) dismiss()
     }}>
-      <section ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="reservation-title" className="max-h-full w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
-        <div className="flex items-start justify-between gap-4">
+      <section ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="reservation-title" className="max-h-full w-full max-w-md overflow-y-auto rounded-lg border border-brand-900/15 bg-white p-5 shadow-lg">
+        <div className="flex items-start justify-between gap-3">
           <div>
-            <p className="text-sm font-semibold text-brand-700">Reservasi kamar</p>
-            <h2 id="reservation-title" className="mt-1 font-sans text-2xl font-bold text-brand-900">Kamar {room.number}</h2>
-            <p className="mt-1 text-sm text-gray-600">{room.room_type?.name} · sewa {periodMonths} bulan</p>
+            <h2 id="reservation-title" className="font-sans text-xl font-bold text-brand-900">Reservasi kamar {room.number}</h2>
+            <p className="mt-0.5 text-sm text-gray-600">{room.room_type?.name} · sewa {periodMonths} bulan</p>
           </div>
-          <button type="button" onClick={dismiss} disabled={busy || verifying} aria-label="Tutup" className="grid size-11 shrink-0 place-items-center rounded-full text-xl text-gray-500 hover:bg-gray-100 disabled:opacity-50">×</button>
+          <button type="button" onClick={dismiss} disabled={busy || verifying} aria-label="Tutup" className="-mr-2 -mt-2 grid size-11 shrink-0 place-items-center rounded-md text-xl text-gray-500 hover:bg-gray-100 disabled:opacity-50">×</button>
         </div>
 
-        <div className="mt-5 rounded-xl bg-[#F6F1E7] p-4 text-sm text-gray-700">
-          <p>Bayar DP <strong>{DP_LABEL}</strong> untuk menahan kamar. DP akan mengurangi tagihan sewa pertama; bila lebih, sisanya menjadi kredit sewa berikutnya.</p>
-          <p className="mt-2 text-xs">
-            {booking
-              ? `Selesaikan pembayaran sebelum ${holdUntil(booking)}.`
-              : 'Kamar ditahan sebentar setelah kamu memesan; batas waktunya tampil di sini.'}{' '}
-            Jika tidak dibayar, kamar otomatis tersedia kembali.
-          </p>
-          <p className="mt-2 text-xs font-semibold text-[#B42318]">DP hangus jika reservasi dibatalkan.</p>
-          <p className="mt-2 text-xs">
-            Belum yakin?{' '}
-            <a href={waLink(`Halo, saya ingin bertanya tentang kamar ${room?.number ?? ''} sebelum membayar DP.`)} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center font-semibold text-[#1B6B3A] underline underline-offset-4">
-              Tanya pemilik lewat WhatsApp dulu
-            </a>
-          </p>
-        </div>
+        <dl className="mt-3 divide-y divide-[#E4E0D5] rounded-md border border-[#E4E0D5] text-sm">
+          <div className="flex items-baseline justify-between gap-3 px-3 py-2">
+            <dt className="text-gray-600">DP penahan kamar</dt>
+            <dd className="font-bold tabular-nums text-brand-900">{DP_LABEL}</dd>
+          </div>
+          <div className="flex items-baseline justify-between gap-3 px-3 py-2">
+            <dt className="text-gray-600">Kamar ditahan</dt>
+            <dd className="text-right font-semibold text-brand-900">{booking ? holdUntil(booking) : 'sampai batas waktu bayar'}</dd>
+          </div>
+        </dl>
+        <p className="mt-2 text-xs leading-relaxed text-gray-600">
+          DP mengurangi tagihan sewa pertama. Setelah dibayar, pemilik menghubungi lewat WhatsApp dan membuatkan akun masukmu. DP tidak dikembalikan jika dibatalkan.{' '}
+          <a href={waLink(`Halo, saya ingin bertanya tentang kamar ${room?.number ?? ''} sebelum membayar DP.`)} target="_blank" rel="noreferrer" className="font-semibold text-brand-700 underline underline-offset-2">Tanya pemilik dulu</a>
+        </p>
 
-        {message && (
+      {message && (
           <p
             role={messageTone === 'error' ? 'alert' : 'status'}
-            className={`mt-4 rounded-lg p-3 text-sm ${
+            className={`mt-3 rounded-md p-2.5 text-sm ${
               messageTone === 'error'
                 ? 'bg-[#FDF1F0] text-[#B42318]'
                 : messageTone === 'success'
                   ? 'bg-green-50 text-green-800'
-                  : 'bg-[#F6F1E7] text-gray-700'
+                  : 'bg-[#F3F1EA] text-gray-700'
             }`}
           >
             {message}
           </p>
         )}
 
-        {/* Setelah DP dibayar, calon penyewa langsung diarahkan ke WA kost untuk konfirmasi lanjutan. */}
+        {/* Setelah DP dibayar, form diganti konfirmasi ke WA kost. */}
         {settled && !verifying && (
-          <div className="mt-4 rounded-xl border border-[#1B6B3A]/30 bg-[#EEF4EF] p-4 text-sm text-gray-700">
+          <div className="mt-3 rounded-md border border-brand-700/30 bg-brand-50 p-3 text-sm text-gray-700">
             <p className="font-semibold text-brand-900">Konfirmasi ke WhatsApp kost</p>
             <p className="mt-1">
               Kirim pesan ke <strong className="tabular-nums">{CONTACT.whatsappLabel || 'WhatsApp kost'}</strong> untuk konfirmasi DP dan jadwal masuk.
@@ -253,64 +276,65 @@ export default function RoomReservationModal({ room, periodMonths, onClose, onRe
               )}
               target="_blank"
               rel="noreferrer"
-              className="mt-3 inline-flex min-h-11 items-center justify-center rounded-full bg-[#1B6B3A] px-5 text-sm font-semibold text-white hover:bg-brand-800"
+              className="mt-2 inline-flex min-h-11 items-center justify-center rounded-md bg-brand-700 px-4 text-sm font-semibold text-white hover:bg-brand-800"
             >
-              Konfirmasi lewat WhatsApp
+              Kirim konfirmasi lewat WhatsApp
             </a>
           </div>
         )}
 
-        <form className="mt-5 space-y-4" onSubmit={reserve}>
-          <label className="block text-sm font-medium text-gray-700">
-            Nama lengkap
-            <input required autoFocus autoComplete="name" readOnly={locked} maxLength={100} value={form.guest_name} onChange={(event) => setForm({ ...form, guest_name: event.target.value })} className={`${INPUT_CLASS} ${fieldBorder}`} />
-          </label>
-          <label className="block text-sm font-medium text-gray-700">
-            Nomor HP (aktif di WhatsApp)
-            <input
-              required
-              maxLength={20}
-              type="tel"
-              inputMode="tel"
-              autoComplete="tel"
-              readOnly={locked}
-              placeholder="0812xxxxxxx"
-              value={form.guest_phone}
-              onChange={(event) => {
-                setForm({ ...form, guest_phone: event.target.value })
-                if (phoneError) setPhoneError('')
-              }}
-              aria-invalid={Boolean(phoneError)}
-              aria-describedby={phoneError ? 'reservation-phone-error' : undefined}
-              className={`${INPUT_CLASS} ${phoneError ? 'border-[#B42318]' : fieldBorder}`}
-            />
-            {phoneError && <span id="reservation-phone-error" role="alert" className="mt-1 block text-xs font-semibold text-[#B42318]">{phoneError}</span>}
-          </label>
-          <label className="block text-sm font-medium text-gray-700">
-            Rencana tanggal masuk
-            <input required type="date" readOnly={locked} min={today} value={form.start_date} onChange={(event) => setForm({ ...form, start_date: event.target.value })} className={`${INPUT_CLASS} ${fieldBorder}`} />
-          </label>
-          <div className="flex flex-wrap justify-end gap-3 pt-2">
-            <button type="button" disabled={busy || verifying} onClick={dismiss} className="rounded-full border border-[#CFC9BC] px-5 py-3 text-sm font-semibold text-[#112A1C] hover:bg-gray-50 disabled:opacity-60">
+        <form className="mt-3 space-y-3" onSubmit={reserve}>
+          {!settled && (
+            <>
+              <label className={fieldLabel}>
+                Nama lengkap
+                <input required autoFocus autoComplete="name" readOnly={locked} maxLength={100} value={form.guest_name} onChange={(event) => setForm({ ...form, guest_name: event.target.value })} className={`${INPUT_CLASS} ${fieldBorder}`} />
+              </label>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className={fieldLabel}>
+                  Nomor HP (WhatsApp)
+                  <input
+                    required
+                    maxLength={20}
+                    type="tel"
+                    inputMode="tel"
+                    autoComplete="tel"
+                    readOnly={locked}
+                    placeholder="0812xxxxxxx"
+                    value={form.guest_phone}
+                    onChange={(event) => {
+                      setForm({ ...form, guest_phone: event.target.value })
+                      if (phoneError) setPhoneError('')
+                    }}
+                    onBlur={checkPhone}
+                    aria-invalid={Boolean(phoneError)}
+                    aria-describedby="reservation-phone-note"
+                    className={`${INPUT_CLASS} ${phoneError ? 'border-[#B42318]' : fieldBorder}`}
+                  />
+                </label>
+                <label className={fieldLabel}>
+                  Tanggal masuk
+                  <input required type="date" readOnly={locked} min={today} value={form.start_date} onChange={(event) => setForm({ ...form, start_date: event.target.value })} className={`${INPUT_CLASS} ${fieldBorder}`} />
+                </label>
+              </div>
+              <p id="reservation-phone-note" role={phoneError ? 'alert' : undefined} className={`text-xs ${phoneError ? 'font-semibold text-[#B42318]' : 'text-gray-600'}`}>
+                {phoneError || 'Nomor ini jadi login akunmu. Salah nomor, akun tidak bisa dibuat.'}
+              </p>
+            </>
+          )}
+          <div className="flex justify-end gap-2 pt-1">
+            <button type="button" disabled={busy || verifying} onClick={dismiss} className="min-h-11 rounded-md border border-[#CFC9BC] px-4 text-sm font-semibold text-brand-900 hover:bg-gray-50 disabled:opacity-60">
               {booking ? 'Tutup' : 'Batal'}
             </button>
-            <button
-              type="submit"
-              disabled={busy || verifying || settled || snapOpen}
-              className="rounded-full bg-brand-700 px-5 py-3 text-sm font-semibold text-white hover:bg-brand-800 disabled:opacity-60"
-            >
-              {paid
-                ? 'DP sudah dibayar'
-                : verifying
-                  ? 'Memverifikasi…'
-                  : settled
-                    ? 'Menunggu konfirmasi'
-                    : busy
-                      ? 'Menyiapkan pembayaran…'
-                      : booking
-                        ? 'Lanjutkan pembayaran'
-                        : `Bayar DP ${DP_LABEL}`}
-            </button>
+            {!settled && (
+              <button
+                type="submit"
+                disabled={busy || verifying || snapOpen}
+                className="min-h-11 rounded-md bg-brand-700 px-5 text-sm font-bold text-white hover:bg-brand-800 disabled:opacity-60"
+              >
+                {busy ? 'Menyiapkan pembayaran…' : booking ? 'Lanjutkan pembayaran' : `Bayar DP ${DP_LABEL}`}
+              </button>
+            )}
           </div>
         </form>
       </section>

@@ -203,7 +203,6 @@ class TenantBillingTest extends TestCase
     {
         $this->onboard()->assertCreated();
         Setting::put('kost_rules', 'Jam malam 22.00');
-        Setting::put('bank_name', 'BCA');
 
         $tenant = User::where('phone', '082200000022')->firstOrFail();
         $tenant->update(['must_change_password' => false]);
@@ -219,7 +218,7 @@ class TenantBillingTest extends TestCase
             ->assertJsonMissingPath('data.occupancy.room.id')
             ->assertJsonMissingPath('data.occupancy.deposit_amount')
             ->assertJsonMissingPath('data.occupancy.deposit_status')
-            ->assertJsonPath('data.bank.bank_name', 'BCA');
+            ->assertJsonMissingPath('data.bank');
 
         $this->getJson('/api/v1/tenant/room')->assertOk()
             ->assertJsonPath('data.kost_rules', 'Jam malam 22.00');

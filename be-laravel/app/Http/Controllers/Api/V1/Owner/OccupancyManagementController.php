@@ -150,6 +150,16 @@ class OccupancyManagementController extends Controller
     public function store(Request $request, InvoiceService $invoices, ImageStorageService $storage): JsonResponse
     {
         // Penyewa lama lewat user_id, atau akun baru dibuat sekaligus (onboarding).
+        // Reservasi dari mantan penyewa memakai akun lamanya, bukan membuat akun baru.
+        $returning = null;
+        if ($request->filled('reservation_id') && ! $request->filled('user_id')) {
+            $booked = Reservation::find($request->input('reservation_id'));
+            if ($booked !== null && $request->input('phone', $booked->guest_phone) === $booked->guest_phone) {
+                $returning = User::returningTenant($booked->guest_phone, $booked->guest_name);
+                $returning && $request->merge(['user_id' => $returning->id]);
+            }
+        }
+
         $newTenant = ! $request->filled('user_id');
         $tenantRules = $newTenant ? User::NEW_TENANT_RULES : [];
 
@@ -173,7 +183,7 @@ class OccupancyManagementController extends Controller
 
         $temporaryPassword = null;
 
-        $occupancy = DB::transaction(function () use ($validated, $invoices, $newTenant, &$temporaryPassword) {
+        $occupancy = DB::transaction(function () use ($validated, $invoices, $newTenant, $returning, &$temporaryPassword) {
             $reservation = null;
             if (isset($validated['reservation_id'])) {
                 $reservation = Reservation::query()
@@ -182,7 +192,7 @@ class OccupancyManagementController extends Controller
                     ->firstOrFail();
 
                 if (
-                    ! $newTenant ||
+                    (! $newTenant && $returning === null) ||
                     $reservation->status !== Reservation::STATUS_PAID ||
                     (int) $reservation->room_id !== (int) $validated['room_id']
                 ) {
@@ -204,8 +214,9 @@ class OccupancyManagementController extends Controller
 
             if ($newTenant) {
                 if ($reservation !== null) {
+                    // Nama dikunci dari pemesan; nomor boleh dikoreksi pemilik (salah ketik / bentrok akun lama).
                     $validated['name'] = $reservation->guest_name;
-                    $validated['phone'] = $reservation->guest_phone;
+                    $reservation->guest_phone = $validated['phone'];
                 }
                 [$tenant, $temporaryPassword] = User::createTenant($validated);
             } else {

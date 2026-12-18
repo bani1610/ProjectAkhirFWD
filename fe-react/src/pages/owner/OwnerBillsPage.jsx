@@ -5,6 +5,7 @@ import { panel } from '../../components/surface';
 import { LoadingState } from '../../components/states';
 import Modal from '../../components/owner/Modal';
 import { formatDate } from '../../lib/format';
+import { receiptPayment } from '../../lib/receipt';
 import { btn, field } from '../../components/owner/modalStyles';
 import FilterChips from '../../components/FilterChips';
 
@@ -145,7 +146,7 @@ export default function OwnerBillsPage() {
 
   const handleDownloadReceipt = async (inv) => {
     // Kuitansi melekat pada pembayaran yang diterima, bukan pada tagihan.
-    const approved = (inv.payments || []).find((p) => p.status === 'approved');
+    const approved = receiptPayment(inv);
     if (!approved) {
       notify('Kuitansi belum tersedia untuk tagihan ini. Muat ulang halaman, lalu coba lagi.');
       return;

@@ -25,7 +25,7 @@ describe('tenant payment flow', () => {
     localStorage.setItem('auth_token', 'tenant-token')
     get = vi.spyOn(api, 'get').mockImplementation((url) => {
       if (url === '/tenant/dashboard') {
-        return Promise.resolve({ data: { data: { bank: null } } })
+        return Promise.resolve({ data: { data: {} } })
       }
 
       return Promise.resolve({ data: { data: [invoice] } })

@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Responses\ApiResponse;
 use App\Models\Reservation;
 use App\Models\Room;
+use App\Models\User;
 use App\Services\Gateway\MidtransReconciler;
 use App\Services\Gateway\MidtransService;
 use App\Services\ReservationService;
@@ -24,6 +25,27 @@ class ReservationController extends Controller
         private readonly ReservationService $reservations,
     ) {}
 
+    private const PHONE_TAKEN_MESSAGE = 'Nomor HP ini sudah terdaftar sebagai pengguna. Periksa kembali nomor yang Anda masukkan, atau hubungi pengelola kost.';
+
+    /** Nomor sudah jadi akun dan bukan mantan penyewa yang sama (nama cocok). */
+    private function phoneTaken(string $phone, string $name): bool
+    {
+        return User::where('phone', $phone)->exists() && User::returningTenant($phone, $name) === null;
+    }
+
+    /** Cek langsung saat tamu mengisi nomor, agar tahu bentrok sebelum DP dibayar. */
+    public function checkPhone(Request $request): JsonResponse
+    {
+        $v = $request->validate([
+            'phone' => ['required', 'string', 'regex:/^08[0-9]{8,13}$/'],
+            'name' => ['nullable', 'string', 'max:100'],
+        ]);
+
+        $taken = $this->phoneTaken($v['phone'], $v['name'] ?? '');
+
+        return ApiResponse::success(['available' => ! $taken], $taken ? self::PHONE_TAKEN_MESSAGE : 'Nomor HP dapat dipakai.');
+    }
+
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
@@ -35,6 +57,12 @@ class ReservationController extends Controller
         ], [
             'guest_phone.regex' => 'Nomor HP harus diawali 08 dan terdiri dari 10 sampai 15 digit.',
         ]);
+
+        // Nomor yang sudah jadi akun akan membuat pembuatan akun penyewa gagal setelah DP dibayar (DP hangus), jadi tolak sebelum bayar.
+        // Mantan penyewa dengan nama yang sama boleh memesan lagi; akunnya dipakai ulang saat penempatan.
+        if ($this->phoneTaken($validated['guest_phone'], $validated['guest_name'])) {
+            return ApiResponse::error(self::PHONE_TAKEN_MESSAGE, 409, 'PHONE_ALREADY_REGISTERED');
+        }
 
         // Satu nomor HP satu reservasi menunggu bayar, agar satu orang tidak menahan banyak kamar.
         // shortcut: cek di luar lock, dua request bersamaan dari nomor yang sama bisa lolos; limiter per IP membatasinya.
@@ -144,6 +172,42 @@ class ReservationController extends Controller
         ], $result['found']
             ? 'Status reservasi diperbarui.'
             : 'Transaksi belum ditemukan di Midtrans.');
+    }
+
+    /**
+     * Tamu membatalkan reservasinya sendiri sebelum bayar (untuk mengubah data), kamar kembali kosong.
+     * Ditolak bila Midtrans sudah punya transaksi (mis. VA dibuat) agar pembayaran susulan tidak hangus.
+     */
+    public function release(string $bookingCode): JsonResponse
+    {
+        $reservation = Reservation::query()->where('booking_code', $bookingCode)->first();
+
+        if ($reservation === null) {
+            return ApiResponse::error('Reservasi tidak ditemukan.', 404, 'NOT_FOUND');
+        }
+
+        $result = $this->reconciler->syncReservation($reservation);
+        $reservation->refresh();
+
+        if ($reservation->status !== Reservation::STATUS_PENDING_PAYMENT || $result['found']) {
+            return ApiResponse::error(
+                'Reservasi ini tidak bisa diubah karena pembayaran sudah dimulai atau selesai. Hubungi pemilik lewat WhatsApp.',
+                409,
+                'RESERVATION_NOT_RELEASABLE',
+            );
+        }
+
+        DB::transaction(function () use ($reservation): void {
+            $locked = Reservation::query()->whereKey($reservation->id)->lockForUpdate()->firstOrFail();
+            if ($locked->status !== Reservation::STATUS_PENDING_PAYMENT) {
+                return;
+            }
+
+            $locked->update(['status' => Reservation::STATUS_CANCELLED]);
+            Room::query()->whereKey($locked->room_id)->where('status', Room::STATUS_RESERVED)->update(['status' => Room::STATUS_VACANT]);
+        });
+
+        return ApiResponse::success(null, 'Reservasi dibatalkan. Silakan isi data lagi.');
     }
 
     public function ownerIndex(): JsonResponse

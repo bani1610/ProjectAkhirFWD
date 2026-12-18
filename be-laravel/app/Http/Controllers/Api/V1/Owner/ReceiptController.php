@@ -35,6 +35,7 @@ class ReceiptController extends Controller
         $payment->load([
             'invoice.occupancy.user:id,name,phone',
             'invoice.occupancy.room:id,number,floor',
+            'invoice.payments',
         ]);
 
         $invoice = $payment->invoice;
