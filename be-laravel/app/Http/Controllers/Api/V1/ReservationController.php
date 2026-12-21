@@ -189,6 +189,11 @@ class ReservationController extends Controller
         $result = $this->reconciler->syncReservation($reservation);
         $reservation->refresh();
 
+        // Sinkronisasi bisa sudah mengakhiri reservasi (mis. kartu ditolak bank); kamar sudah lepas, tidak ada yang perlu ditahan.
+        if (in_array($reservation->status, [Reservation::STATUS_EXPIRED, Reservation::STATUS_CANCELLED], true)) {
+            return ApiResponse::success(null, 'Reservasi sudah berakhir dan kamar dilepas. Silakan isi data lagi.');
+        }
+
         if ($reservation->status !== Reservation::STATUS_PENDING_PAYMENT || $result['found']) {
             return ApiResponse::error(
                 'Reservasi ini tidak bisa diubah karena pembayaran sudah dimulai atau selesai. Hubungi pemilik lewat WhatsApp.',
