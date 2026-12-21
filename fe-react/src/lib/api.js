@@ -36,7 +36,6 @@ api.interceptors.response.use(
       if (!isLoginRequest) {
         localStorage.removeItem('auth_token');
         localStorage.removeItem('auth_user');
-        // Redirect ke login
         window.location.href = '/login';
       }
     }

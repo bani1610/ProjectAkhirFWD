@@ -131,7 +131,6 @@ class TenantDataIsolationTest extends TestCase
         ]);
     }
 
-    // ---------------------------------------------------------------- hunian
 
     public function test_penyewa_boleh_melihat_hunian_miliknya_sendiri(): void
     {
@@ -143,7 +142,6 @@ class TenantDataIsolationTest extends TestCase
         $this->assertFalse($this->budi->can('view', $this->hunianSiti));
     }
 
-    // --------------------------------------------------------------- tagihan
 
     public function test_penyewa_boleh_melihat_tagihan_miliknya_sendiri(): void
     {
@@ -159,7 +157,6 @@ class TenantDataIsolationTest extends TestCase
         $this->assertFalse($this->budi->can('view', $tagihanSiti));
     }
 
-    // --------------------------------------------------------------- keluhan
 
     public function test_penyewa_boleh_melihat_keluhan_miliknya_sendiri(): void
     {
@@ -175,7 +172,6 @@ class TenantDataIsolationTest extends TestCase
         $this->assertFalse($this->budi->can('view', $keluhanSiti));
     }
 
-    // ------------------------------------------------------------------ peran
 
     public function test_pemilik_boleh_melihat_data_seluruh_penyewa(): void
     {
@@ -187,7 +183,6 @@ class TenantDataIsolationTest extends TestCase
         $this->assertTrue($this->owner->can('view', $keluhanBudi));
     }
 
-    // ------------------------------------------------------------ lapisan API
 
     public function test_penyewa_mendapat_403_saat_membuka_tagihan_penyewa_lain(): void
     {

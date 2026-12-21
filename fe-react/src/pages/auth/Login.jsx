@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { login } from '../../services/auth'; // ← pakai service, bukan api langsung
+import { login } from '../../services/auth';
 
 export default function LoginPage() {
   const navigate = useNavigate();
@@ -77,7 +77,6 @@ export default function LoginPage() {
         return;
       }
 
-      // Redirect berdasarkan role dari backend.
       if (user.role === 'owner') {
         navigate('/owner/dashboard');
       } else {
@@ -88,7 +87,6 @@ export default function LoginPage() {
       const code = payload?.code;
       const meta = payload?.meta || {};
 
-      // Handle error code spesifik dari AuthController.
       if (!err?.response) {
         setErrorMsg('Tidak dapat terhubung ke server. Periksa koneksi internet, lalu coba lagi.');
       } else if (code === 'ACCOUNT_LOCKED') {
@@ -116,9 +114,7 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen bg-[#F8F6F1] text-[#112A1C] flex flex-col lg:flex-row font-sans antialiased selection:bg-[#14532D] selection:text-white">
-      {/* Left Panel */}
       <aside className="relative lg:w-[46%] xl:w-[44%] bg-[#14532D] text-white p-5 sm:p-12 lg:p-14 flex flex-col justify-between">
-        {/* Brand Header */}
         <div className="relative z-10 flex items-center justify-between">
           <Link to="/" className="inline-flex items-center gap-3 group focus-visible:outline-white">
             <span className="h-10 w-10 rounded-xl bg-white/15 backdrop-blur-sm border border-white/20 flex items-center justify-center shadow-lg transition-transform group-hover:scale-105">
@@ -144,7 +140,6 @@ export default function LoginPage() {
           Portal penyewa dan pemilik KostKuy: tagihan, pembayaran, dan keluhan dalam satu tempat.
         </p>
 
-        {/* Center Editorial Copy */}
         <div className="relative z-10 hidden lg:block space-y-6">
           <p className="font-sans text-3xl sm:text-4xl xl:text-[42px] font-bold leading-[1.15] tracking-tight text-white">
             Tagihan, pembayaran, dan keluhan kost dalam satu tempat.
@@ -155,13 +150,11 @@ export default function LoginPage() {
 
         </div>
 
-        {/* Footer */}
         <div className="relative z-10 hidden lg:flex items-center justify-between text-xs text-white/80 border-t border-white/10 pt-5">
           <span>© {new Date().getFullYear()} KostKuy</span>
         </div>
       </aside>
 
-      {/* Right Form */}
       <main className="flex-1 flex items-start justify-center px-4 py-6 sm:p-10 lg:items-center lg:p-14">
         <div className="rise-in w-full max-w-115 bg-white rounded-2xl border border-[#E5E1D8] p-6 sm:p-10 shadow-[0_1px_2px_rgba(17,42,28,0.04),0_12px_32px_rgba(17,42,28,0.05)]">
           <div className="mb-6 sm:mb-7">
@@ -180,7 +173,6 @@ export default function LoginPage() {
           )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
-            {/* Nomor HP */}
             <div>
               <label htmlFor="loginPhone" className="block text-sm font-medium text-[#112A1C] mb-1.5">
                 Nomor HP
@@ -201,7 +193,6 @@ export default function LoginPage() {
               />
             </div>
 
-            {/* Password */}
             <div>
               <div className="flex items-center justify-between mb-1.5">
                 <label htmlFor="loginPassword" className="block text-sm font-medium text-[#112A1C]">
@@ -249,7 +240,6 @@ export default function LoginPage() {
         </div>
       </main>
 
-      {/* Modal Informasi Lupa Kata Sandi (Sesuai Alur PRD F-AUTH-03) */}
       {showForgotModal && (
         <div
           className="fixed inset-0 z-50 bg-[#112A1C]/50 flex items-center justify-center p-4"

@@ -86,9 +86,8 @@ export default function RoomReservationModal({ room, periodMonths, onClose, onRe
     return () => document.removeEventListener('keydown', onKey)
   })
 
-  // Kembalikan fokus ke tombol pemicu saat modal ditutup. Dicatat saat render
-  // pertama karena autoFocus sudah memindahkan fokus sebelum effect berjalan.
-  // Setelah reservasi, kartu kamar (dan tombolnya) hilang: fokus ke bagian daftar kamar.
+  // Pemicu dicatat saat render pertama karena autoFocus memindahkan fokus sebelum effect jalan.
+  // Setelah reservasi tombolnya hilang, jadi fokus kembali ke daftar kamar.
   const [opener] = useState(() => document.activeElement)
   useEffect(() => () => {
     if (opener?.isConnected) opener.focus()

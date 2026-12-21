@@ -4,7 +4,7 @@ import { changePassword, getCurrentUser } from '../../services/auth';
 
 export default function ChangePasswordPage() {
     const navigate = useNavigate();
-    const user = getCurrentUser(); // Ambil data user dari localStorage
+    const user = getCurrentUser();
 
     const [formData, setFormData] = useState({
         currentPassword: '',
@@ -29,7 +29,6 @@ export default function ChangePasswordPage() {
         e.preventDefault();
         setErrorMsg('');
 
-        // Validasi frontend
         if (formData.newPassword !== formData.newPasswordConfirmation) {
             setErrorMsg('Kata sandi baru dan ulangannya tidak sama. Ketik ulang keduanya.');
             return;
@@ -53,12 +52,10 @@ export default function ChangePasswordPage() {
                 consent: formData.consentData,
             });
 
-            // Redirect ke dashboard sesuai role
             navigate(user?.role === 'owner' ? '/owner/dashboard' : '/penghuni/dashboard');
         } catch (err) {
             const payload = err?.response?.data;
 
-            // Handle error spesifik dari AuthController.php
             if (payload?.code === 'INVALID_CURRENT_PASSWORD') {
                 setErrorMsg('Kata sandi sementara salah. Periksa lagi kata sandi dari pemilik kost.');
             } else {
@@ -75,7 +72,6 @@ export default function ChangePasswordPage() {
         <div className="min-h-screen bg-[#F8F6F1] flex items-start justify-center p-4 sm:items-center sm:p-6 font-sans">
             <div className="rise-in w-full max-w-120 bg-white rounded-2xl border border-[#E5E1D8] p-6 sm:p-8 shadow-[0_12px_32px_rgba(17,42,28,0.05)]">
 
-                {/* Header */}
                 <div className="mb-6">
                     <h1 className="font-sans text-2xl font-bold text-[#112A1C]">
                         Ganti kata sandi dan setujui penggunaan data
@@ -85,7 +81,6 @@ export default function ChangePasswordPage() {
                     </p>
                 </div>
 
-                {/* Error Message */}
                 {errorMsg && (
                     <div role="alert" className="mb-4 border-l-4 border-[#B42318] bg-[#FDF1F0] px-4 py-3 text-sm text-[#B42318]">
                         {errorMsg}
@@ -93,7 +88,6 @@ export default function ChangePasswordPage() {
                 )}
 
                 <form onSubmit={handleSubmit} className="space-y-4">
-                    {/* Password Lama */}
                     <div>
                         <label htmlFor="currentPassword" className="block text-sm font-medium text-[#112A1C] mb-1.5">
                             Kata sandi sementara
@@ -111,7 +105,6 @@ export default function ChangePasswordPage() {
                         />
                     </div>
 
-                    {/* Password Baru */}
                     <div>
                         <label htmlFor="newPassword" className="block text-sm font-medium text-[#112A1C] mb-1.5">
                             Kata sandi baru
@@ -130,7 +123,6 @@ export default function ChangePasswordPage() {
                         />
                     </div>
 
-                    {/* Konfirmasi Password Baru */}
                     <div>
                         <label htmlFor="newPasswordConfirmation" className="block text-sm font-medium text-[#112A1C] mb-1.5">
                             Ulangi kata sandi baru
@@ -149,7 +141,6 @@ export default function ChangePasswordPage() {
                         />
                     </div>
 
-                    {/* Toggle Show Password */}
                     <button
                         type="button"
                         onClick={() => setShowPassword(!showPassword)}
@@ -159,7 +150,6 @@ export default function ChangePasswordPage() {
                         {showPassword ? 'Sembunyikan' : 'Tampilkan'} kata sandi
                     </button>
 
-                    {/* Checkbox Persetujuan UU PDP */}
                     <div className="rounded-md bg-[#F8F6F1] border border-[#E5E1D8] p-4">
                         <label className="flex items-start gap-3 cursor-pointer select-none">
                             <input
@@ -177,7 +167,6 @@ export default function ChangePasswordPage() {
                         </label>
                     </div>
 
-                    {/* Tombol Submit */}
                     <button
                         type="submit"
                         disabled={loading}

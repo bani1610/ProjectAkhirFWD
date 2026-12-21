@@ -136,7 +136,6 @@ export default function TenantProfilePage() {
         </p>
       )}
 
-      {/* Pesan hasil simpan, warna mengikuti jenisnya */}
       {msg && (
         <p
           ref={msgRef}
@@ -152,7 +151,6 @@ export default function TenantProfilePage() {
       )}
 
       <div className="mt-8 grid gap-x-8 gap-y-10 lg:grid-cols-2">
-        {/* Data diri dan kontak darurat */}
         <div>
           <h2 className={`${headingFont} text-xl font-bold text-[#112A1C]`}>
             Data diri dan kontak darurat
@@ -227,7 +225,6 @@ export default function TenantProfilePage() {
         </form>
         </div>
 
-        {/* Ganti kata sandi */}
         <div>
             <h2 className={`${headingFont} text-xl font-bold text-[#112A1C]`}>Ganti kata sandi</h2>
             <p className="mt-1 text-sm text-[#4B5850]">

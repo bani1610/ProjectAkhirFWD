@@ -23,7 +23,6 @@ class AuthController extends Controller
 
         $user = User::where('phone', $validated['phone'])->first();
 
-        // Periksa apakah akun ditemukan.
         if (!$user) {
             return ApiResponse::error(
                 'Nomor telepon atau password salah.',
@@ -33,7 +32,6 @@ class AuthController extends Controller
         }
 
 
-        // Periksa apakah akun sedang terkunci.
         if ($user->locked_until && $user->locked_until->isFuture()) {
             $until = $user->locked_until->format('d/m/Y H:i');
 
@@ -47,14 +45,12 @@ class AuthController extends Controller
             );
         }
 
-        // Jika masa penguncian sudah berakhir, reset hitungan.
         if ($user->locked_until && $user->locked_until->isPast()) {
             $user->failed_login_attempts = 0;
             $user->locked_until = null;
             $user->save();
         }
 
-        // Periksa password.
         if (!Hash::check($validated['password'], $user->password)) {
             $user->failed_login_attempts++;
 
@@ -85,7 +81,6 @@ class AuthController extends Controller
             );
         }
 
-        // Periksa status akun.
         if (!$user->is_active) {
             return ApiResponse::error(
                 'Akun Anda sudah dinonaktifkan.',
@@ -94,12 +89,10 @@ class AuthController extends Controller
             );
         }
 
-        // Reset percobaan gagal setelah login berhasil.
         $user->failed_login_attempts = 0;
         $user->locked_until = null;
         $user->save();
 
-        // Buat token Sanctum.
         $token = $user->createToken('auth-token')->plainTextToken;
 
         return ApiResponse::success([
@@ -172,7 +165,6 @@ class AuthController extends Controller
 
         $validated = $request->validate($rules);
 
-        // Periksa password lama.
         if (!Hash::check($validated['current_password'], $user->password)) {
             return ApiResponse::error(
                 'Password lama yang Anda masukkan salah.',
@@ -181,7 +173,6 @@ class AuthController extends Controller
             );
         }
 
-        // Simpan password baru dan catat persetujuan pertama kali.
         $user->password = Hash::make($validated['new_password']);
         $user->must_change_password = false;
         $user->consented_at ??= now();

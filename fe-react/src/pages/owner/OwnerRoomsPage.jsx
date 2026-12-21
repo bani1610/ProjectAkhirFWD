@@ -138,7 +138,6 @@ export default function OwnerRoomsPage() {
   const formatRp = (n) =>
     'Rp' + new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 }).format(Number(n) || 0);
 
-  // === CRUD TIPE KAMAR & HARGA (F-ROOM-01) ===
   const openAddTypeDrawer = () => {
     const form = { id: null, name: '', description: '', p1: '', p6: '', p12: '' };
     setTypeForm(form);
@@ -212,7 +211,6 @@ export default function OwnerRoomsPage() {
     }
   };
 
-  // === CRUD UNIT KAMAR (F-ROOM-02) ===
   const openAddRoomDrawer = () => {
     setRoomFormError('');
     const form = {
@@ -371,7 +369,6 @@ export default function OwnerRoomsPage() {
         </div>
       </header>
 
-      {/* Tipe kamar dan tarif per periode */}
       <section aria-labelledby="tipe-kamar" className="mt-8">
         <h2 id="tipe-kamar" className={`${headingFont} text-xl font-bold text-[#112A1C]`}>Tipe kamar dan tarif</h2>
         {loading ? (
@@ -439,7 +436,6 @@ export default function OwnerRoomsPage() {
         )}
       </section>
 
-      {/* Unit kamar */}
       <section aria-labelledby="unit-kamar" className="mt-10">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -565,7 +561,6 @@ export default function OwnerRoomsPage() {
         )}
       </section>
 
-      {/* Drawer Tambah Unit Kamar */}
       {drawerOpen === 'addRoom' && (
         <Modal bare size="md" title="Tambah kamar" onClose={() => closeDrawer()} dismissible={JSON.stringify(newRoom) === pristine}>
             <form onSubmit={handleAddRoom} className="flex-1 flex flex-col">
@@ -654,7 +649,6 @@ export default function OwnerRoomsPage() {
         </Modal>
       )}
 
-      {/* Drawer Edit Unit Kamar */}
       {drawerOpen === 'editRoom' && (
         <Modal bare size="md" title={`Ubah kamar ${editRoomForm.number}`} onClose={() => closeDrawer()} dismissible={JSON.stringify(editRoomForm) === pristine} error={formError}>
             <form onSubmit={handleUpdateRoom} className="flex-1 flex flex-col">
@@ -742,7 +736,6 @@ export default function OwnerRoomsPage() {
         </Modal>
       )}
 
-      {/* Drawer Tambah / Edit Tipe Kamar & Harga */}
       {(drawerOpen === 'addType' || drawerOpen === 'editType') && (
         <Modal bare size="md" title={drawerOpen === 'editType' ? 'Ubah tipe kamar' : 'Tambah tipe kamar'} onClose={() => closeDrawer()} dismissible={JSON.stringify(typeForm) === pristine} error={formError}>
             <form onSubmit={handleSaveRoomType} className="flex-1 flex flex-col">

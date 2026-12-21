@@ -68,7 +68,6 @@ export default function OwnerNavbar({
   return (
     <header className="sticky top-0 z-40 bg-[#F8F6F1]/90 backdrop-blur-md border-b border-[#E5E1D8]">
       <div className="max-w-345 mx-auto px-4 sm:px-8 h-16 flex items-center justify-between gap-2 relative">
-        {/* Brand */}
         <NavLink to="/owner/dashboard" className={`inline-flex items-center gap-2.5 group shrink-0 rounded-xl ${focusRing}`}>
           <span className="h-9 w-9 rounded-xl bg-gradient-to-br from-[#1B6B3A] to-[#0B331C] text-white flex items-center justify-center shadow-sm transition-transform group-hover:scale-105">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
@@ -119,9 +118,7 @@ export default function OwnerNavbar({
           })}
         </nav>
 
-        {/* Right Actions */}
         <div className="flex items-center gap-2 shrink-0">
-          {/* Notification Bell */}
           <div className="relative" ref={notifRef}>
             <button
               ref={bellRef}
@@ -143,7 +140,6 @@ export default function OwnerNavbar({
               )}
             </button>
 
-            {/* Notification Dropdown */}
             {notifOpen && (
               <div className="fixed inset-x-4 top-16 sm:absolute sm:inset-x-auto sm:right-0 sm:top-12 sm:w-96 rounded-2xl bg-white border border-[#E5E1D8] shadow-xl p-4 z-50">
                 <div className="flex items-center justify-between pb-2.5 border-b border-[#E5E1D8]">
@@ -193,7 +189,6 @@ export default function OwnerNavbar({
             )}
           </div>
 
-          {/* Owner Badge / Profile Shortcut — desktop */}
           <NavLink
             to="/owner/pengaturan"
             title={user?.name}
@@ -208,7 +203,6 @@ export default function OwnerNavbar({
             </span>
           </NavLink>
 
-          {/* Logout Button — desktop */}
           <button
             type="button"
             onClick={handleLogout}

@@ -17,7 +17,6 @@ class EnsureAccountIsActive
         $user = $request->user();
 
         if ($user && !$user->is_active) {
-            // Cabut token yang sedang digunakan.
             $user->currentAccessToken()?->delete();
 
             return ApiResponse::error(

@@ -90,7 +90,6 @@ export default function OwnerFacilitiesPage() {
         facility_id: prev.facility_id || roomScopedFac[0]?.id || '',
       }));
 
-      // Ambil pencatatan fasilitas per kamar dari GET /owner/rooms/{room}/facilities
       const rfResponses = await Promise.allSettled(
         safeRooms.map((r) => api.get(`/owner/rooms/${r.id}/facilities`))
       );
@@ -123,7 +122,6 @@ export default function OwnerFacilitiesPage() {
     Promise.resolve().then(fetchData);
   }, [fetchData]);
 
-  // === CRUD MASTER FASILITAS (F-ROOM-03) ===
   const handleAddMaster = async (e) => {
     e.preventDefault();
     setSaving(true);
@@ -179,7 +177,6 @@ export default function OwnerFacilitiesPage() {
     }
   };
 
-  // === CRUD KONDISI AWAL FASILITAS KAMAR (F-ROOM-04) ===
   // Catatan Backend: data teks lewat JSON (facility_id, condition_status, note, recorded_at).
   // Foto diunggah terpisah sebagai file ke POST /owner/rooms/{room}/facilities/{id}/photo (field: photo).
   const openAddBaselineDrawer = () => {
@@ -351,7 +348,6 @@ export default function OwnerFacilitiesPage() {
         <div className={`mt-8 ${panel} p-4 sm:p-5`}><LoadingState rows={4} label="Memuat fasilitas dan kondisi kamar…" /></div>
       ) : (
         <div className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-x-14 gap-y-12 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.25fr)]">
-          {/* Master fasilitas */}
           <section aria-labelledby="master-fasilitas" className="self-start">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 id="master-fasilitas" className={`${headingFont} text-xl font-bold text-[#112A1C]`}>
@@ -437,7 +433,6 @@ export default function OwnerFacilitiesPage() {
             </div>
           </section>
 
-          {/* Inventaris dan kondisi awal per kamar */}
           <section aria-labelledby="inventaris-kamar">
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
@@ -564,7 +559,6 @@ export default function OwnerFacilitiesPage() {
         </div>
       )}
 
-      {/* Drawer Master Fasilitas (Tambah / Edit) */}
       {(drawerOpen === 'master' || drawerOpen === 'editMaster') && (
         <Modal bare size="md" title={drawerOpen === 'editMaster' ? 'Ubah fasilitas' : 'Tambah fasilitas'} onClose={() => closeDrawer()} dismissible={JSON.stringify(masterForm) === pristine} error={formError}>
             <form
@@ -616,7 +610,6 @@ export default function OwnerFacilitiesPage() {
         </Modal>
       )}
 
-      {/* Drawer Kondisi Awal (Tambah / Edit) */}
       {(drawerOpen === 'baseline' || drawerOpen === 'editBaseline') && (
         <Modal bare size="md" title={<>{drawerOpen === 'editBaseline'
                   ? `Ubah kondisi awal · ${baselineForm.facility_name}, kamar ${baselineForm.room_number}`

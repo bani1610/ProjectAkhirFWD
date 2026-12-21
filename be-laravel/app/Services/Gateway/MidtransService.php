@@ -290,10 +290,7 @@ class MidtransService
             return false;
         }
 
-        // Midtrans memakai Signature Secret Key sejak 28 Oktober 2026.
-        // Sebelumnya rumus ini memakai Server Key. Keduanya diterima agar
-        // notifikasi lama yang masih diulang tetap dapat diverifikasi
-        // (sesuai anjuran Midtrans saat masa transisi).
+        // Signature Secret Key menggantikan Server Key; keduanya diterima agar notifikasi lama yang diulang tetap lolos.
         $secrets = array_filter([
             (string) config('midtrans.signature_key'),
             (string) config('midtrans.server_key'),

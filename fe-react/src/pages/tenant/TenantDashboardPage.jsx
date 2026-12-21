@@ -49,7 +49,6 @@ export default function TenantDashboardPage() {
   const [periodFeedbackType, setPeriodFeedbackType] = useState('success');
 
   useEffect(() => {
-    // Guard: redirect ke login jika belum authenticated
     if (!isAuthenticated()) {
       navigate('/login', { replace: true });
       return;
@@ -132,12 +131,10 @@ export default function TenantDashboardPage() {
   const prices = data?.prices?.length ? data.prices : typePrices;
   const openComplaints = data?.open_complaints_count ?? complaintStats.open;
 
-  // Loading state
   if (!data && !error) {
     return <LoadingState />;
   }
 
-  // Error state
   if (error) {
     return (
       <>
@@ -159,7 +156,6 @@ export default function TenantDashboardPage() {
   return (
     <div className="grid gap-x-14 gap-y-12 lg:grid-cols-[minmax(0,1fr)_20rem]">
       <div>
-        {/* Sapaan */}
         <header className="page-hero">
           <h1 className={`${headingFont} text-3xl font-bold text-[#112A1C] sm:text-4xl`}>
             Halo, {data.user?.name}
@@ -191,7 +187,6 @@ export default function TenantDashboardPage() {
           </dl>
         </header>
 
-        {/* Tagihan aktif */}
         <section aria-labelledby="tagihan-aktif" className="pt-7">
           <h2 id="tagihan-aktif" className={`${headingFont} text-xl font-bold text-[#112A1C]`}>
             {!invoice
@@ -249,7 +244,6 @@ export default function TenantDashboardPage() {
           )}
         </section>
 
-        {/* Pilihan periode bayar berikutnya */}
         <section aria-labelledby="lama-sewa" className="mt-9">
           <h2 id="lama-sewa" className={`${headingFont} text-xl font-bold text-[#112A1C]`}>
             Lama sewa berikutnya
@@ -334,7 +328,6 @@ export default function TenantDashboardPage() {
         </section>
       </div>
 
-      {/* Keluhan */}
       <aside>
         <h2 className={`${headingFont} text-xl font-bold text-[#112A1C]`}>Status keluhan Anda</h2>
         <p className="mt-1 text-sm text-[#4B5850]">

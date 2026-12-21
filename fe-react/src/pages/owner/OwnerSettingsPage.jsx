@@ -107,7 +107,6 @@ export default function OwnerSettingsPage() {
         <div className={`mt-8 ${panel} ${panelBody}`}><LoadingState rows={4} label="Memuat pengaturan kost…" /></div>
       ) : (
         <div className="mt-8 grid gap-x-14 gap-y-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-          {/* Identitas, rekening, tata tertib */}
           <form onSubmit={handleSave}>
             <h2 className={`${headingFont} text-xl font-bold text-[#112A1C]`}>
               Identitas, rekening, dan peraturan kost

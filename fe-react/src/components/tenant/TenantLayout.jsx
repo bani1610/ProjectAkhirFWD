@@ -12,7 +12,6 @@ export default function TenantLayout() {
   // Dibaca sekali: objek baru tiap render membuat efek di bawah memanggil API berulang-ulang.
   const [currentUser] = useState(getCurrentUser);
 
-  // State awal: user dari auth, occupancy & notifications KOSONG (bukan dummy)
   const [shellData, setShellData] = useState({
     user: currentUser || { name: 'Penyewa' },
     occupancy: null,
@@ -22,13 +21,11 @@ export default function TenantLayout() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    // Guard: redirect ke login jika belum authenticated
     if (!isAuthenticated()) {
       navigate('/login', { replace: true });
       return;
     }
 
-    // Fetch data dari API (bukan hardcode)
     api
       .get('/tenant/dashboard')
       .then((res) => {
@@ -46,13 +43,11 @@ export default function TenantLayout() {
           navigate('/login', { replace: true });
           return;
         }
-        // Jika error lain, biarkan data kosong (TIDAK pakai dummy)
         setError(getSafeApiError(err, 'Data akun belum dapat dimuat. Periksa koneksi, lalu muat ulang halaman.'));
       })
       .finally(() => setLoading(false));
   }, [navigate, currentUser]);
 
-  // Loading state
   if (loading) {
     return (
       <div className="min-h-screen bg-[#F8F6F1] flex items-center justify-center">
@@ -73,7 +68,6 @@ export default function TenantLayout() {
         onMarkRead={markRead}
       />
       <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8">
-        {/* Error banner jika API gagal (bukan data dummy) */}
         {error && (
           <div
             role="alert"

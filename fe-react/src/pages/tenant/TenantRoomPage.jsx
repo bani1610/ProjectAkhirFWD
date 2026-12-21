@@ -77,7 +77,6 @@ export default function TenantRoomPage() {
   return (
     <div className="grid gap-x-14 gap-y-12 lg:grid-cols-[minmax(0,1fr)_21rem]">
       <div>
-        {/* Identitas kamar */}
         <header className="page-hero">
           <h1 className={`${headingFont} text-3xl font-bold text-[#112A1C] sm:text-4xl`}>
             Kamar {room?.number}
@@ -111,7 +110,6 @@ export default function TenantRoomPage() {
           </dl>
         </header>
 
-        {/* DP/kredit sewa yang masih tersisa */}
         <section aria-labelledby="kredit-sewa" className="pt-7">
           <h2 id="kredit-sewa" className={`${headingFont} text-xl font-bold text-[#112A1C]`}>
             Saldo sewa
@@ -123,7 +121,6 @@ export default function TenantRoomPage() {
           </p>
         </section>
 
-        {/* Inventaris serah terima kamar */}
         <section aria-labelledby="inventaris-kamar" className="pt-9">
           <h2 id="inventaris-kamar" className={`${headingFont} text-xl font-bold text-[#112A1C]`}>
             Inventaris saat Anda masuk
@@ -186,7 +183,6 @@ export default function TenantRoomPage() {
           )}
         </section>
 
-        {/* Fasilitas bersama */}
         <section aria-labelledby="fasilitas-bersama" className="pt-9">
           <h2 id="fasilitas-bersama" className={`${headingFont} text-xl font-bold text-[#112A1C]`}>
             Fasilitas bersama
@@ -205,7 +201,6 @@ export default function TenantRoomPage() {
         </section>
       </div>
 
-      {/* Peraturan kost */}
       <aside>
         <h2 className={`${headingFont} text-xl font-bold text-[#112A1C]`}>Peraturan kost</h2>
         {roomData.kost_rules ? (

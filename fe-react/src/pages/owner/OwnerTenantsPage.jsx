@@ -289,8 +289,6 @@ export default function OwnerTenantsPage() {
     }
   };
 
-  const filteredOccupancies = occupancies.filter((occ) => {
-    const matchStatus = statusFilter === 'all' ? true : occ.status === statusFilter;
   const resolveConflict = async (reservation) => {
     if (!window.confirm(`Tutup konflik pembayaran ${reservation.guest_name}? Lakukan setelah DP Rp500.000 dikembalikan ke calon penyewa.`)) return;
 
@@ -303,6 +301,8 @@ export default function OwnerTenantsPage() {
     }
   };
 
+  const filteredOccupancies = occupancies.filter((occ) => {
+    const matchStatus = statusFilter === 'all' ? true : occ.status === statusFilter;
     const q = search.toLowerCase();
     const name = (occ.user?.name || occ.tenant_name || '').toLowerCase();
     const phone = (occ.user?.phone || occ.tenant_phone || '').toLowerCase();
@@ -383,8 +383,6 @@ export default function OwnerTenantsPage() {
                       </button>
                     </div>
                   )}
-                  {reservation.status === 'pending_payment' && (
-                    <div className="flex flex-wrap gap-2">
                   {reservation.status === 'payment_conflict' && (
                     <div className="flex flex-wrap gap-2">
                       <button type="button" onClick={() => resolveConflict(reservation)} className={btn.secondary}>
@@ -392,6 +390,8 @@ export default function OwnerTenantsPage() {
                       </button>
                     </div>
                   )}
+                  {reservation.status === 'pending_payment' && (
+                    <div className="flex flex-wrap gap-2">
                       <button type="button" onClick={() => cancelReservation(reservation)} className={btn.secondary}>
                         Batalkan reservasi
                       </button>
