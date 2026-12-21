@@ -167,6 +167,34 @@ class ReservationFlowTest extends TestCase
         $this->postJson('/api/v1/reservations', $this->reservationPayload($room, '081234567841'))->assertOk();
     }
 
+    public function test_release_berhasil_saat_midtrans_membalas_http_200_dengan_status_code_404_di_badan(): void
+    {
+        Http::fake([
+            'app.sandbox.midtrans.com/snap/v1/transactions' => Http::response(['token' => 't', 'redirect_url' => 'https://x.test'], 201),
+            '*/status' => Http::response(['status_code' => '404', 'status_message' => "Transaction doesn't exist."], 200),
+        ]);
+        $room = $this->makeRoom('211', $this->makeRoomType());
+        $code = $this->postJson('/api/v1/reservations', $this->reservationPayload($room, '081234567842'))->json('data.booking_code');
+
+        $this->postJson("/api/v1/reservations/{$code}/release")->assertOk();
+
+        $this->assertDatabaseHas('rooms', ['id' => $room->id, 'status' => Room::STATUS_VACANT]);
+    }
+
+    public function test_release_ditolak_bila_midtrans_sudah_punya_transaksi(): void
+    {
+        Http::fake([
+            'app.sandbox.midtrans.com/snap/v1/transactions' => Http::response(['token' => 't', 'redirect_url' => 'https://x.test'], 201),
+            '*/status' => Http::response(['status_code' => '201', 'transaction_status' => 'pending', 'gross_amount' => '500000.00'], 200),
+        ]);
+        $room = $this->makeRoom('212', $this->makeRoomType());
+        $code = $this->postJson('/api/v1/reservations', $this->reservationPayload($room, '081234567843'))->json('data.booking_code');
+
+        $this->postJson("/api/v1/reservations/{$code}/release")->assertStatus(409)->assertJsonPath('code', 'RESERVATION_NOT_RELEASABLE');
+
+        $this->assertDatabaseHas('rooms', ['id' => $room->id, 'status' => Room::STATUS_RESERVED]);
+    }
+
     public function test_nomor_terdaftar_dengan_nama_berbeda_tetap_ditolak(): void
     {
         $this->fakeSnap();

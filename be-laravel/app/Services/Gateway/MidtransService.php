@@ -268,7 +268,12 @@ class MidtransService
 
         $payload = $response->json();
 
-        return is_array($payload) ? $payload : null;
+        // Transaksi yang belum ada dibalas HTTP 200 dengan status_code "404" di badan, bukan HTTP 404.
+        if (! is_array($payload) || (string) ($payload['status_code'] ?? '') === '404') {
+            return null;
+        }
+
+        return $payload;
     }
 
     /**
