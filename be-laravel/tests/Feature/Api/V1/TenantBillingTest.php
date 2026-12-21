@@ -189,6 +189,31 @@ class TenantBillingTest extends TestCase
         $this->assertSame(2, Invoice::count());
     }
 
+    public function test_pindah_dua_kali_di_hari_yang_sama_tidak_membuat_rantai_hunian_berputar(): void
+    {
+        $this->onboard()->assertCreated();
+        $room2 = Room::create([
+            'number' => '102', 'floor' => 1, 'room_type_id' => $this->room->room_type_id, 'status' => Room::STATUS_VACANT,
+        ]);
+
+        $this->postJson('/api/v1/owner/occupancies/'.Occupancy::sole()->id.'/move', [
+            'room_id' => $room2->id, 'start_date' => '2027-01-20',
+        ])->assertCreated();
+        $this->postJson('/api/v1/owner/occupancies/'.Occupancy::where('status', Occupancy::STATUS_ACTIVE)->sole()->id.'/move', [
+            'room_id' => $this->room->id, 'start_date' => '2027-01-20',
+        ])->assertCreated();
+
+        $service = app(InvoiceService::class);
+        $active = Occupancy::where('status', Occupancy::STATUS_ACTIVE)->sole();
+
+        $this->assertSame(
+            Occupancy::orderBy('id')->pluck('id')->all(),
+            $service->chain($active)->pluck('id')->all(),
+        );
+        $this->assertSame('2027-02-15', $service->issueNext($active)->period_start->toDateString());
+        $this->assertSame(2, Invoice::count());
+    }
+
     public function test_tagihan_batal_tidak_dihitung_dan_periode_diterbitkan_lagi(): void
     {
         $this->onboard()->assertCreated();

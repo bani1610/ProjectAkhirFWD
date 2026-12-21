@@ -37,6 +37,7 @@ class InvoiceService
      */
     public function chain(Occupancy $occupancy): Collection
     {
+        // Pendahulu selalu ber-id lebih kecil: pindah dua kali di hari yang sama tidak boleh membuat siklus.
         $chain = collect([$occupancy]);
         $current = $occupancy;
 
@@ -44,7 +45,8 @@ class InvoiceService
             ->where('user_id', $current->user_id)
             ->where('status', Occupancy::STATUS_MOVED)
             ->whereDate('end_date', $current->start_date)
-            ->whereKeyNot($current->id)
+            ->where('id', '<', $current->id)
+            ->orderByDesc('id')
             ->first()) {
             $chain->prepend($previous);
             $current = $previous;
