@@ -63,7 +63,6 @@ export default function OwnerDashboardPage() {
     'Rp' + new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 }).format(Number(n) || 0);
 
 
-  // Map active occupancy by room_id
   const activeOccupancyByRoom = {};
   occupancies
     .filter((o) => o.status === 'active')
@@ -77,7 +76,6 @@ export default function OwnerDashboardPage() {
   const maintenanceCount = rooms.filter((r) => r.status === 'maintenance').length;
   const occupancyPct = rooms.length ? Math.round((occupiedCount / rooms.length) * 100) : 0;
 
-  // Invoices aggregation
   const incomeThisMonth = Number(summary.income_this_month) || 0;
 
   const pendingVerifications = invoices.filter((i) => i.status === 'pending_verification');
@@ -89,7 +87,6 @@ export default function OwnerDashboardPage() {
   const overdueInvoices = invoices.filter((i) => i.status === 'overdue');
   const totalOverdue = overdueInvoices.reduce((sum, i) => sum + (Number(i.amount) || 0), 0);
 
-  // Complaints aggregation
   const openComplaints = complaints.filter((c) =>
     ['submitted', 'accepted', 'in_progress'].includes(c.status)
   );
@@ -99,7 +96,6 @@ export default function OwnerDashboardPage() {
   const openCount = summary.open_complaints ?? openComplaints.length;
   const waitingCount = summary.waiting_complaints ?? waitingComplaints.length;
 
-  // Build priority queue dynamically
   const priorityQueue = [
     ...emergencyComplaints.map((c) => ({
       key: `cmp-${c.id}`,
@@ -152,7 +148,6 @@ export default function OwnerDashboardPage() {
     })),
   ];
 
-  // Build defaulters list (F-DASH-02)
   const today = new Date();
   const defaulters = overdueInvoices.map((inv) => {
     const due = inv.due_date ? new Date(inv.due_date) : today;
@@ -167,7 +162,6 @@ export default function OwnerDashboardPage() {
     };
   });
 
-  // Build frequent issues >= 2 complaints in last 6 months (F-CMP-07 / F-DASH-03)
   const sixMonthsAgo = new Date();
   sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
   const issueMap = {};
@@ -212,7 +206,6 @@ export default function OwnerDashboardPage() {
         </p>
       )}
 
-      {/* Sapaan dan ringkasan hari ini */}
       <header className="flex flex-wrap items-end justify-between gap-5 page-hero">
         <div>
           <h1 className={`${headingFont} text-3xl font-bold text-[#112A1C] sm:text-4xl`}>
@@ -234,7 +227,6 @@ export default function OwnerDashboardPage() {
         </div>
       </header>
 
-      {/* Angka kunci: uang masuk, uang tertahan, dan keluhan */}
       <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatCard
           label="Pemasukan bulan ini"
@@ -269,7 +261,6 @@ export default function OwnerDashboardPage() {
 
       <div className="mt-8 grid gap-x-14 gap-y-12 xl:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="space-y-12">
-          {/* Antrean prioritas */}
           <section aria-labelledby="antrean-prioritas">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h2 id="antrean-prioritas" className={`${headingFont} text-xl font-bold text-[#112A1C]`}>
@@ -330,7 +321,6 @@ export default function OwnerDashboardPage() {
             )}
           </section>
 
-          {/* Daftar penunggak */}
           <section aria-labelledby="daftar-penunggak">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h2 id="daftar-penunggak" className={`${headingFont} text-xl font-bold text-[#112A1C]`}>
@@ -364,7 +354,6 @@ export default function OwnerDashboardPage() {
             )}
           </section>
 
-          {/* Pola kerusakan */}
           <section aria-labelledby="pola-kerusakan">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h2 id="pola-kerusakan" className={`${headingFont} text-xl font-bold text-[#112A1C]`}>
@@ -407,7 +396,6 @@ export default function OwnerDashboardPage() {
           </section>
         </div>
 
-        {/* Okupansi dan angka keuangan */}
         <aside className="space-y-9">
           <section aria-labelledby="okupansi">
             <h2 id="okupansi" className={`${headingFont} text-xl font-bold text-[#112A1C]`}>

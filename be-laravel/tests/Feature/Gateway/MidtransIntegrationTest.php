@@ -60,7 +60,6 @@ class MidtransIntegrationTest extends TestCase
         return hash('sha512', $orderId.$statusCode.$grossAmount.self::SECRET);
     }
 
-    // ------------------------------------------------------------- snap token
 
     public function test_penyewa_membuat_snap_token_untuk_tagihannya(): void
     {
@@ -140,7 +139,6 @@ class MidtransIntegrationTest extends TestCase
             ->assertJsonPath('code', 'GATEWAY_NOT_CONFIGURED');
     }
 
-    // --------------------------------------------------------------- webhook
 
     public function test_pelunasan_terlambat_setelah_kredit_dp_menghasilkan_kuitansi_tersedia(): void
     {
@@ -271,7 +269,6 @@ class MidtransIntegrationTest extends TestCase
         ])->assertOk();
     }
 
-    // ------------------------------------------------- perbaikan hasil audit
 
     public function test_paid_at_kosong_selama_transaksi_belum_dibayar(): void
     {

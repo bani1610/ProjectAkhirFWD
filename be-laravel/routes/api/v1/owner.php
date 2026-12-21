@@ -20,7 +20,6 @@ use App\Http\Controllers\Api\V1\Owner\ReportController;
 use App\Http\Controllers\Api\V1\Owner\SettingController;
 use App\Http\Controllers\Api\V1\ReservationController;
 
-// Seluruh endpoint khusus Owner.
 Route::middleware([
     'auth:sanctum',
     'active',
@@ -28,24 +27,24 @@ Route::middleware([
     'role:owner',
 ])->prefix('owner')->name('owner.')->group(function (): void {
 
-    // Reset password tenant.
     Route::post('/tenants/{tenant}/reset-password', [
         TenantAccountController::class,
         'resetPassword',
     ])->name('tenants.reset-password');
 
-    // Menonaktifkan akun tenant.
     Route::patch('/tenants/{tenant}/deactivate', [
         TenantAccountController::class,
         'deactivate',
     ])->name('tenants.deactivate');
 
-    // Penempatan tenant ke kamar.
     Route::get('/reservations', [ReservationController::class, 'ownerIndex'])
         ->name('reservations.index');
 
     Route::post('/reservations/{reservation}/cancel', [ReservationController::class, 'cancel'])
         ->name('reservations.cancel');
+
+    Route::post('/reservations/{reservation}/resolve-conflict', [ReservationController::class, 'resolveConflict'])
+        ->name('reservations.resolve-conflict');
 
     Route::post('/occupancies', [
         OccupancyManagementController::class,
@@ -67,7 +66,6 @@ Route::middleware([
         'checkout',
     ])->name('occupancies.checkout');
 
-        // CRUD tipe kamar beserta harga.
     Route::get('/room-types', [
         RoomTypeManagementController::class,
         'index',
@@ -93,7 +91,6 @@ Route::middleware([
         'destroy',
     ])->name('room-types.destroy');
 
-        // CRUD kamar.
     Route::get('/rooms', [
         RoomManagementController::class,
         'index',
@@ -125,7 +122,6 @@ Route::middleware([
     Route::put('/facilities/{facility}', [FacilityManagementController::class, 'update'])->name('facilities.update');
     Route::delete('/facilities/{facility}', [FacilityManagementController::class, 'destroy'])->name('facilities.destroy');
 
-        // Pencatatan dan kondisi fasilitas pada kamar.
     Route::get('/rooms/{room}/facilities', [
         RoomFacilityManagementController::class,
         'index',
@@ -146,7 +142,6 @@ Route::middleware([
         'destroy',
     ])->name('rooms.facilities.destroy');
 
-        // Mengambil dan memperbarui aturan kost.
     Route::get('/house-rules', [
         HouseRuleManagementController::class,
         'show',
@@ -157,36 +152,30 @@ Route::middleware([
         'update',
     ])->name('house-rules.update');
 
-    // Unggah foto penyewa dan foto kondisi fasilitas kamar.
     Route::post('/tenants/{tenant}/photo', [PhotoUploadController::class, 'tenantPhoto'])
         ->name('tenants.photo');
     Route::post('/rooms/{room}/facilities/{roomFacility}/photo', [PhotoUploadController::class, 'roomFacilityPhoto'])
         ->name('rooms.facilities.photo');
 
-    // Daftar dan detail tagihan.
     Route::get('/invoices', [InvoiceController::class, 'index'])->name('invoices.index');
     Route::get('/invoices/{invoice}', [InvoiceController::class, 'show'])->name('invoices.show');
 
-    // Pembayaran: daftar menunggu verifikasi, detail, verifikasi, tunai.
     Route::get('/payments/pending', [PaymentController::class, 'pending'])->name('payments.pending');
     Route::get('/payments/{payment}', [PaymentController::class, 'show'])->name('payments.show');
     Route::post('/payments/{payment}/verify', [PaymentController::class, 'verify'])->name('payments.verify');
     Route::post('/invoices/{invoice}/cash-payment', [PaymentController::class, 'cash'])->name('invoices.cash-payment');
     Route::get('/payments/{payment}/receipt', [ReceiptController::class, 'owner'])->name('payments.receipt');
 
-    // Pembatalan tagihan oleh pemilik.
     Route::post('/invoices/{invoice}/cancel', [
         InvoiceManagementController::class,
         'cancel',
     ])->name('invoices.cancel');
 
-    // Penerbitan ulang tagihan oleh pemilik.
     Route::post('/invoices/{invoice}/reissue', [
         InvoiceManagementController::class,
         'reissue',
     ])->name('invoices.reissue');
 
-    // Akun dan data penyewa.
     Route::get('/tenants', [TenantAccountController::class, 'index'])->name('tenants.index');
     Route::post('/tenants', [TenantAccountController::class, 'store'])->name('tenants.store');
     Route::get('/tenants/{tenant}', [TenantAccountController::class, 'show'])->name('tenants.show');
@@ -194,11 +183,9 @@ Route::middleware([
     Route::get('/tenants/{tenant}/history', [TenantAccountController::class, 'history'])->name('tenants.history');
     Route::patch('/tenants/{tenant}/activation', [TenantAccountController::class, 'activation'])->name('tenants.activation');
 
-    // Detail hunian dan transaksi deposit.
     Route::get('/occupancies/{occupancy}', [OccupancyManagementController::class, 'show'])->name('occupancies.show');
     Route::get('/occupancies/{occupancy}/deposits', [OccupancyManagementController::class, 'deposits'])->name('occupancies.deposits.index');
 
-    // Riwayat kondisi fasilitas kamar dan fasilitas bersama.
     Route::get('/rooms/{room}/facilities/{facility}/condition-histories', [ConditionHistoryController::class, 'roomIndex'])
         ->name('rooms.facilities.condition-histories.index');
     Route::post('/rooms/{room}/facilities/{facility}/condition-histories', [ConditionHistoryController::class, 'roomStore'])
@@ -208,14 +195,11 @@ Route::middleware([
     Route::post('/shared-facilities/{facility}/condition-histories', [ConditionHistoryController::class, 'sharedStore'])
         ->name('shared-facilities.condition-histories.store');
 
-    // Informasi kost dan rekening pembayaran.
     Route::get('/settings', [SettingController::class, 'show'])->name('settings.show');
     Route::put('/settings', [SettingController::class, 'update'])->name('settings.update');
 
-    // Daftar seluruh keluhan; detail dan aksi lewat /complaints/{id}.
     Route::get('/complaints', [ComplaintController::class, 'ownerIndex'])->name('complaints.index');
 
-    // Dashboard dan laporan.
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
     Route::get('/reports/payments', [ReportController::class, 'payments'])->name('reports.payments');
     Route::get('/reports/arrears', [ReportController::class, 'arrears'])->name('reports.arrears');

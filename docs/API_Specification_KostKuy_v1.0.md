@@ -24,6 +24,7 @@
 | Versi | Tanggal | Keterangan |
 |---|---|---|
 | 1.0 | 26 November 2026 | Penyusunan spesifikasi API berdasarkan PRD v1.2, SRS v2.0, SDD v1.0, dan ERD v1.0 |
+| 1.0 (selaras kode) | 18 Desember 2026 | Bagian 1, 4.2, 4.5, 4.6, 5.5, 11, dan 13 diselaraskan dengan kode: Midtrans, reservasi publik dan cek nomor HP, penempatan dari reservasi, serta penghapusan rekening bank dan transfer manual. Bagian lain (misalnya nama endpoint di 4.3 dan 4.4) masih mengikuti rancangan awal. Daftar endpoint yang sesuai kode ada di [analysis/05-api.md](analysis/05-api.md); bila berbeda, yang benar adalah kode. |
 
 ## 1. Tujuan dan Ruang Lingkup
 
@@ -36,24 +37,23 @@ API mencakup:
 2. Pengaturan informasi kost dan peraturan.
 3. Tipe kamar, harga, kamar, dan fasilitas.
 4. Data penyewa dan riwayat hunian.
-5. Invoice, pemilihan periode, pembayaran transfer manual, dan pembayaran tunai.
+5. Invoice, pemilihan periode, pembayaran online lewat Midtrans, dan pembayaran tunai.
 6. Deposit sebagai pencatatan transaksi.
 7. Keluhan, foto, komentar, dan histori status.
 8. Dashboard, laporan dasar, dan ekspor.
 9. Notifikasi dalam aplikasi.
+10. Reservasi kamar oleh tamu dengan DP lewat Midtrans, dan kredit sewa.
 
 ### 1.2 Di luar ruang lingkup API MVP
 
-- Payment gateway dan callback pembayaran otomatis.
 - Integrasi WhatsApp sebagai kanal notifikasi aktif.
-- Booking calon penyewa.
 - Multi-properti.
 - Pembayaran sebagian.
 - Denda otomatis.
 - Tagihan utilitas bermeter dan prorata/refund otomatis.
 - Aplikasi mobile native.
 
-Fitur di luar MVP tidak boleh ditambahkan sebagai kebutuhan implementasi API v1.0.
+Payment gateway (Midtrans, termasuk webhook) dan reservasi tamu semula berada di luar MVP, lalu ditambahkan; lihat 4.5 dan 4.6. Fitur lain di luar MVP tidak boleh ditambahkan sebagai kebutuhan implementasi API v1.0.
 
 ## 2. Konvensi API
 
@@ -227,10 +227,13 @@ Seluruh endpoint di bawah menggunakan prefix `/api/v1`.
 
 | Method | Endpoint | Akses | Fungsi |
 |---|---|---|---|
-| GET | `/owner/settings` | Owner | Melihat informasi dan pengaturan kost |
-| PUT | `/owner/settings` | Owner | Memperbarui informasi kost |
-| GET | `/owner/settings/rules` | Owner, Tenant | Melihat peraturan kost |
-| PUT | `/owner/settings/rules` | Owner | Memperbarui peraturan kost |
+| GET | `/kost-info` | Publik | Nama, alamat, dan nomor WhatsApp kost untuk landing page |
+| GET | `/owner/settings` | Owner | Melihat informasi kost: `kost_name`, `kost_address`, `kost_whatsapp` |
+| PUT | `/owner/settings` | Owner | Memperbarui informasi kost (field yang sama) |
+| GET | `/owner/house-rules` | Owner | Melihat peraturan kost |
+| PUT | `/owner/house-rules` | Owner | Memperbarui peraturan kost |
+
+Pengaturan kost tidak lagi menyimpan rekening bank (`bank_name`, `bank_account_number`, `bank_account_name`): transfer ditangani Midtrans. Penyewa menerima peraturan kost lewat `GET /tenant/room`.
 
 ### 4.3 Room Management
 
@@ -270,7 +273,7 @@ Seluruh endpoint di bawah menggunakan prefix `/api/v1`.
 | POST | `/owner/occupancies` | Owner | Menempatkan penyewa ke kamar |
 | GET | `/owner/occupancies/{id}` | Owner | Detail hunian |
 | POST | `/owner/occupancies/{id}/transfer` | Owner | Memindahkan penyewa ke kamar lain |
-| POST | `/owner/occupancies/{id}/end` | Owner | Mengakhiri hunian |
+| POST | `/owner/occupancies/{id}/end` | Owner | Mengakhiri hunian. Bila saldo sewa masih tersisa, wajib kirim `credit_action` (`refund` atau `forfeit`); tanpa itu 409 `CREDIT_BALANCE_REMAINING`. Sisa saldo dicatat sebagai transaksi `refunded` atau `forfeited` di riwayat deposit dan saldo menjadi 0 |
 | GET | `/tenant/my-room` | Tenant | Melihat kamar dan hunian sendiri |
 | GET | `/tenant/my-occupancy` | Tenant | Melihat detail periode hunian aktif |
 
@@ -287,10 +290,16 @@ Seluruh endpoint di bawah menggunakan prefix `/api/v1`.
 | POST | `/tenant/invoices/{id}/period-selection` | Tenant pemilik data | Memilih periode pembayaran berikutnya |
 | GET | `/owner/payments/pending` | Owner | Daftar pembayaran menunggu verifikasi |
 | GET | `/owner/payments/{id}` | Owner | Detail percobaan pembayaran |
-| POST | `/owner/payments/{id}/verify` | Owner | Menerima atau menolak bukti pembayaran |
+| POST | `/owner/payments/{id}/verify` | Owner | Menerima atau menolak bukti pembayaran lama (bukti transfer yang masih `pending`) |
 | POST | `/owner/invoices/{id}/cash-payment` | Owner | Mencatat pembayaran tunai penuh |
 | GET | `/tenant/payments/{id}` | Tenant pemilik data | Melihat detail pembayaran sendiri |
-| GET | `/tenant/payments/{id}/receipt` | Tenant pemilik data | Mengakses kuitansi pembayaran lunas |
+| GET | `/tenant/payments/{id}/receipt` | Tenant pemilik data | Mengunduh kuitansi PDF; hanya untuk pembayaran berstatus `approved` (409 bila belum) |
+| GET | `/owner/payments/{id}/receipt` | Owner | Mengunduh kuitansi PDF pembayaran `approved` |
+| POST | `/tenant/invoices/{id}/snap-token` | Tenant pemilik data | Membuat transaksi Midtrans Snap untuk sisa tagihan (nominal tagihan dikurangi pembayaran `approved`, termasuk kredit DP); transaksi gateway lama yang masih `pending` ditolak otomatis |
+| POST | `/tenant/payments/{id}/sync` | Tenant pemilik data | Menyinkronkan status pembayaran dengan Midtrans, cadangan bila webhook tidak sampai (mis. localhost) |
+| POST | `/webhooks/midtrans` | Publik (signature SHA512) | Notifikasi status dari Midtrans; throttle 120/menit |
+
+Metode pembayaran yang dipakai kode: `gateway` (Midtrans), `rent_credit` (kredit DP), dan `cash` (dicatat pemilik). Metode `transfer` hanya tersisa pada data lama. Kuitansi dibuat dari pembayaran yang melunasi tagihan: bila tagihan pertama dibayar dengan kredit DP lalu sisanya lewat Midtrans, kuitansi pelunasan memuat baris Tagihan dan "Dikurangi DP reservasi" sebelum Jumlah Dibayar, dan metodenya tertulis Online (Midtrans), Tunai, atau Kredit DP reservasi.
 
 Respons dashboard dan tagihan tenant hanya mengirim data yang diperlukan portal, dengan tanggal periode dalam format `YYYY-MM-DD` dan tanpa ID internal yang tidak digunakan. Respons pembayaran tenant tidak menyertakan path file, referensi gateway, atau identitas verifikator; saldo DP lama ditampilkan sebagai kredit sewa.
 
@@ -298,12 +307,22 @@ Respons dashboard dan tagihan tenant hanya mengirim data yang diperlukan portal,
 
 | Method | Endpoint | Akses | Fungsi |
 |---|---|---|---|
+| GET | `/reservations/check-phone` | Publik | Memeriksa apakah nomor HP sudah terdaftar sebagai pengguna; query `phone`, `name` (opsional); throttle 20/menit per IP |
 | POST | `/reservations` | Publik | Membuat reservasi kamar kosong dan transaksi DP Midtrans |
+| POST | `/reservations/{bookingCode}/release` | Publik (kunci: `booking_code`) | Membatalkan reservasi sendiri yang belum dibayar agar datanya bisa diubah; throttle 20/menit |
+| POST | `/reservations/{bookingCode}/sync` | Publik (kunci: `booking_code`) | Menyinkronkan status DP dengan Midtrans; throttle 20/menit |
 | GET | `/owner/reservations` | Owner | Melihat reservasi yang menunggu pembayaran atau penempatan |
 | POST | `/owner/reservations/{id}/cancel` | Owner | Membatalkan reservasi berbayar; DP hangus dan kamar dilepas |
+| POST | `/owner/reservations/{id}/resolve-conflict` | Owner | Menutup reservasi `payment_conflict` setelah DP dikembalikan manual; kamar tidak diubah |
 | GET | `/owner/occupancies/{id}/deposits` | Owner | Melihat transaksi deposit hunian |
 
 Histori deposit lama hanya dapat dibaca; endpoint penulisan deposit tidak lagi tersedia. Reservasi publik menerima nama, nomor telepon, kamar, tanggal masuk, dan periode 1/6/12 bulan. DP tetap Rp500.000 dan dibayar melalui Midtrans; kamar dikunci selama `RESERVATION_HOLD_MINUTES` (default 30 menit) menunggu pembayaran. Satu nomor telepon hanya boleh punya satu reservasi yang menunggu pembayaran (409 `RESERVATION_ALREADY_PENDING`), dan satu IP dibatasi 3 reservasi per menit dan 10 per jam (429). Setelah DP lunas, pemilik meninjau reservasi dan membuat akun/occupancy melalui `POST /owner/occupancies` dengan `reservation_id`.
+
+**Nomor HP yang sudah terdaftar.** `POST /reservations` menolak nomor yang sudah dipakai sebagai akun dengan 409 `PHONE_ALREADY_REGISTERED`, sebelum kamar dikunci dan sebelum Midtrans dipanggil, supaya DP tidak dibayar untuk akun yang tidak bisa dibuat. `GET /reservations/check-phone` memakai aturan yang sama dan mengembalikan `{ "available": true|false }`, dipanggil frontend saat kolom nomor selesai diisi. Endpoint ini menunjukkan terdaftar-tidaknya sebuah nomor, jadi dibatasi 20 permintaan per menit per IP; bila disalahgunakan, gantinya verifikasi OTP. Pengecualian: mantan penyewa boleh memesan lagi bila nomornya sama, namanya sama (huruf besar/kecil dan spasi tepi diabaikan), akunnya aktif, dan tidak sedang punya hunian aktif. Nama berbeda tetap ditolak.
+
+**Mengubah data sebelum DP dibayar.** Frontend mengizinkan nama, nomor HP, dan tanggal masuk diubah selama DP belum dibayar. Bila ada yang berubah, frontend memanggil `POST /reservations/{bookingCode}/release` lalu membuat reservasi baru. `release` menanyakan status ke Midtrans lebih dulu; bila reservasi bukan `pending_payment` atau Midtrans sudah punya transaksinya (mis. kode VA sudah dibuat), pelepasan ditolak dengan 409 `RESERVATION_NOT_RELEASABLE` agar pembayaran susulan tidak hangus. Bila berhasil, status reservasi menjadi `cancelled` dan kamar kembali `vacant`.
+
+**Penempatan dari reservasi (`POST /owner/occupancies` dengan `reservation_id`).** Untuk penyewa baru, nama diambil dari data pemesan dan tidak bisa diubah, sedangkan nomor HP boleh dikoreksi pemilik (nomor yang dikoreksi dipakai untuk akun baru dan disimpan ke data reservasi). Untuk mantan penyewa yang memenuhi syarat di atas, sistem memakai akun lama dan tidak membuat akun baru. Pengecekan nomor unik pada akun baru tetap berlaku (422).
 
 DP yang dibayar menjadi pembayaran kredit atas invoice sewa, bukan deposit terpisah. Kredit mengurangi invoice pertama; kelebihan saldo otomatis diterapkan pada invoice berikutnya. Pembayaran sisa invoice boleh berupa nominal tersisa setelah kredit/pembayaran yang telah disetujui. Reservasi berbayar yang dibatalkan pemilik tidak mengembalikan DP. Deposit aktif lama dikonversi ke saldo kredit saat migrasi; transaksi deposit yang sudah direfund/dipotong/hangus tidak dikreditkan kembali.
 
@@ -488,31 +507,34 @@ Ketentuan:
 
 `POST /api/v1/owner/occupancies`
 
-Request:
+Request, penyewa yang sudah punya akun:
 
 ```json
 {
-  "tenant_id": 12,
+  "user_id": 12,
   "room_id": 5,
   "start_date": "2026-12-01",
-  "period_months": 1,
-  "deposit_amount": 500000
+  "next_period_months": 1
 }
 ```
 
-Response `201`:
+Request, penyewa baru (akun dibuat sekaligus, tanpa `user_id`). Bila `user_id` dikirim, field akun diabaikan:
 
 ```json
 {
-  "data": {
-    "id": 30,
-    "tenant_id": 12,
-    "room_id": 5,
-    "start_date": "2026-12-01",
-    "status": "active"
-  }
+  "name": "Nama Penyewa",
+  "phone": "081234567890",
+  "room_id": 5,
+  "start_date": "2026-12-01",
+  "next_period_months": 1
 }
 ```
+
+Field opsional untuk penyewa baru: `password` (min. 8; bila kosong sistem membuat password sementara), `occupation`, `emergency_name`, `emergency_relation`, `emergency_phone`. Field opsional lain: `reservation_id` dan `photo` (berkas gambar).
+
+Dengan `reservation_id`, `start_date` dan `next_period_months` diambil dari reservasi, `rent_credit_balance` diisi dari DP, dan reservasi menjadi `placed`. `deposit_amount` selalu 0; deposit terpisah sudah tidak dipakai.
+
+Response `201`, berisi hunian beserta `user`, `room`, dan `invoices` (tagihan pertama terbit di transaksi yang sama). `temporary_password` ikut dikirim sekali bila penyewa baru dibuat tanpa `password`. Konflik mengembalikan 409 `OCCUPANCY_CONFLICT`: akun nonaktif atau sudah punya hunian aktif, kamar tidak tersedia, reservasi tidak berstatus `paid` atau kamarnya berbeda, atau `reservation_id` dikirim bersama `user_id` yang bukan mantan penyewa pemesan (untuk reservasi, kirim tanpa `user_id`; sistem memilih akun lama sendiri bila memenuhi syarat).
 
 Ketentuan:
 - Backend memastikan akun tenant aktif.
@@ -959,12 +981,13 @@ Gunakan unique constraint dan row locking sebagai lapisan perlindungan tambahan,
 | Modul Laravel | Tanggung jawab |
 |---|---|
 | Authentication | Login, logout, profil aktif, password, token |
-| Property Settings | Informasi kost, rekening, peraturan |
+| Property Settings | Informasi kost (nama, alamat, WhatsApp) dan peraturan |
 | Room Management | Tipe kamar, harga, kamar, fasilitas |
 | Tenant Management | Akun dan profil penyewa |
 | Occupancy Management | Penempatan, pindah, keluar, histori |
 | Billing | Periode sewa, invoice, penerbitan, pembatalan |
-| Payment | Transfer manual, verifikasi, tunai, kuitansi |
+| Payment | Midtrans (Snap, webhook, sinkronisasi), tunai, kredit sewa, verifikasi bukti lama, kuitansi |
+| Reservation | Reservasi tamu, cek nomor HP, DP Midtrans, pelepasan, pembatalan pemilik |
 | Deposit | Pencatatan transaksi deposit |
 | Complaint | Keluhan, foto, komentar, transisi, histori |
 | Notification | Notifikasi dalam aplikasi dan status baca |
@@ -997,7 +1020,7 @@ Hal berikut tetap harus diputuskan stakeholder sebagaimana tercantum pada PRD/SR
 5. Apakah satu kamar dapat dihuni lebih dari satu orang.
 6. Prosedur perubahan invoice yang telah diterbitkan selain pembatalan dan penerbitan ulang.
 7. Konfirmasi tanggal masuk sebagai anchor siklus tagihan.
-8. Rekening tujuan transfer untuk MVP.
+8. ~~Rekening tujuan transfer untuk MVP.~~ Tidak berlaku lagi: transfer ditangani Midtrans dan rekening bank sudah dihapus dari pengaturan.
 9. Lama retensi data pribadi setelah penyewa keluar.
 10. Prosedur verifikasi perubahan nomor HP penyewa.
 

@@ -1,4 +1,4 @@
-import {api} from '../lib/api'; // ← Ganti ini ke path axios instance kamu
+import {api} from '../lib/api';
 
 const TOKEN_KEY = 'auth_token';
 const USER_KEY = 'auth_user';

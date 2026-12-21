@@ -56,7 +56,6 @@ class BillingFlowTest extends TestCase
         return UploadedFile::fake()->image('bukti.jpg', 800, 600);
     }
 
-    // ------------------------------------------------------------- penyewa
 
     public function test_penyewa_hanya_melihat_tagihan_miliknya(): void
     {
@@ -90,7 +89,6 @@ class BillingFlowTest extends TestCase
         $this->assertSame(0, Payment::count());
     }
 
-    // -------------------------------------------------------------- pemilik
 
     public function test_pemilik_melihat_daftar_pembayaran_menunggu_verifikasi(): void
     {
@@ -200,7 +198,6 @@ class BillingFlowTest extends TestCase
         ])->assertStatus(403);
     }
 
-    // ------------------------------------------------------------- kuitansi
 
     public function test_penyewa_mengunduh_kuitansi_setelah_lunas(): void
     {

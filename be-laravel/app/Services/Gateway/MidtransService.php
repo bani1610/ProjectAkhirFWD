@@ -268,7 +268,12 @@ class MidtransService
 
         $payload = $response->json();
 
-        return is_array($payload) ? $payload : null;
+        // Transaksi yang belum ada dibalas HTTP 200 dengan status_code "404" di badan, bukan HTTP 404.
+        if (! is_array($payload) || (string) ($payload['status_code'] ?? '') === '404') {
+            return null;
+        }
+
+        return $payload;
     }
 
     /**
@@ -290,10 +295,7 @@ class MidtransService
             return false;
         }
 
-        // Midtrans memakai Signature Secret Key sejak 28 Oktober 2026.
-        // Sebelumnya rumus ini memakai Server Key. Keduanya diterima agar
-        // notifikasi lama yang masih diulang tetap dapat diverifikasi
-        // (sesuai anjuran Midtrans saat masa transisi).
+        // Signature Secret Key menggantikan Server Key; keduanya diterima agar notifikasi lama yang diulang tetap lolos.
         $secrets = array_filter([
             (string) config('midtrans.signature_key'),
             (string) config('midtrans.server_key'),

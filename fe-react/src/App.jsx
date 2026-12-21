@@ -28,15 +28,11 @@ export default function App() {
   return (
     <BrowserRouter>
       <Routes>
-        {/* ===== PUBLIK: bisa dibuka siapa saja ===== */}
         <Route path="/" element={<Landing />} />
 
-        {/* ===== AUTH: login & ganti password wajib ===== */}
         <Route path="login" element={<Login />} />
         <Route path="change-password" element={<ChangePassword />} />
 
-        {/* ===== PENGHUNI (role: tenant) =====
-            ProtectedRoute = harus login, RoleRoute = hanya role tenant ===== */}
         <Route
           path="/penghuni"
           element={
@@ -55,8 +51,6 @@ export default function App() {
           <Route path="profil" element={<TenantProfilePage />} />
         </Route>
 
-        {/* ===== OWNER / PEMILIK (role: owner) =====
-            ProtectedRoute = harus login, RoleRoute = hanya role owner ===== */}
         <Route
           path="/owner"
           element={
@@ -78,7 +72,7 @@ export default function App() {
           <Route path="pengaturan" element={<OwnerSettingsPage />} />
         </Route>
 
-        {/* ===== FALLBACK: alamat tidak dikenal -> landing (wajib paling bawah) ===== */}
+        {/* Alamat tidak dikenal kembali ke landing; harus paling bawah. */}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>

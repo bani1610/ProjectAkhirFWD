@@ -45,24 +45,19 @@ Di produksi, daftarkan URL webhook `https://domain-anda/api/v1/webhooks/midtrans
 di dashboard Midtrans. Webhook tetap menjadi jalur utama; endpoint sync adalah
 cadangan untuk pengembangan lokal.
 
-## Akun demo
+## Akun awal
 
-Semua akun memakai password `password`.
+Seeder hanya membuat data master (tipe kamar, kamar, fasilitas, pengaturan) dan satu akun pemilik. Tidak ada data dummy: penyewa, reservasi, tagihan, dan keluhan dibuat lewat aplikasi.
 
-| Role | Nama | No. HP | Skenario |
+| Role | Nama | No. HP | Password |
 | --- | --- | --- | --- |
-| Pemilik | Pemilik KostKuy | 081200000001 | Admin |
-| Penyewa | Budi Santoso | 081311110001 | Kamar 101, 6 bulanan. Tagihan baru terbit, belum bayar. Keluhan kipas angin 2 kali (label "Sering bermasalah"). |
-| Penyewa | Siti Rahmawati | 081311110002 | Kamar 201, bulanan. Bukti transfer menunggu verifikasi. Keluhan AC darurat. |
-| Penyewa | Andi Pratama | 081311110003 | Pindah dari 103 ke 102. Pernah ditolak buktinya. Tagihan November terlambat. |
-| Penyewa | Dewi Lestari | 081311110004 | Kamar 202, tahunan, lunas. |
-| Penyewa | Rina Kartika | 081311110005 | Sudah keluar, akun nonaktif, masih menunggak Juli. |
+| Pemilik | `OWNER_NAME` (bawaan: Pemilik KostKuy) | `OWNER_PHONE` (bawaan: 081200000001) | `OWNER_PASSWORD` (isi sendiri di `.env`; `.env.example` hanya berisi nilai contoh) |
 
-Data demo hanya dibuat saat `APP_ENV=local` atau `testing`. Di produksi, seeder hanya membuat akun pemilik, pengaturan, tipe kamar, fasilitas, dan kamar.
+Di produksi seeder menolak `OWNER_PASSWORD` yang kosong atau masih nilai contoh dari `.env.example`, dan pemilik wajib mengganti password saat login pertama. Seed ulang tidak menimpa akun pemilik yang sudah ada.
 
 ## Struktur database
 
-Ada 15 tabel sesuai PRD bagian 8:
+Ada 19 tabel domain. 15 tabel pertama mengikuti PRD bagian 8; empat tabel terakhir ditambahkan kemudian:
 
 | Tabel | Model | Isi |
 | --- | --- | --- |
@@ -75,12 +70,16 @@ Ada 15 tabel sesuai PRD bagian 8:
 | `room_facilities` | `RoomFacility` | Fasilitas per kamar dan kondisi awalnya |
 | `occupancies` | `Occupancy` | Riwayat hunian, termasuk pindah kamar dan keluar |
 | `invoices` | `Invoice` | Tagihan per periode hunian |
-| `payments` | `Payment` | Pembayaran transfer atau tunai, termasuk yang ditolak |
+| `payments` | `Payment` | Pembayaran lewat Midtrans, kredit DP, atau tunai, termasuk yang ditolak. Bukti transfer lama tetap tersimpan |
 | `complaints` | `Complaint` | Keluhan beserta akar masalah dan biaya |
 | `complaint_photos` | `ComplaintPhoto` | Foto keluhan (1–3) |
 | `complaint_comments` | `ComplaintComment` | Komentar dua arah |
 | `notifications` | `AppNotification` | Notifikasi dalam aplikasi (kolom WA untuk fase 2) |
-| `settings` | `Setting` | Nama kost, peraturan, rekening bank |
+| `settings` | `Setting` | Nama kost, alamat, nomor WhatsApp, peraturan |
+| `reservations` | `Reservation` | Reservasi tamu dan DP Midtrans |
+| `deposit_transactions` | `DepositTransaction` | Riwayat deposit lama (hanya dibaca; deposit diganti kredit sewa) |
+| `complaint_status_histories` | `ComplaintStatusHistory` | Riwayat perubahan status keluhan |
+| `facility_condition_histories` | `FacilityConditionHistory` | Riwayat kondisi fasilitas |
 
 Tabel lain (`sessions`, `cache`, `jobs`, `personal_access_tokens`, dan sejenisnya) adalah tabel bawaan Laravel dan Sanctum.
 
@@ -90,13 +89,15 @@ Nilai enum disimpan dalam bahasa Inggris. Label bahasa Indonesia diatur di front
 
 | Kolom | Nilai | Label |
 | --- | --- | --- |
-| `rooms.status` | `vacant`, `occupied`, `maintenance` | Kosong, Terisi, Perbaikan |
+| `rooms.status` | `vacant`, `reserved`, `occupied`, `maintenance` | Kosong, Dipesan, Terisi, Perbaikan |
 | `room_facilities.condition_status` | `good`, `fair`, `damaged` | Baik, Kurang baik, Rusak |
 | `occupancies.status` | `active`, `moved`, `ended` | Aktif, Pindah, Selesai |
 | `occupancies.deposit_status` | `pending`, `received`, `refunded`, `deducted`, `forfeited` | Belum diterima, Diterima, Dikembalikan, Dipotong, Hangus |
 | `occupancies.rent_credit_balance` | integer (Rupiah) | Saldo DP/deposit lama yang akan mengurangi invoice sewa |
 | `invoices.status` | `unpaid`, `pending_verification`, `paid`, `overdue`, `cancelled` | Belum bayar, Menunggu verifikasi, Lunas, Terlambat, Batal |
 | `payments.status` | `pending`, `approved`, `rejected` | Menunggu, Diterima, Ditolak |
+| `payments.method` | `gateway`, `rent_credit`, `cash` (data lama: `transfer`) | Midtrans, Kredit DP, Tunai |
+| `reservations.status` | `pending_payment`, `paid`, `placed`, `cancelled`, `expired`, `payment_conflict` | Menunggu bayar, DP dibayar, Sudah ditempatkan, Dibatalkan, Kedaluwarsa, Bentrok pembayaran |
 | `complaints.category` | `facility_mismatch`, `damage`, `cleanliness`, `security`, `other` | Fasilitas tidak sesuai, Kerusakan, Kebersihan, Keamanan, Lainnya |
 | `complaints.status` | `submitted`, `accepted`, `in_progress`, `resolved`, `confirmed` | Dikirim, Diterima, Diproses, Selesai, Dikonfirmasi |
 | `complaints.root_cause_category` | `normal_wear`, `tenant_misuse`, `quality_installation`, `external`, `other` | Usia/pemakaian wajar, Kesalahan pemakaian, Kualitas barang/pemasangan, Faktor eksternal, Lainnya |
@@ -108,7 +109,7 @@ Nilai enum disimpan dalam bahasa Inggris. Label bahasa Indonesia diatur di front
 - Nominal tagihan disalin dari harga saat tagihan terbit, jadi perubahan harga tidak mengubah tagihan lama.
 - `users` punya kolom tambahan `failed_login_attempts` dan `locked_until` untuk aturan kunci akun di F-AUTH-01.
 - `occupancies` punya kolom tambahan `note` untuk catatan selisih harga saat pindah kamar (F-TEN-04).
-- Path foto di data demo hanya contoh. File aslinya diunggah lewat aplikasi ke disk privat.
+- Foto diunggah lewat aplikasi ke disk privat; path-nya tidak pernah dikirim ke klien.
 
 ## Menjalankan queue dan scheduler
 
@@ -208,11 +209,11 @@ routes/
 
 ### Cara membuat token untuk pengujian
 
-Endpoint login baru ada pada Tugas 3. Sementara itu:
+Login lewat `POST /api/v1/auth/login`. Untuk token cepat dari tinker (contoh memakai akun pemilik bawaan; ganti nomor bila `OWNER_PHONE` diubah):
 
 ```bash
 php artisan tinker
->>> $u = App\Models\User::where('phone', '081311110001')->first();
+>>> $u = App\Models\User::where('phone', '081200000001')->first();
 >>> echo $u->createToken('manual')->plainTextToken;
 ```
 

@@ -92,7 +92,7 @@ export default function OwnerTenantsPage() {
     setDrawerOpen(mode);
 
     if (mode === 'checkout') {
-      setCheckoutForm({ end_date: todayLocal() });
+      setCheckoutForm({ end_date: todayLocal(), credit_action: '' });
     }
   };
 
@@ -108,6 +108,7 @@ export default function OwnerTenantsPage() {
 
   const [checkoutForm, setCheckoutForm] = useState({
     end_date: todayLocal(),
+    credit_action: '',
   });
 
   const fetchData = useCallback(async () => {
@@ -225,6 +226,7 @@ export default function OwnerTenantsPage() {
     try {
       await api.post(`/owner/occupancies/${selectedOcc.id}/checkout`, {
         end_date: checkoutForm.end_date,
+        ...(checkoutForm.credit_action && { credit_action: checkoutForm.credit_action }),
       });
       await fetchData();
       closeDrawer();
@@ -284,6 +286,18 @@ export default function OwnerTenantsPage() {
       notify(response.data?.message || 'Reservasi dibatalkan dan kamar kembali tersedia.');
     } catch (err) {
       notify(err?.response?.data?.message || 'Gagal membatalkan reservasi.');
+    }
+  };
+
+  const resolveConflict = async (reservation) => {
+    if (!window.confirm(`Tutup konflik pembayaran ${reservation.guest_name}? Lakukan setelah DP Rp500.000 dikembalikan ke calon penyewa.`)) return;
+
+    try {
+      const response = await api.post(`/owner/reservations/${reservation.id}/resolve-conflict`);
+      await fetchData();
+      notify(response.data?.message || 'Konflik pembayaran ditutup.');
+    } catch (err) {
+      notify(err?.response?.data?.message || 'Gagal menutup konflik pembayaran.');
     }
   };
 
@@ -366,6 +380,13 @@ export default function OwnerTenantsPage() {
                       </button>
                       <button type="button" onClick={() => cancelReservation(reservation)} className={btn.secondary}>
                         Batalkan (DP hangus)
+                      </button>
+                    </div>
+                  )}
+                  {reservation.status === 'payment_conflict' && (
+                    <div className="flex flex-wrap gap-2">
+                      <button type="button" onClick={() => resolveConflict(reservation)} className={btn.secondary}>
+                        Tandai DP sudah dikembalikan
                       </button>
                     </div>
                   )}
@@ -679,8 +700,8 @@ export default function OwnerTenantsPage() {
               <legend className="text-[14px] font-semibold text-[#112A1C] mb-3">Kamar dan masa sewa</legend>
               {selectedReservation ? (
                 <div className="rounded-xl border border-[#CFE0D4] bg-[#F0F7F2] p-4 text-[13px] text-[#14532D]">
-                  <p className="font-semibold">Kamar {selectedReservation.room?.number} Â· {selectedReservation.period_months} bulan</p>
-                  <p className="mt-1">Tanggal masuk: {formatDate(selectedReservation.start_date)} Â· DP reservasi: Rp500.000</p>
+                  <p className="font-semibold">Kamar {selectedReservation.room?.number} · {selectedReservation.period_months} bulan</p>
+                  <p className="mt-1">Tanggal masuk: {formatDate(selectedReservation.start_date)} · DP reservasi: Rp500.000</p>
                   <p className="mt-1 text-[12px]">DP langsung memotong tagihan pertama. Kalau DP lebih besar, sisanya jadi saldo untuk tagihan berikutnya.</p>
                 </div>
               ) : vacantRooms.length === 0 ? (
@@ -695,7 +716,7 @@ export default function OwnerTenantsPage() {
                       onChange={(e) => setOnboardForm({ ...onboardForm, room_id: e.target.value })} className={field.input}>
                       {vacantRooms.map((r) => (
                         <option key={r.id} value={r.id}>
-                          {r.number}{r.room_type?.name ? ` Â· ${r.room_type.name}` : ''}
+                          {r.number}{r.room_type?.name ? ` · ${r.room_type.name}` : ''}
                         </option>
                       ))}
                     </select>
@@ -724,7 +745,7 @@ export default function OwnerTenantsPage() {
       {drawerOpen === 'move' && selectedOcc && (
         <Modal
           title="Pindah kamar"
-          subtitle={`${selectedOcc.user?.name || selectedOcc.tenant_name} Â· sekarang di kamar ${selectedOcc.room?.number || '-'}`}
+          subtitle={`${selectedOcc.user?.name || selectedOcc.tenant_name} · sekarang di kamar ${selectedOcc.room?.number || '-'}`}
           dismissible={!moveForm.note.trim()}
           error={formError}
           onClose={() => closeDrawer()}
@@ -752,7 +773,7 @@ export default function OwnerTenantsPage() {
                     onChange={(e) => setMoveForm({ ...moveForm, target_room_id: e.target.value })} className={field.input}>
                     {vacantRooms.map((r) => (
                       <option key={r.id} value={r.id}>
-                        {r.number}{r.room_type?.name ? ` Â· ${r.room_type.name}` : ''}
+                        {r.number}{r.room_type?.name ? ` · ${r.room_type.name}` : ''}
                       </option>
                     ))}
                   </select>
@@ -780,7 +801,7 @@ export default function OwnerTenantsPage() {
       {drawerOpen === 'checkout' && selectedOcc && (
         <Modal
           title="Akhiri sewa"
-          subtitle={`${selectedOcc.user?.name || selectedOcc.tenant_name} Â· kamar ${selectedOcc.room?.number || '-'}`}
+          subtitle={`${selectedOcc.user?.name || selectedOcc.tenant_name} · kamar ${selectedOcc.room?.number || '-'}`}
           error={formError}
           onClose={() => closeDrawer()}
           footer={
@@ -814,15 +835,20 @@ export default function OwnerTenantsPage() {
                 Saldo sewa tersisa: {formatRp(selectedOcc.rent_credit_balance)}
               </p>
               <p className="mt-1 text-xs text-[#5F6B63]">
-                DP reservasi sudah masuk ke saldo sewa, jadi tidak dicatat lagi sebagai deposit terpisah.
-                Sisa saldo diselesaikan dengan penyewa saat masa sewa berakhir.
+                DP reservasi masuk ke saldo sewa. Sisa saldo dicatat di riwayat deposit saat sewa diakhiri.
               </p>
             </div>
 
             {Number(selectedOcc.rent_credit_balance) > 0 && (
-              <p className="rounded-lg bg-[#FEF6E7] px-4 py-3 text-[13px] text-[#8A5300]">
-                Penyewa masih punya saldo sewa {formatRp(selectedOcc.rent_credit_balance)}. Saldo ini tidak hilang otomatis saat sewa diakhiri, jadi kembalikan atau selesaikan langsung dengan penyewa.
-              </p>
+              <div>
+                <label htmlFor="co-credit" className={field.label}>Sisa saldo sewa</label>
+                <select id="co-credit" required value={checkoutForm.credit_action}
+                  onChange={(e) => setCheckoutForm({ ...checkoutForm, credit_action: e.target.value })} className={field.input}>
+                  <option value="">Pilih tindakan</option>
+                  <option value="refund">Sudah dikembalikan ke penyewa</option>
+                  <option value="forfeit">Hangus (tidak dikembalikan)</option>
+                </select>
+              </div>
             )}
           </form>
         </Modal>

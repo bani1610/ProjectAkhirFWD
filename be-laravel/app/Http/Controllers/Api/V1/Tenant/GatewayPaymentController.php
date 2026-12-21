@@ -14,8 +14,6 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 
 /**
- * Pembuatan transaksi Snap untuk pembayaran tagihan (di luar MVP).
- *
  * Penyewa hanya dapat membuat transaksi untuk tagihannya sendiri.
  */
 class GatewayPaymentController extends Controller
@@ -68,9 +66,7 @@ class GatewayPaymentController extends Controller
                 'status' => Payment::STATUS_PENDING,
             ]);
 
-            // Membuka Snap belum berarti membayar: status tagihan tidak diubah
-            // sampai Midtrans mengonfirmasi. Tagihan lama yang terlanjur
-            // "menunggu verifikasi" karena Snap dikembalikan ke status tunggakan.
+            // Membuka Snap belum berarti membayar: tagihan yang terlanjur "menunggu verifikasi" kembali ke tunggakan.
             if ($invoice->status === Invoice::STATUS_PENDING) {
                 $invoice->update([
                     'status' => $invoice->due_date->lt(today())

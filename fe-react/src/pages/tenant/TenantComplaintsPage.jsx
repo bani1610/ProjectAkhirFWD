@@ -270,7 +270,6 @@ export default function TenantComplaintsPage() {
       )}
       <p role="status" className="sr-only">{liveMsg}</p>
 
-      {/* Formulir keluhan baru */}
       {showForm && (
         <section className="mt-6">
         <h2 className={`${headingFont} text-xl font-bold text-[#112A1C]`}>Keluhan baru</h2>
@@ -390,7 +389,6 @@ export default function TenantComplaintsPage() {
         </section>
       )}
 
-      {/* Riwayat keluhan */}
       {complaints.length === 0 ? (
         <div className="mt-6">
           <EmptyState
@@ -469,7 +467,6 @@ export default function TenantComplaintsPage() {
                   </div>
                 )}
 
-                {/* Diskusi dengan pemilik */}
                 <div className="mt-5">
                   <h3 className="text-sm font-semibold text-[#112A1C]">Diskusi dengan pemilik</h3>
                   {(c.comments || []).length > 0 && (

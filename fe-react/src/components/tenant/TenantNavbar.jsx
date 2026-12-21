@@ -43,7 +43,6 @@ export default function TenantNavbar({ occupancy, notifications = [], onMarkAllR
   return (
     <header className="sticky top-0 z-40 bg-[#F8F6F1]/90 backdrop-blur-md border-b border-[#E5E1D8]">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-        {/* Brand */}
         <NavLink to="/penghuni/dashboard" className={`inline-flex shrink-0 items-center gap-2.5 rounded-md group ${focusRing}`}>
           <span className="h-9 w-9 rounded-xl bg-gradient-to-br from-[#1B6B3A] to-[#0B331C] text-white flex items-center justify-center shadow-sm transition-transform group-hover:scale-105">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
@@ -83,9 +82,7 @@ export default function TenantNavbar({ occupancy, notifications = [], onMarkAllR
           ))}
         </nav>
 
-        {/* Right Actions */}
         <div className="flex items-center gap-2.5 relative" ref={notifRef}>
-          {/* Notification Bell */}
           <button
             ref={bellRef}
             type="button"
@@ -106,7 +103,6 @@ export default function TenantNavbar({ occupancy, notifications = [], onMarkAllR
             )}
           </button>
 
-          {/* Notification Dropdown */}
           {notifOpen && (
             <div className="absolute right-0 top-13 w-[min(20rem,calc(100vw-2rem))] sm:w-96 rounded-2xl bg-white border border-[#E5E1D8] shadow-xl p-4 z-50">
               <div className="flex items-center justify-between pb-2.5 border-b border-[#E5E1D8]">

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\Owner;
 
+use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
 use App\Http\Responses\ApiResponse;
 use App\Models\Occupancy;
@@ -302,9 +303,10 @@ class OccupancyManagementController extends Controller
         $validated = $request->validate([
             'end_date' => ['required', 'date_format:Y-m-d'],
             'note' => ['nullable', 'string'],
+            'credit_action' => ['nullable', 'in:refund,forfeit'],
         ]);
 
-        $result = DB::transaction(function () use ($occupancy, $validated) {
+        $result = DB::transaction(function () use ($occupancy, $validated, $request) {
             $current = Occupancy::whereKey($occupancy->id)
                 ->lockForUpdate()
                 ->firstOrFail();
@@ -321,10 +323,34 @@ class OccupancyManagementController extends Controller
                 ->lockForUpdate()
                 ->firstOrFail();
 
+            // Sisa saldo sewa harus diputuskan saat keluar, supaya uang penyewa tidak menggantung tanpa catatan.
+            $credit = (int) $current->rent_credit_balance;
+            if ($credit > 0) {
+                if (! isset($validated['credit_action'])) {
+                    throw new ApiException(
+                        'Penyewa masih punya saldo sewa. Pilih dikembalikan atau hangus sebelum mengakhiri sewa.',
+                        409,
+                        'CREDIT_BALANCE_REMAINING',
+                        [],
+                        ['rent_credit_balance' => $credit],
+                    );
+                }
+
+                $current->depositTransactions()->create([
+                    'type' => $validated['credit_action'] === 'refund' ? 'refunded' : 'forfeited',
+                    'amount' => $credit,
+                    'note' => 'Sisa saldo sewa saat penyewa keluar.',
+                    'recorded_by' => $request->user()->id,
+                    'transaction_date' => $validated['end_date'],
+                ]);
+                $current->rent_credit_balance = 0;
+            }
+
             $current->update([
                 'end_date' => $validated['end_date'],
                 'status' => Occupancy::STATUS_ENDED,
                 'note' => $validated['note'] ?? $current->note,
+                'rent_credit_balance' => $current->rent_credit_balance,
             ]);
 
             if ($room->status === Room::STATUS_OCCUPIED) {

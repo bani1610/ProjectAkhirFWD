@@ -72,12 +72,12 @@ Hal yang **sudah baik**: tidak ada secret yang ter-commit (`.env` tidak dilacak 
 
 ## 6.6 Pengujian
 
-Hasil dijalankan pada 16 Desember 2026 di branch `fix/audit-bug-sisa`:
+Hasil dijalankan ulang pada 21 Desember 2026 di branch `fix/audit-lanjutan-reservasi-checkout` (hasil lint masih dari 16 Desember, tidak dijalankan ulang):
 
 | Suite | Hasil | Perintah |
 |---|---|---|
-| Backend (PHPUnit, SQLite in-memory) | **164 lulus**, 731 assertion | `php artisan test` |
-| Frontend (Vitest) | **28 lulus**, 11 file | `pnpm test` |
+| Backend (PHPUnit, SQLite in-memory) | **187 lulus**, 802 assertion | `php artisan test` |
+| Frontend (Vitest) | **36 lulus**, 13 file | `pnpm test` |
 | Lint frontend | 0 error, 4 peringatan | `pnpm lint` |
 
 Sebaran tes backend ([be-laravel/tests/Feature](../../be-laravel/tests/Feature)):
@@ -95,7 +95,7 @@ Semua tes berupa feature test. Tidak ada folder `tests/Unit`. Helper bersama ada
 | `Console`, `Queue`, `Upload` | `SchedulerTest`, `QueueSetupTest`, `PhotoUploadTest` |
 | root | `CorsTest`, `QaRegressionTest` |
 
-Tes frontend mencakup `Login`, `OwnerBillsPage`, `OwnerComplaintsPage`, `OwnerNavbar`, `TenantBillsPage`, `TenantComplaintsPage`, `TenantDashboardPage`, `TenantRoomPage`, dan helper `format`, `notificationNavigation`, `landing/content`.
+Tes frontend mencakup `Login`, `OwnerBillsPage`, `OwnerComplaintsPage`, `OwnerNavbar`, `TenantBillsPage`, `TenantComplaintsPage`, `TenantDashboardPage`, `TenantRoomPage`, dan helper `format`, `receipt`, `notificationNavigation`, `landing/content`.
 
 ### CI ([.github/workflows](../../.github/workflows))
 
@@ -108,7 +108,7 @@ Tes frontend mencakup `Login`, `OwnerBillsPage`, `OwnerComplaintsPage`, `OwnerNa
 ## Temuan
 
 1. Fondasi keamanan sudah baik untuk aplikasi skala satu kost. Risiko terbesar justru ada di **fitur di luar MVP** (S1, reservasi publik).
-2. **CI frontend tidak menjalankan tes.** 28 tes Vitest tidak menjaga PR.
+2. **CI frontend tidak menjalankan tes.** 31 tes Vitest tidak menjaga PR.
 3. Belum ada tes end-to-end (browser) dan belum ada tes beban.
 
 ## Rekomendasi

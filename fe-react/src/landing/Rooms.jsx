@@ -99,9 +99,7 @@ export function RoomList({ rooms, types, filter, setFilter, priceOf, error, onRe
           room={selectedRoom}
           periodMonths={filter.months}
           onClose={() => setSelectedRoom(null)}
-          onReserved={(roomId) => {
-            onReserved?.(roomId)
-          }}
+          onReserved={onReserved}
         />
       )}
     </section>

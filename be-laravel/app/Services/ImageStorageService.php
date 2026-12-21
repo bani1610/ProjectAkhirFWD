@@ -2,13 +2,13 @@
 
 namespace App\Services;
 
+use App\Exceptions\ApiException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Intervention\Image\Drivers\Gd\Driver;
 use Intervention\Image\ImageManager;
-use RuntimeException;
 
 /**
  * Penyimpanan berkas privat (API Specification 9).
@@ -36,7 +36,7 @@ class ImageStorageService
         try {
             $image = $manager->read($file->getRealPath());
         } catch (\Throwable) {
-            throw new RuntimeException('Berkas gambar tidak dapat dibaca.');
+            throw ApiException::unprocessable('Berkas gambar rusak atau tidak dapat dibaca.', 'INVALID_IMAGE');
         }
 
         // Sisi terpanjang dibatasi agar ukuran berkas dan waktu muat wajar.

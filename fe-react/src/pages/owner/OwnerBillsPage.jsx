@@ -347,7 +347,6 @@ export default function OwnerBillsPage() {
         </div>
       </section>
 
-      {/* Dialog verifikasi transfer */}
       {drawerOpen === 'verify' && selectedInv && (
         <Modal bare size="md" title="Verifikasi bukti transfer" onClose={() => closeDrawer()} dismissible={!(verifyForm.decision === 'rejected' && verifyForm.reject_reason.trim())} error={formError}>
           <form onSubmit={handleVerifySubmit} className="flex flex-1 flex-col">
@@ -431,7 +430,6 @@ export default function OwnerBillsPage() {
         </Modal>
       )}
 
-      {/* Dialog pembayaran tunai */}
       {drawerOpen === 'cash' && (
         <Modal bare size="md" title="Catat pembayaran tunai" onClose={() => closeDrawer()} error={formError}>
           <form onSubmit={handleCashSubmit} className="flex flex-1 flex-col">

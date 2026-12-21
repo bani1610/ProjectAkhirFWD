@@ -35,7 +35,6 @@ class PhotoUploadTest extends TestCase
         return UploadedFile::fake()->image($name, 1200, 900);
     }
 
-    // ----------------------------------------------------------- foto penyewa
 
     public function test_pemilik_mengunggah_foto_penyewa(): void
     {
@@ -106,6 +105,18 @@ class PhotoUploadTest extends TestCase
         ])->assertStatus(422)->assertJsonValidationErrors('photo');
     }
 
+    public function test_gambar_rusak_ditolak_422_bukan_500(): void
+    {
+        $tenant = $this->makeTenant();
+        Sanctum::actingAs($this->owner, ['owner']);
+
+        $rusak = UploadedFile::fake()->createWithContent('rusak.png', "\x89PNG\r\n\x1a\n".str_repeat('x', 64));
+
+        $this->postJson('/api/v1/owner/tenants/'.$tenant->id.'/photo', ['photo' => $rusak])
+            ->assertStatus(422)
+            ->assertJsonPath('code', 'INVALID_IMAGE');
+    }
+
     public function test_penyewa_tidak_bisa_mengunggah_foto_penyewa(): void
     {
         $tenant = $this->makeTenant();
@@ -117,7 +128,6 @@ class PhotoUploadTest extends TestCase
         ])->assertStatus(403);
     }
 
-    // ------------------------------------------------- foto fasilitas kamar
 
     public function test_pemilik_mengunggah_foto_kondisi_awal_fasilitas(): void
     {
@@ -163,7 +173,6 @@ class PhotoUploadTest extends TestCase
         )->assertStatus(404);
     }
 
-    // ------------------------------------------------------- URL bertanda tangan
 
     public function test_url_bertanda_tangan_dapat_mengunduh_berkas(): void
     {
