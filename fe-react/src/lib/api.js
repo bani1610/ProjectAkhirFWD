@@ -66,6 +66,14 @@ export async function openFile(url, filename) {
     setTimeout(() => URL.revokeObjectURL(href), 60_000);
   } catch (err) {
     tab?.close();
+    // Dengan responseType blob, badan galat dari server ikut menjadi Blob; bacakan agar pesannya terbaca.
+    if (err.response?.data instanceof Blob) {
+      try {
+        err.response.data = JSON.parse(await err.response.data.text());
+      } catch {
+        // Bukan JSON: biarkan apa adanya.
+      }
+    }
     throw err;
   }
 }

@@ -109,9 +109,11 @@ export default function TenantBillsPage() {
     notify('info', `Mengunduh kuitansi ${inv.number}…`);
     openFile(`/tenant/payments/${payment.id}/receipt`, `Kuitansi_${inv.number}.pdf`)
       .then(() => notify('success', `Kuitansi ${inv.number} berhasil diunduh.`))
-      .catch(() =>
-        notify('error', `Kuitansi ${inv.number} belum dapat diunduh. Periksa koneksi, lalu coba lagi.`)
-      );
+      .catch((err) => {
+        const status = err?.response?.status;
+        const detail = getSafeApiError(err, '') || (status ? `Server menjawab kode ${status}.` : 'Server tidak merespons; periksa koneksi.');
+        notify('error', `Kuitansi ${inv.number} belum dapat diunduh. ${detail}`);
+      });
   };
 
   const reloadInvoices = () =>
