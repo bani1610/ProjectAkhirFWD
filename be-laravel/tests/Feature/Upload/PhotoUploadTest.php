@@ -105,6 +105,18 @@ class PhotoUploadTest extends TestCase
             'photo' => UploadedFile::fake()->create('dokumen.pdf', 100, 'application/pdf'),
         ])->assertStatus(422)->assertJsonValidationErrors('photo');
     }
+    public function test_gambar_rusak_ditolak_422_bukan_500(): void
+    {
+        $tenant = $this->makeTenant();
+        Sanctum::actingAs($this->owner, ['owner']);
+
+        $rusak = UploadedFile::fake()->createWithContent('rusak.png', "\x89PNG\r\n\x1a\n".str_repeat('x', 64));
+
+        $this->postJson('/api/v1/owner/tenants/'.$tenant->id.'/photo', ['photo' => $rusak])
+            ->assertStatus(422)
+            ->assertJsonPath('code', 'INVALID_IMAGE');
+    }
+
 
     public function test_penyewa_tidak_bisa_mengunggah_foto_penyewa(): void
     {
