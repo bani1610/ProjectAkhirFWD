@@ -54,11 +54,29 @@ export default function RoomReservationModal({ room, periodMonths, onClose, onRe
     setMessage(text)
   }
 
-  // Menutup tidak boleh membuang isian atau jalur pembayaran tanpa bertanya.
-  const dismiss = () => {
+  // Melepas kamar yang ditahan; true bila kamar sudah kosong lagi.
+  // Server menolak (409) bila Midtrans sudah punya transaksi, jadi pembayaran yang berjalan tidak ikut batal.
+  const releaseHold = async (data) => {
+    try {
+      await api.post(`/reservations/${data.booking_code}/release`)
+    } catch {
+      return false
+    }
+    setBooking(null)
+    setBookedForm(null)
+    onReserved(room.id, 'vacant')
+    return true
+  }
+
+  // Menutup tidak boleh membuang isian tanpa bertanya; kamar yang belum dibayar dilepas lagi.
+  const dismiss = async () => {
     if (busy || verifying) return
-    if (unpaidHold && !window.confirm(`Tutup sebelum DP dibayar? Kamar tetap ditahan sampai ${holdUntil(booking)}, tetapi halaman pembayaran tidak bisa dibuka lagi dari sini.`)) return
-    if (dirty && !window.confirm('Tutup formulir reservasi? Data yang sudah diisi akan hilang.')) return
+    if (unpaidHold) {
+      setBusy(true)
+      const released = await releaseHold(booking)
+      setBusy(false)
+      if (!released && !window.confirm(`Pembayaran sudah dimulai, jadi kamar tetap ditahan sampai ${holdUntil(booking)}. Tutup jendela ini?`)) return
+    } else if (dirty && !window.confirm('Tutup formulir reservasi? Data yang sudah diisi akan hilang.')) return
     onClose()
   }
 
@@ -132,13 +150,15 @@ export default function RoomReservationModal({ room, periodMonths, onClose, onRe
         setSnapOpen(false)
         say('info', `Pembayaran belum selesai. Ikuti petunjuk pembayaran yang kamu terima sebelum ${holdUntil(data)}. Setelah DP masuk, pemilik menghubungimu lewat WhatsApp.`)
       },
-      onError: () => {
+      onError: async () => {
         setSnapOpen(false)
-        say('error', `Pembayaran belum berhasil. Kamar masih ditahan untukmu sampai ${holdUntil(data)}. Tekan Lanjutkan pembayaran untuk mencoba lagi.`)
+        if (await releaseHold(data)) say('error', 'Pembayaran belum berhasil dan kamar dilepas lagi. Tekan Bayar DP untuk mencoba lagi.')
+        else say('error', `Pembayaran belum berhasil. Kamar masih ditahan untukmu sampai ${holdUntil(data)}. Tekan Lanjutkan pembayaran untuk mencoba lagi.`)
       },
-      onClose: () => {
+      onClose: async () => {
         setSnapOpen(false)
-        say('info', `Pembayaran belum selesai. Kamar ditahan untukmu sampai ${holdUntil(data)}. Tekan Lanjutkan pembayaran untuk membayar DP.`)
+        if (await releaseHold(data)) say('info', 'Pembayaran dibatalkan dan kamar dilepas lagi. Tekan Bayar DP bila ingin melanjutkan.')
+        else say('info', `Pembayaran belum selesai. Kamar ditahan untukmu sampai ${holdUntil(data)}. Tekan Lanjutkan pembayaran untuk membayar DP.`)
       },
     })
   }

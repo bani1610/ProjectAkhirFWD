@@ -46,9 +46,9 @@ export default function Landing() {
           setFilter={setFilter}
           priceOf={priceOf}
           error={error}
-          onReserved={(roomId) => setData((current) => ({
+          onReserved={(roomId, status = 'reserved') => setData((current) => ({
             ...current,
-            rooms: current.rooms?.map((room) => room.id === roomId ? { ...room, status: 'reserved' } : room),
+            rooms: current.rooms?.map((room) => room.id === roomId ? { ...room, status } : room),
           }))}
         />
         <Pricing loading={loading} types={types} vacantByType={vacantCountByType} onSelectType={selectType} />
