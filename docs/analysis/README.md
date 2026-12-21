@@ -2,9 +2,10 @@
 
 | | |
 |---|---|
-| Tanggal analisis | 16 Desember 2026 (diperbarui 18 Desember 2026, lihat catatan di bawah) |
+| Tanggal analisis | 16 Desember 2026 (diperbarui 18 dan 21 Desember 2026, lihat catatan di bawah) |
 | Kode yang dianalisis | branch `fix/audit-bug-sisa` (dari `origin/main` `f19243d` + perbaikan BUG-2 s.d. BUG-5, pembatasan reservasi, dan penghapusan unggah bukti transfer) |
 | Pembaruan 18 Des | Diselaraskan dengan branch `fix/rollback-unique-tagihan`: cek nomor HP terdaftar saat reservasi (`check-phone`, 409 `PHONE_ALREADY_REGISTERED`), pelepasan reservasi (`release`), akun mantan penyewa dipakai ulang, koreksi nomor HP oleh pemilik saat penempatan, kuitansi dari pembayaran pelunasan dengan rincian DP, dan penghapusan rekening bank dari pengaturan. Yang dihitung ulang: jumlah endpoint (98) dan tes (173 backend, 31 frontend). Angka dan bagian lain tidak dibaca ulang. |
+| Pembaruan 21 Des | Branch `fix/audit-lanjutan-reservasi-checkout`: endpoint `POST /owner/reservations/{id}/resolve-conflict` untuk menutup reservasi `payment_conflict`, checkout yang mewajibkan `credit_action` bila saldo sewa tersisa (409 `CREDIT_BALANCE_REMAINING`), dan gambar rusak ditolak 422 `INVALID_IMAGE`. Yang dihitung ulang: jumlah endpoint (99), tes (185 backend, 31 frontend), dan pola pemanggilan frontend (68). Narasi `payment_conflict` dan checkout di 03, daftar kode error di 05, dan pelepasan kamar saat pembayaran Snap dibatalkan juga sudah disesuaikan. |
 | Cara | Membaca kode backend, frontend, migrasi, route, dan workflow CI; menjalankan seluruh tes; mencocokkan pemanggilan API frontend dengan route backend |
 | Tidak mengubah | Kode aplikasi. Dokumen ini hanya menambah file di `docs/analysis/` |
 
@@ -18,7 +19,7 @@ KostKuy adalah aplikasi pengelolaan **satu kost**: pemilik mengelola kamar, fasi
 | 02 | [Database](02-database.md) | ERD, kebijakan FK, unique/index, konvensi data, evolusi skema |
 | 03 | [Proses bisnis](03-proses-bisnis.md) | Aktor, matriks hak akses, aturan bisnis per modul, diagram status |
 | 04 | [Alur](04-alur.md) | Rute frontend, user flow per role, sequence diagram proses utama, scheduler |
-| 05 | [API](05-api.md) | 98 endpoint, format respons, kode error, cross-check FE↔BE |
+| 05 | [API](05-api.md) | 99 endpoint, format respons, kode error, cross-check FE↔BE |
 | 06 | [Keamanan & kualitas](06-keamanan-kualitas.md) | Auth, otorisasi, temuan keamanan, kualitas kode, tes, CI, rekomendasi |
 
 Dokumen terkait yang sudah ada sebelumnya: [PRD v1.2](../PRD_KostKuy_v1.2_Revisi_Lengkap.md), [SRS v2.0](../SRS_KostKuy_v2.0_Revisi_Selaras_PRD_v1.2.md), [SDD v1.0](../System_Design_Document_KostKuy_v1.0.md), [API Spec v1.0](../API_Specification_KostKuy_v1.0.md), [Audit 15 Des](../Audit_Kesesuaian_PRD_SRS_KostKuy_2026-12-15.md).
@@ -41,11 +42,11 @@ flowchart LR
 
 | | |
 |---|---|
-| Endpoint API | 98 |
+| Endpoint API | 99 |
 | Tabel domain | 19 (+ tabel bawaan Laravel) |
 | Model / Service / Policy | 19 / 11 / 3 |
 | Halaman frontend | 2 auth + 5 penyewa + 8 pemilik + landing |
-| Tes | Backend 173 lulus, frontend 31 lulus |
+| Tes | Backend 185 lulus, frontend 31 lulus |
 
 ## Temuan utama (lintas dokumen)
 
@@ -64,8 +65,8 @@ flowchart LR
 
 | Pasangan | Hasil |
 |---|---|
-| Frontend → route backend | Semua 67 pola pemanggilan + pemanggilan via variabel cocok dengan route yang ada |
-| Route → controller | Dibaca dari `routes/api/v1/*.php`, jumlahnya cocok dengan `php artisan route:list` (98) |
+| Frontend → route backend | Semua 68 pola pemanggilan + pemanggilan via variabel cocok dengan route yang ada |
+| Route → controller | Dibaca dari `routes/api/v1/*.php`, jumlahnya cocok dengan `php artisan route:list` (99) |
 | Model ↔ migrasi | Relasi Eloquent cocok dengan FK di migrasi. Kolom virtual `active_period_start` disembunyikan dari API |
 | Status di kode ↔ enum DB | Konstanta `STATUS_*` cocok dengan enum migrasi terakhir (termasuk `reserved`, `gateway`, `rent_credit`) |
 | Kode ↔ PRD/SRS | Tidak diulang di sini. Lihat [audit 15 Des](../Audit_Kesesuaian_PRD_SRS_KostKuy_2026-12-15.md) |

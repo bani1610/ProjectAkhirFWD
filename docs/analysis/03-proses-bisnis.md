@@ -83,7 +83,7 @@ flowchart TD
 | Penempatan hanya ke kamar `vacant` (tanpa reservasi) atau `reserved` (dari reservasi) | `OccupancyManagementController::store` |
 | Penyewa lama yang ditempatkan ulang harus aktif dan tidak punya hunian aktif | idem |
 | Pindah kamar: tanggal tidak boleh sebelum mulai hunian lama, kamar tujuan harus `vacant`, kredit sewa ikut pindah, hunian lama menjadi `moved` | `::move` |
-| Checkout: tanggal keluar ≥ tanggal mulai, hunian menjadi `ended`, kamar menjadi `vacant`, **akun penyewa dinonaktifkan + token dicabut** | `::checkout` |
+| Checkout: tanggal keluar ≥ tanggal mulai, hunian menjadi `ended`, kamar menjadi `vacant`, **akun penyewa dinonaktifkan + token dicabut**. Bila masih ada saldo kredit sewa, checkout ditolak (409 `CREDIT_BALANCE_REMAINING`) sampai pemilik memilih `credit_action`: `refund` atau `forfeit`. Pilihan itu dicatat sebagai transaksi `refunded` atau `forfeited` di riwayat deposit dan saldo menjadi 0 | `::checkout` |
 | Status kamar tidak bisa diubah manual saat masih dihuni | [RoomOccupancyStatusTest](../../be-laravel/tests/Feature/Api/V1/Owner/RoomOccupancyStatusTest.php) |
 
 ### Tagihan
@@ -116,10 +116,10 @@ flowchart TD
 |---|---|
 | Tamu: nama, HP `08` + 8–13 digit, periode 1/6/12, mulai ≥ hari ini. Limiter `reservations`: 3/menit + 10/jam per IP. Satu nomor HP hanya boleh punya satu reservasi `pending_payment` | `ReservationController::store` |
 | Nomor HP yang sudah jadi akun ditolak sebelum kamar dikunci dan sebelum Midtrans dipanggil (409 `PHONE_ALREADY_REGISTERED`), karena pembuatan akun akan gagal setelah DP dibayar. Pengecualian: mantan penyewa (akun aktif, tanpa hunian aktif) dengan nama yang sama, huruf besar/kecil diabaikan. Cek yang sama tersedia sebagai `GET /reservations/check-phone` saat kolom diisi, dibatasi 20/menit per IP | `ReservationController::phoneTaken`, `User::returningTenant` |
-| Tamu boleh mengubah nama, nomor HP, dan tanggal masuk sampai DP dibayar. Frontend melepas reservasi lama (`POST /reservations/{code}/release`, ditolak bila Midtrans sudah punya transaksinya) lalu membuat yang baru | `ReservationController::release` |
+| Tamu boleh mengubah nama, nomor HP, dan tanggal masuk sampai DP dibayar. Frontend melepas reservasi lama (`POST /reservations/{code}/release`, ditolak bila Midtrans sudah punya transaksinya) lalu membuat yang baru. Pelepasan yang sama dipanggil saat jendela Snap ditutup tanpa bayar, saat Snap melaporkan gagal, dan saat tamu menutup modal sebelum DP dibayar, jadi kamar kembali `vacant` tanpa menunggu batas waktu. Bila Midtrans sudah punya transaksi (mis. VA dibuat), pelepasan ditolak dan kamar tetap ditahan | `ReservationController::release`, [RoomReservationModal.jsx](../../fe-react/src/landing/RoomReservationModal.jsx) |
 | Kamar harus `vacant` dan dikunci menjadi `reserved`. DP tetap Rp500.000 | [Reservation::DP_AMOUNT](../../be-laravel/app/Models/Reservation.php) |
-| Masa tahan dan batas bayar DP `RESERVATION_HOLD_MINUTES` (default 30). Lewat batas → `expired`, kamar dilepas (scheduler tiap menit) | [ReservationService.php](../../be-laravel/app/Services/ReservationService.php) |
-| DP yang masuk setelah reservasi tidak aktif atau kamar sudah tidak `reserved` → `payment_conflict` (perlu ditangani manual) | [MidtransReconciler.php](../../be-laravel/app/Services/Gateway/MidtransReconciler.php) |
+| Masa tahan dan batas bayar DP `RESERVATION_HOLD_MINUTES` (default 30). Lewat batas → `expired`, kamar dilepas (scheduler tiap menit). Batas ini jaring pengaman, misalnya saat tab ditutup paksa atau pembayaran VA tidak diselesaikan | [ReservationService.php](../../be-laravel/app/Services/ReservationService.php) |
+| DP yang masuk setelah reservasi tidak aktif atau kamar sudah tidak `reserved` → `payment_conflict`. Pemilik menutupnya setelah DP dikembalikan manual lewat `POST /owner/reservations/{id}/resolve-conflict` (kamar tidak diubah) | [MidtransReconciler.php](../../be-laravel/app/Services/Gateway/MidtransReconciler.php) |
 | Pemilik membatalkan reservasi: kalau DP sudah dibayar, **DP hangus** | `ReservationController::cancel` |
 | Saat ditempatkan, DP menjadi `rent_credit_balance` dan memotong tagihan pertama | `OccupancyManagementController::store` |
 | Penempatan dari reservasi untuk penyewa baru: nama dikunci dari pemesan, nomor HP boleh dikoreksi pemilik dan disimpan ke reservasi. Untuk mantan penyewa yang cocok, akun lama dipakai ulang dan tidak ada akun baru | `OccupancyManagementController::store` |
@@ -233,7 +233,7 @@ stateDiagram-v2
 
 1. **Lingkup kode lebih luas dari PRD/SRS**: reservasi + DP, Midtrans, landing page, dan kredit sewa. Lihat [audit 15 Des](../Audit_Kesesuaian_PRD_SRS_KostKuy_2026-12-15.md) §1–4.
 2. **Kebijakan DP hangus** saat pemilik membatalkan reservasi berbayar hanya ada di pesan respons API, tidak ada di PRD/SRS.
-3. **Reservasi `payment_conflict` diselesaikan manual.** Uang sudah diterima Midtrans, tetapi reservasinya tidak aktif. Backend hanya menulis `Log::error` tanpa notifikasi ke pemilik ([MidtransReconciler::markReservationPaid](../../be-laravel/app/Services/Gateway/MidtransReconciler.php)). Di UI, reservasi ini diberi label "Perlu tindak lanjut" dan pemilik diminta menghubungi calon penyewa ([OwnerTenantsPage.jsx](../../fe-react/src/pages/owner/OwnerTenantsPage.jsx)). Belum ada aksi pengembalian dana di sistem.
+3. **Reservasi `payment_conflict` diselesaikan manual.** Uang sudah diterima Midtrans, tetapi reservasinya tidak aktif. Backend hanya menulis `Log::error` tanpa notifikasi ke pemilik ([MidtransReconciler::markReservationPaid](../../be-laravel/app/Services/Gateway/MidtransReconciler.php)). Di UI, reservasi ini diberi label "Perlu tindak lanjut" dan pemilik diminta menghubungi calon penyewa ([OwnerTenantsPage.jsx](../../fe-react/src/pages/owner/OwnerTenantsPage.jsx)). Pemilik menutup reservasi ini lewat tombol "Tandai DP sudah dikembalikan" (`POST /owner/reservations/{id}/resolve-conflict`, status menjadi `cancelled`, kamar tidak diubah). Sistem tidak memindahkan dana dan tidak menyimpan catatan pengembalian, hanya siapa yang menutupnya (`cancelled_by`).
 4. Penyewa yang sudah checkout tidak bisa login untuk melihat atau melunasi tunggakan. Pemilik harus mengaktifkan akunnya dulu.
 5. Kunci periode H-15 (penyewa tidak boleh mengganti paket mendekati jatuh tempo) belum diterapkan.
 

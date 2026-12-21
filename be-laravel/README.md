@@ -51,9 +51,9 @@ Seeder hanya membuat data master (tipe kamar, kamar, fasilitas, pengaturan) dan 
 
 | Role | Nama | No. HP | Password |
 | --- | --- | --- | --- |
-| Pemilik | `OWNER_NAME` (bawaan: Pemilik KostKuy) | `OWNER_PHONE` (bawaan: 081200000001) | `OWNER_PASSWORD` (bawaan di `.env.example`: `password`) |
+| Pemilik | `OWNER_NAME` (bawaan: Pemilik KostKuy) | `OWNER_PHONE` (bawaan: 081200000001) | `OWNER_PASSWORD` (isi sendiri di `.env`; `.env.example` hanya berisi nilai contoh) |
 
-Di produksi seeder menolak `OWNER_PASSWORD` yang kosong atau `password`, dan pemilik wajib mengganti password saat login pertama. Seed ulang tidak menimpa akun pemilik yang sudah ada.
+Di produksi seeder menolak `OWNER_PASSWORD` yang kosong atau masih nilai contoh dari `.env.example`, dan pemilik wajib mengganti password saat login pertama. Seed ulang tidak menimpa akun pemilik yang sudah ada.
 
 ## Struktur database
 

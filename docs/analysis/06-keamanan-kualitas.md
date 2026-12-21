@@ -72,11 +72,11 @@ Hal yang **sudah baik**: tidak ada secret yang ter-commit (`.env` tidak dilacak 
 
 ## 6.6 Pengujian
 
-Hasil dijalankan ulang pada 18 Desember 2026 di branch `fix/rollback-unique-tagihan` (hasil lint masih dari 16 Desember, tidak dijalankan ulang):
+Hasil dijalankan ulang pada 21 Desember 2026 di branch `fix/audit-lanjutan-reservasi-checkout` (hasil lint masih dari 16 Desember, tidak dijalankan ulang):
 
 | Suite | Hasil | Perintah |
 |---|---|---|
-| Backend (PHPUnit, SQLite in-memory) | **173 lulus**, 759 assertion | `php artisan test` |
+| Backend (PHPUnit, SQLite in-memory) | **185 lulus**, 797 assertion | `php artisan test` |
 | Frontend (Vitest) | **31 lulus**, 12 file | `pnpm test` |
 | Lint frontend | 0 error, 4 peringatan | `pnpm lint` |
 
