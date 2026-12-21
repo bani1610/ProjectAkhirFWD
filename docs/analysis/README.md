@@ -5,7 +5,7 @@
 | Tanggal analisis | 16 Desember 2026 (diperbarui 18 dan 21 Desember 2026, lihat catatan di bawah) |
 | Kode yang dianalisis | branch `fix/audit-bug-sisa` (dari `origin/main` `f19243d` + perbaikan BUG-2 s.d. BUG-5, pembatasan reservasi, dan penghapusan unggah bukti transfer) |
 | Pembaruan 18 Des | Diselaraskan dengan branch `fix/rollback-unique-tagihan`: cek nomor HP terdaftar saat reservasi (`check-phone`, 409 `PHONE_ALREADY_REGISTERED`), pelepasan reservasi (`release`), akun mantan penyewa dipakai ulang, koreksi nomor HP oleh pemilik saat penempatan, kuitansi dari pembayaran pelunasan dengan rincian DP, dan penghapusan rekening bank dari pengaturan. Yang dihitung ulang: jumlah endpoint (98) dan tes (173 backend, 31 frontend). Angka dan bagian lain tidak dibaca ulang. |
-| Pembaruan 21 Des | Branch `fix/audit-lanjutan-reservasi-checkout`: endpoint `POST /owner/reservations/{id}/resolve-conflict` untuk menutup reservasi `payment_conflict`, checkout yang mewajibkan `credit_action` bila saldo sewa tersisa (409 `CREDIT_BALANCE_REMAINING`), dan gambar rusak ditolak 422 `INVALID_IMAGE`. Yang dihitung ulang: jumlah endpoint (99), tes (187 backend, 36 frontend), dan pola pemanggilan frontend (68). Narasi `payment_conflict` dan checkout di 03, daftar kode error di 05, dan pelepasan kamar saat pembayaran Snap dibatalkan juga sudah disesuaikan. |
+| Pembaruan 21 Des | Branch `fix/audit-lanjutan-reservasi-checkout`: endpoint `POST /owner/reservations/{id}/resolve-conflict` untuk menutup reservasi `payment_conflict`, checkout yang mewajibkan `credit_action` bila saldo sewa tersisa (409 `CREDIT_BALANCE_REMAINING`), dan gambar rusak ditolak 422 `INVALID_IMAGE`. Yang dihitung ulang: jumlah endpoint (99), tes (188 backend, 36 frontend), dan pola pemanggilan frontend (68). Narasi `payment_conflict` dan checkout di 03, daftar kode error di 05, dan pelepasan kamar saat pembayaran Snap dibatalkan juga sudah disesuaikan. |
 | Cara | Membaca kode backend, frontend, migrasi, route, dan workflow CI; menjalankan seluruh tes; mencocokkan pemanggilan API frontend dengan route backend |
 | Tidak mengubah | Kode aplikasi. Dokumen ini hanya menambah file di `docs/analysis/` |
 
@@ -46,7 +46,7 @@ flowchart LR
 | Tabel domain | 19 (+ tabel bawaan Laravel) |
 | Model / Service / Policy | 19 / 11 / 3 |
 | Halaman frontend | 2 auth + 5 penyewa + 8 pemilik + landing |
-| Tes | Backend 187 lulus, frontend 36 lulus |
+| Tes | Backend 188 lulus, frontend 36 lulus |
 
 ## Temuan utama (lintas dokumen)
 

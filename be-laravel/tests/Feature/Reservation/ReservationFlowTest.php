@@ -181,6 +181,21 @@ class ReservationFlowTest extends TestCase
         $this->assertDatabaseHas('rooms', ['id' => $room->id, 'status' => Room::STATUS_VACANT]);
     }
 
+    public function test_release_berhasil_bila_kartu_ditolak_bank_dan_reservasi_sudah_berakhir(): void
+    {
+        Http::fake([
+            'app.sandbox.midtrans.com/snap/v1/transactions' => Http::response(['token' => 't', 'redirect_url' => 'https://x.test'], 201),
+            '*/status' => Http::response(['status_code' => '202', 'transaction_status' => 'deny', 'gross_amount' => '500000.00'], 200),
+        ]);
+        $room = $this->makeRoom('213', $this->makeRoomType());
+        $code = $this->postJson('/api/v1/reservations', $this->reservationPayload($room, '081234567844'))->json('data.booking_code');
+
+        $this->postJson("/api/v1/reservations/{$code}/release")->assertOk();
+
+        $this->assertDatabaseHas('reservations', ['booking_code' => $code, 'status' => Reservation::STATUS_EXPIRED]);
+        $this->assertDatabaseHas('rooms', ['id' => $room->id, 'status' => Room::STATUS_VACANT]);
+    }
+
     public function test_release_ditolak_bila_midtrans_sudah_punya_transaksi(): void
     {
         Http::fake([
