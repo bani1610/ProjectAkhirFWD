@@ -120,7 +120,7 @@ flowchart TD
 | Kamar harus `vacant` dan dikunci menjadi `reserved`. DP tetap Rp500.000 | [Reservation::DP_AMOUNT](../../be-laravel/app/Models/Reservation.php) |
 | Masa tahan dan batas bayar DP `RESERVATION_HOLD_MINUTES` (default 30). Lewat batas → `expired`, kamar dilepas (scheduler tiap menit). Batas ini jaring pengaman, misalnya saat tab ditutup paksa atau pembayaran VA tidak diselesaikan | [ReservationService.php](../../be-laravel/app/Services/ReservationService.php) |
 | DP yang masuk setelah reservasi tidak aktif atau kamar sudah tidak `reserved` → `payment_conflict`. Pemilik menutupnya setelah DP dikembalikan manual lewat `POST /owner/reservations/{id}/resolve-conflict` (kamar tidak diubah) | [MidtransReconciler.php](../../be-laravel/app/Services/Gateway/MidtransReconciler.php) |
-| Pemilik membatalkan reservasi: kalau DP sudah dibayar, **DP hangus** | `ReservationController::cancel` |
+| Pemilik membatalkan reservasi berbayar: wajib memilih `dp_action` = `refund` (DP dikembalikan) atau `forfeit` (DP hangus, `reason` wajib). Tanpa pilihan, API menjawab 422 `DP_ACTION_REQUIRED` dan reservasi tidak berubah. Pilihan dicatat di `dp_outcome` (`refunded`/`forfeited`) dan `cancel_reason`. Sistem tidak memindahkan dana | `ReservationController::cancel` |
 | Saat ditempatkan, DP menjadi `rent_credit_balance` dan memotong tagihan pertama | `OccupancyManagementController::store` |
 | Penempatan dari reservasi untuk penyewa baru: nama dikunci dari pemesan, nomor HP boleh dikoreksi pemilik dan disimpan ke reservasi. Untuk mantan penyewa yang cocok, akun lama dipakai ulang dan tidak ada akun baru | `OccupancyManagementController::store` |
 
@@ -212,7 +212,7 @@ stateDiagram-v2
     pending_payment --> expired: lewat expires_at / Snap gagal
     pending_payment --> cancelled: pemilik batalkan
     paid --> placed: pemilik tempatkan
-    paid --> cancelled: pemilik batalkan (DP hangus)
+    paid --> cancelled: pemilik batalkan (pilih refund atau forfeit)
     expired --> payment_conflict: DP masuk terlambat
     cancelled --> payment_conflict: DP masuk terlambat
 ```
@@ -232,7 +232,7 @@ stateDiagram-v2
 ## Temuan
 
 1. **Lingkup kode lebih luas dari PRD/SRS**: reservasi + DP, Midtrans, landing page, dan kredit sewa. Lihat [audit 15 Des](../Audit_Kesesuaian_PRD_SRS_KostKuy_2026-12-15.md) §1–4.
-2. **Kebijakan DP hangus** saat pemilik membatalkan reservasi berbayar hanya ada di pesan respons API, tidak ada di PRD/SRS.
+2. **Nasib DP saat pemilik membatalkan reservasi berbayar** kini diputuskan eksplisit oleh pemilik (`refund`/`forfeit` + alasan) dan tercatat. Sebelumnya DP hangus otomatis hanya lewat pesan respons API. Pengembalian dana tetap manual di luar aplikasi.
 3. **Reservasi `payment_conflict` diselesaikan manual.** Uang sudah diterima Midtrans, tetapi reservasinya tidak aktif. Backend hanya menulis `Log::error` tanpa notifikasi ke pemilik ([MidtransReconciler::markReservationPaid](../../be-laravel/app/Services/Gateway/MidtransReconciler.php)). Di UI, reservasi ini diberi label "Perlu tindak lanjut" dan pemilik diminta menghubungi calon penyewa ([OwnerTenantsPage.jsx](../../fe-react/src/pages/owner/OwnerTenantsPage.jsx)). Pemilik menutup reservasi ini lewat tombol "Tandai DP sudah dikembalikan" (`POST /owner/reservations/{id}/resolve-conflict`, status menjadi `cancelled`, kamar tidak diubah). Sistem tidak memindahkan dana dan tidak menyimpan catatan pengembalian, hanya siapa yang menutupnya (`cancelled_by`).
 4. Penyewa yang sudah checkout tidak bisa login untuk melihat atau melunasi tunggakan. Pemilik harus mengaktifkan akunnya dulu.
 5. Kunci periode H-15 (penyewa tidak boleh mengganti paket mendekati jatuh tempo) belum diterapkan.

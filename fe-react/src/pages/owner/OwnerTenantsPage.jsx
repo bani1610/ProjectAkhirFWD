@@ -73,6 +73,7 @@ export default function OwnerTenantsPage() {
   const [selectedOcc, setSelectedOcc] = useState(null);
   const [detail, setDetail] = useState(null); // { tenantId }
   const [resetTarget, setResetTarget] = useState(null); // { id, name, password? }
+  const [cancelTarget, setCancelTarget] = useState(null); // { reservation, dp_action, reason }
   // Galat submit tampil di dalam dialog (role="alert"); toast hanya untuk pesan sukses.
   const [formError, setFormError] = useState('');
   const closeDrawer = () => {
@@ -273,12 +274,14 @@ export default function OwnerTenantsPage() {
   };
 
   const cancelReservation = async (reservation) => {
-    const paid = reservation.status === 'paid';
-    const confirmation = paid
-      ? `Batalkan reservasi kamar ${reservation.room?.number}? DP yang sudah dibayar akan hangus.`
-      : `Batalkan reservasi kamar ${reservation.room?.number}? Kamar akan kembali tersedia.`;
+    // Reservasi berbayar: pemilik wajib memutuskan nasib DP lewat dialog, bukan sekadar konfirmasi.
+    if (reservation.status === 'paid') {
+      setFormError('');
+      setCancelTarget({ reservation, dp_action: '', reason: '' });
+      return;
+    }
 
-    if (!window.confirm(confirmation)) return;
+    if (!window.confirm(`Batalkan reservasi kamar ${reservation.room?.number}? Kamar akan kembali tersedia.`)) return;
 
     try {
       const response = await api.post(`/owner/reservations/${reservation.id}/cancel`);
@@ -286,6 +289,25 @@ export default function OwnerTenantsPage() {
       notify(response.data?.message || 'Reservasi dibatalkan dan kamar kembali tersedia.');
     } catch (err) {
       notify(err?.response?.data?.message || 'Gagal membatalkan reservasi.');
+    }
+  };
+
+  const confirmCancelPaid = async () => {
+    const { reservation, dp_action, reason } = cancelTarget;
+    setSaving(true);
+    setFormError('');
+    try {
+      const response = await api.post(`/owner/reservations/${reservation.id}/cancel`, {
+        dp_action,
+        ...(reason.trim() && { reason: reason.trim() }),
+      });
+      setCancelTarget(null);
+      await fetchData();
+      notify(response.data?.message || 'Reservasi dibatalkan.');
+    } catch (err) {
+      setFormError(err?.response?.data?.message || 'Reservasi belum dibatalkan. Periksa koneksi, lalu coba lagi.');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -379,7 +401,7 @@ export default function OwnerTenantsPage() {
                         Buat akun dan tempatkan
                       </button>
                       <button type="button" onClick={() => cancelReservation(reservation)} className={btn.secondary}>
-                        Batalkan (DP hangus)
+                        Batalkan reservasi
                       </button>
                     </div>
                   )}
@@ -851,6 +873,60 @@ export default function OwnerTenantsPage() {
               </div>
             )}
           </form>
+        </Modal>
+      )}
+
+      {cancelTarget && (
+        <Modal
+          title="Batalkan reservasi berbayar"
+          subtitle={`${cancelTarget.reservation.guest_name} · kamar ${cancelTarget.reservation.room?.number}`}
+          size="sm"
+          dismissible={!cancelTarget.dp_action && !cancelTarget.reason}
+          error={formError}
+          onClose={() => { setCancelTarget(null); setFormError(''); }}
+          footer={
+            <>
+              <button type="button" className={btn.secondary + ' ml-auto'} onClick={() => { setCancelTarget(null); setFormError(''); }}>
+                Kembali
+              </button>
+              <button
+                type="button"
+                className={btn.primary}
+                onClick={confirmCancelPaid}
+                disabled={saving || !cancelTarget.dp_action || (cancelTarget.dp_action === 'forfeit' && !cancelTarget.reason.trim())}
+              >
+                {saving ? 'Memproses…' : 'Batalkan reservasi'}
+              </button>
+            </>
+          }
+        >
+          <div className="space-y-4">
+            <p className="text-[13.5px] text-[#4B5850]">
+              Calon penyewa sudah membayar DP {formatRp(cancelTarget.reservation.dp_amount)}. Tentukan nasib DP-nya sebelum reservasi dibatalkan.
+            </p>
+            <div>
+              <label htmlFor="cancel-dp" className={field.label}>Nasib DP</label>
+              <select id="cancel-dp" value={cancelTarget.dp_action}
+                onChange={(e) => setCancelTarget({ ...cancelTarget, dp_action: e.target.value })} className={field.input}>
+                <option value="">Pilih tindakan</option>
+                <option value="refund">Kembalikan DP ke calon penyewa</option>
+                <option value="forfeit">Hanguskan DP (calon penyewa yang membatalkan)</option>
+              </select>
+            </div>
+            {cancelTarget.dp_action === 'forfeit' && (
+              <div>
+                <label htmlFor="cancel-reason" className={field.label}>Alasan DP hangus</label>
+                <textarea id="cancel-reason" rows={3} maxLength={255} value={cancelTarget.reason}
+                  onChange={(e) => setCancelTarget({ ...cancelTarget, reason: e.target.value })} className={field.input}
+                  placeholder="Contoh: tamu tidak datang sampai tanggal mulai." />
+              </div>
+            )}
+            {cancelTarget.dp_action === 'refund' && (
+              <p className="text-xs text-[#5F6B63]">
+                Aplikasi tidak memindahkan uang. Kembalikan DP ke calon penyewa lewat transfer setelah reservasi dibatalkan.
+              </p>
+            )}
+          </div>
         </Modal>
       )}
 

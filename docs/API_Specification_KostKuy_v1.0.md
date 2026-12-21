@@ -312,7 +312,7 @@ Respons dashboard dan tagihan tenant hanya mengirim data yang diperlukan portal,
 | POST | `/reservations/{bookingCode}/release` | Publik (kunci: `booking_code`) | Membatalkan reservasi sendiri yang belum dibayar agar datanya bisa diubah; throttle 20/menit |
 | POST | `/reservations/{bookingCode}/sync` | Publik (kunci: `booking_code`) | Menyinkronkan status DP dengan Midtrans; throttle 20/menit |
 | GET | `/owner/reservations` | Owner | Melihat reservasi yang menunggu pembayaran atau penempatan |
-| POST | `/owner/reservations/{id}/cancel` | Owner | Membatalkan reservasi berbayar; DP hangus dan kamar dilepas |
+| POST | `/owner/reservations/{id}/cancel` | Owner | Membatalkan reservasi; kamar dilepas. Reservasi berbayar wajib `dp_action` (`refund`/`forfeit`, `reason` wajib bila forfeit), jika tidak 422 `DP_ACTION_REQUIRED` |
 | POST | `/owner/reservations/{id}/resolve-conflict` | Owner | Menutup reservasi `payment_conflict` setelah DP dikembalikan manual; kamar tidak diubah |
 | GET | `/owner/occupancies/{id}/deposits` | Owner | Melihat transaksi deposit hunian |
 

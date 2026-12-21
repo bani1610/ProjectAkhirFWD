@@ -30,6 +30,8 @@ class Reservation extends Model
         'paid_at',
         'occupancy_id',
         'cancelled_by',
+        'dp_outcome',
+        'cancel_reason',
     ];
 
     protected function casts(): array

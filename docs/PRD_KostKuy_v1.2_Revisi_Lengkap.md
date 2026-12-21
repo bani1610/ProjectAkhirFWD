@@ -873,7 +873,7 @@ Usulan perilaku teknis:
 - Calon penyewa melakukan reservasi publik dan membayar DP tetap Rp500.000 melalui Midtrans.
 - Kamar ditahan selama 24 jam untuk pembayaran; reservasi berbayar menunggu tinjauan pemilik sebelum akun dan occupancy dibuat.
 - Bila penyewaan dilanjutkan, DP menjadi kredit sewa: diterapkan ke invoice pertama dan sisanya dibawa ke invoice berikutnya.
-- Bila reservasi berbayar dibatalkan dan penyewaan tidak dilanjutkan, DP hangus.
+- Bila reservasi berbayar dibatalkan dan penyewaan tidak dilanjutkan, pemilik wajib memilih DP dikembalikan atau dihanguskan (alasan wajib bila hangus); pilihan dicatat.
 - Deposit penghuni aktif lama dikonversi menjadi kredit sewa berdasarkan saldo transaksi yang belum diselesaikan.
 - Bila penyewa keluar sebelum kredit habis, pemilik menyelesaikan sisa kredit secara manual; kredit tidak dihapus otomatis.
 

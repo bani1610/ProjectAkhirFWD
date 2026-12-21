@@ -236,41 +236,67 @@ class ReservationController extends Controller
 
     public function cancel(Request $request, Reservation $reservation): JsonResponse
     {
-        $wasPaid = DB::transaction(function () use ($request, $reservation): ?bool {
+        $validated = $request->validate([
+            'dp_action' => ['nullable', 'in:refund,forfeit'],
+            'reason' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        // Reservasi berbayar tidak boleh batal tanpa keputusan eksplisit soal DP-nya,
+        // agar penghuni tidak kehilangan DP karena pemilik salah menekan tombol.
+        $error = null;
+
+        $outcome = DB::transaction(function () use ($request, $reservation, $validated, &$error): ?string {
             $locked = Reservation::query()->whereKey($reservation->id)->lockForUpdate()->firstOrFail();
 
             if (! in_array($locked->status, [Reservation::STATUS_PENDING_PAYMENT, Reservation::STATUS_PAID], true)) {
+                $error = ['Reservasi ini tidak dapat dibatalkan pada status saat ini.', 409, 'RESERVATION_NOT_CANCELLABLE'];
+
                 return null;
             }
 
             $paid = $locked->status === Reservation::STATUS_PAID;
+            $action = $validated['dp_action'] ?? null;
+            $reason = trim($validated['reason'] ?? '');
+
+            if ($paid && $action === null) {
+                $error = ['Pilih nasib DP: kembalikan (refund) atau hanguskan (forfeit).', 422, 'DP_ACTION_REQUIRED'];
+
+                return null;
+            }
+
+            if ($paid && $action === 'forfeit' && $reason === '') {
+                $error = ['Alasan wajib diisi bila DP dihanguskan.', 422, 'FORFEIT_REASON_REQUIRED'];
+
+                return null;
+            }
+
             $room = Room::query()->whereKey($locked->room_id)->lockForUpdate()->firstOrFail();
 
             $locked->update([
                 'status' => Reservation::STATUS_CANCELLED,
                 'cancelled_by' => $request->user()->id,
+                'dp_outcome' => $paid ? ($action === 'refund' ? 'refunded' : 'forfeited') : null,
+                'cancel_reason' => $reason !== '' ? $reason : null,
             ]);
 
             if ($room->status === Room::STATUS_RESERVED) {
                 $room->update(['status' => Room::STATUS_VACANT]);
             }
 
-            return $paid;
+            return $paid ? $locked->dp_outcome : '';
         });
 
-        if ($wasPaid === null) {
-            return ApiResponse::error(
-                'Reservasi ini tidak dapat dibatalkan pada status saat ini.',
-                409,
-                'RESERVATION_NOT_CANCELLABLE',
-            );
+        if ($error !== null) {
+            return ApiResponse::error(...$error);
         }
 
         return ApiResponse::success(
             $reservation->fresh(),
-            $wasPaid
-                ? 'Reservasi dibatalkan. DP yang telah dibayar hangus sesuai kebijakan.'
-                : 'Reservasi dibatalkan dan kamar kembali tersedia.',
+            match ($outcome) {
+                'refunded' => 'Reservasi dibatalkan. Kembalikan DP ke calon penyewa.',
+                'forfeited' => 'Reservasi dibatalkan. DP dihanguskan dengan alasan yang tercatat.',
+                default => 'Reservasi dibatalkan dan kamar kembali tersedia.',
+            },
         );
     }
 
