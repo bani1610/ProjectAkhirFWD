@@ -308,7 +308,7 @@ Respons dashboard dan tagihan tenant hanya mengirim data yang diperlukan portal,
 | Method | Endpoint | Akses | Fungsi |
 |---|---|---|---|
 | GET | `/reservations/check-phone` | Publik | Memeriksa apakah nomor HP sudah terdaftar sebagai pengguna; query `phone`, `name` (opsional); throttle 20/menit per IP |
-| POST | `/reservations` | Publik | Membuat reservasi kamar kosong dan transaksi DP Midtrans |
+| POST | `/reservations` | Publik | Membuat reservasi kamar kosong dan transaksi DP Midtrans. Body wajib memuat `guest_email` (email valid); email diteruskan ke Midtrans sebagai `customer_details.email` agar bukti pembayaran dikirim ke tamu |
 | POST | `/reservations/{bookingCode}/release` | Publik (kunci: `booking_code`) | Membatalkan reservasi sendiri yang belum dibayar agar datanya bisa diubah; throttle 20/menit |
 | POST | `/reservations/{bookingCode}/sync` | Publik (kunci: `booking_code`) | Menyinkronkan status DP dengan Midtrans; throttle 20/menit |
 | GET | `/owner/reservations` | Owner | Melihat reservasi yang menunggu pembayaran atau penempatan |

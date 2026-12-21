@@ -52,6 +52,7 @@ class ReservationController extends Controller
             'room_id' => ['required', 'integer', 'exists:rooms,id'],
             'guest_name' => ['required', 'string', 'max:100'],
             'guest_phone' => ['required', 'string', 'max:20', 'regex:/^08[0-9]{8,13}$/'],
+            'guest_email' => ['required', 'email:rfc', 'max:150'],
             'period_months' => ['required', 'integer', Rule::in([1, 6, 12])],
             'start_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
         ], [
@@ -92,6 +93,7 @@ class ReservationController extends Controller
                 'room_id' => $room->id,
                 'guest_name' => $validated['guest_name'],
                 'guest_phone' => $validated['guest_phone'],
+                'guest_email' => $validated['guest_email'],
                 'period_months' => $validated['period_months'],
                 'start_date' => $validated['start_date'],
                 'dp_amount' => Reservation::DP_AMOUNT,

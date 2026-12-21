@@ -46,7 +46,7 @@ flowchart LR
 | Tabel domain | 19 (+ tabel bawaan Laravel) |
 | Model / Service / Policy | 19 / 11 / 3 |
 | Halaman frontend | 2 auth + 5 penyewa + 8 pemilik + landing |
-| Tes | Backend 190 lulus, frontend 36 lulus |
+| Tes | Backend 191 lulus, frontend 36 lulus |
 
 ## Temuan utama (lintas dokumen)
 

@@ -30,7 +30,7 @@ function loadSnapScript(url, clientKey) {
 
 export default function RoomReservationModal({ room, periodMonths, onClose, onReserved }) {
   const today = new Date().toLocaleDateString('en-CA') // tanggal lokal, bukan UTC
-  const [form, setForm] = useState({ guest_name: '', guest_phone: '', start_date: today })
+  const [form, setForm] = useState({ guest_name: '', guest_phone: '', guest_email: '', start_date: today })
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [messageTone, setMessageTone] = useState('info')
@@ -47,7 +47,7 @@ export default function RoomReservationModal({ room, periodMonths, onClose, onRe
   // Data tidak boleh berubah selagi/sesudah dikirim ke pembayaran.
   const locked = busy || verifying || settled
   const unpaidHold = Boolean(booking) && !settled
-  const dirty = !booking && Boolean(form.guest_name || form.guest_phone)
+  const dirty = !booking && Boolean(form.guest_name || form.guest_phone || form.guest_email)
 
   const say = (tone, text) => {
     setMessageTone(tone)
@@ -190,7 +190,7 @@ export default function RoomReservationModal({ room, periodMonths, onClose, onRe
     try {
       // Reservasi hanya dibuat sekali; tekan berikutnya membuka lagi pembayaran yang sama.
       let data = booking
-      const edited = data && ['guest_name', 'guest_phone', 'start_date'].some((key) => form[key].trim() !== bookedForm[key])
+      const edited = data && ['guest_name', 'guest_phone', 'guest_email', 'start_date'].some((key) => form[key].trim() !== bookedForm[key])
       if (edited) {
         try {
           await api.post(`/reservations/${data.booking_code}/release`)
@@ -207,6 +207,7 @@ export default function RoomReservationModal({ room, periodMonths, onClose, onRe
             room_id: room.id,
             ...form,
             guest_phone: form.guest_phone.trim(),
+            guest_email: form.guest_email.trim(),
             period_months: periodMonths,
           })
           data = response.data?.data
@@ -215,7 +216,7 @@ export default function RoomReservationModal({ room, periodMonths, onClose, onRe
           return
         }
         setBooking(data)
-        setBookedForm({ guest_name: form.guest_name.trim(), guest_phone: form.guest_phone.trim(), start_date: form.start_date })
+        setBookedForm({ guest_name: form.guest_name.trim(), guest_phone: form.guest_phone.trim(), guest_email: form.guest_email.trim(), start_date: form.start_date })
         onReserved(room.id)
       }
 
@@ -308,6 +309,11 @@ export default function RoomReservationModal({ room, periodMonths, onClose, onRe
               <label className={fieldLabel}>
                 Nama lengkap
                 <input required autoFocus autoComplete="name" readOnly={locked} maxLength={100} value={form.guest_name} onChange={(event) => setForm({ ...form, guest_name: event.target.value })} className={`${INPUT_CLASS} ${fieldBorder}`} />
+              </label>
+              <label className={fieldLabel}>
+                Email
+                <input required type="email" autoComplete="email" readOnly={locked} maxLength={150} placeholder="nama@email.com" value={form.guest_email} onChange={(event) => setForm({ ...form, guest_email: event.target.value })} className={`${INPUT_CLASS} ${fieldBorder}`} />
+                <span className="mt-1 block text-xs font-normal text-gray-600">Bukti pembayaran DP dari Midtrans dikirim ke email ini.</span>
               </label>
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className={fieldLabel}>

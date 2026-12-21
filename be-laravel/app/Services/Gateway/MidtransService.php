@@ -161,6 +161,8 @@ class MidtransService
             'customer_details' => [
                 'first_name' => mb_substr($reservation->guest_name, 0, 50),
                 'phone' => $reservation->guest_phone,
+                // Midtrans mengirim bukti pembayaran ke email ini; reservasi lama bisa kosong.
+                ...($reservation->guest_email ? ['email' => $reservation->guest_email] : []),
             ],
             'expiry' => [
                 'unit' => 'minutes',

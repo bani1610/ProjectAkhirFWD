@@ -375,6 +375,7 @@ export default function OwnerTenantsPage() {
                     <p className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
                       <span className="font-semibold text-[#112A1C]">{reservation.guest_name}</span>
                       <span className="text-sm tabular-nums text-[#4B5850]">{reservation.guest_phone}</span>
+                      {reservation.guest_email && <span className="text-sm text-[#4B5850]">{reservation.guest_email}</span>}
                       <span className="inline-flex items-center gap-2 text-sm text-[#4B5850]">
                         <span className={`size-2 rounded-full ${status.dot}`} aria-hidden="true" />
                         {status.label}

@@ -76,7 +76,7 @@ Hasil dijalankan ulang pada 21 Desember 2026 di branch `fix/audit-lanjutan-reser
 
 | Suite | Hasil | Perintah |
 |---|---|---|
-| Backend (PHPUnit, SQLite in-memory) | **190 lulus**, 816 assertion | `php artisan test` |
+| Backend (PHPUnit, SQLite in-memory) | **191 lulus**, 826 assertion | `php artisan test` |
 | Frontend (Vitest) | **36 lulus**, 13 file | `pnpm test` |
 | Lint frontend | 0 error, 4 peringatan | `pnpm lint` |
 

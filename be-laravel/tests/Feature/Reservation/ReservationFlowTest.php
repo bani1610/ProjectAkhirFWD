@@ -44,6 +44,7 @@ class ReservationFlowTest extends TestCase
             'room_id' => $room->id,
             'guest_name' => 'Ayu',
             'guest_phone' => '081234567890',
+            'guest_email' => 'ayu@example.test',
             'period_months' => 6,
             'start_date' => now()->addDays(3)->toDateString(),
         ])
@@ -51,10 +52,13 @@ class ReservationFlowTest extends TestCase
             ->assertJsonPath('data.dp_amount', Reservation::DP_AMOUNT)
             ->assertJsonPath('data.token', 'reservation-snap-token');
 
+        Http::assertSent(fn ($request) => ($request['customer_details']['email'] ?? null) === 'ayu@example.test');
+
         $this->assertDatabaseHas('rooms', ['id' => $room->id, 'status' => Room::STATUS_RESERVED]);
         $this->assertDatabaseHas('reservations', [
             'room_id' => $room->id,
             'guest_phone' => '081234567890',
+            'guest_email' => 'ayu@example.test',
             'status' => Reservation::STATUS_PENDING_PAYMENT,
             'dp_amount' => Reservation::DP_AMOUNT,
         ]);
@@ -271,9 +275,25 @@ class ReservationFlowTest extends TestCase
             'room_id' => $room->id,
             'guest_name' => 'Ayu',
             'guest_phone' => $phone,
+            'guest_email' => 'ayu@example.test',
             'period_months' => 1,
             'start_date' => now()->addDays(3)->toDateString(),
         ];
+    }
+
+    public function test_email_wajib_dan_harus_valid_saat_reservasi(): void
+    {
+        $room = $this->makeRoom('202', $this->makeRoomType());
+        Http::fake();
+
+        $payload = $this->reservationPayload($room, '081234567850');
+        unset($payload['guest_email']);
+        $this->postJson('/api/v1/reservations', $payload)->assertStatus(422)->assertJsonValidationErrors('guest_email');
+        $this->postJson('/api/v1/reservations', array_merge($payload, ['guest_email' => 'bukan-email']))->assertStatus(422)->assertJsonValidationErrors('guest_email');
+
+        $this->assertDatabaseCount('reservations', 0);
+        $this->assertDatabaseHas('rooms', ['id' => $room->id, 'status' => Room::STATUS_VACANT]);
+        Http::assertNothingSent();
     }
 
     public function test_gateway_failure_releases_room_and_expires_reservation(): void
@@ -288,6 +308,7 @@ class ReservationFlowTest extends TestCase
             'room_id' => $room->id,
             'guest_name' => 'Ayu',
             'guest_phone' => '081234567891',
+            'guest_email' => 'ayu@example.test',
             'period_months' => 1,
             'start_date' => now()->addDays(3)->toDateString(),
         ])->assertStatus(409);
