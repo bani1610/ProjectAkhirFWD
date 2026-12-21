@@ -313,6 +313,7 @@ DP yang dibayar menjadi pembayaran kredit atas invoice sewa, bukan deposit terpi
 |---|---|---|---|
 | GET | `/owner/complaints` | Owner | Daftar seluruh keluhan |
 | GET | `/tenant/complaints` | Tenant | Daftar keluhan sendiri |
+| POST | `/owner/reservations/{id}/resolve-conflict` | Owner | Menutup reservasi `payment_conflict` setelah DP dikembalikan manual; kamar tidak diubah |
 | POST | `/tenant/complaints` | Tenant | Membuat keluhan |
 | GET | `/complaints/{id}` | Owner / Tenant terkait | Detail keluhan |
 | POST | `/complaints/{id}/transition` | Owner / Tenant sesuai status | Menjalankan transisi status yang diizinkan |

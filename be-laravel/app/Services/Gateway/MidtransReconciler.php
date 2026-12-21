@@ -264,6 +264,11 @@ class MidtransReconciler
                 ->lockForUpdate()
                 ->firstOrFail();
 
+            // paid_at terisi: DP sudah pernah dicatat, ini notifikasi Midtrans yang diulang.
+            if ($locked->paid_at !== null) {
+                return false;
+            }
+
             if ($locked->status !== Reservation::STATUS_PENDING_PAYMENT) {
                 if ($locked->status !== Reservation::STATUS_PAID) {
                     Log::error('DP berhasil diterima untuk reservasi yang sudah tidak aktif.', [

@@ -344,6 +344,99 @@ class ReservationFlowTest extends TestCase
         $this->assertDatabaseHas('rooms', ['id' => $room->id, 'status' => Room::STATUS_VACANT]);
     }
 
+    /** @return array{0: Reservation, 1: string} */
+    private function reservasiDenganStatus(string $status, string $phone): array
+    {
+        $room = $this->makeRoom('3'.substr($phone, -2), $this->makeRoomType('Replay'.$phone));
+        $reservation = Reservation::create([
+            'booking_code' => (string) \Illuminate\Support\Str::uuid(),
+            'room_id' => $room->id,
+            'guest_name' => 'Ayu',
+            'guest_phone' => $phone,
+            'period_months' => 1,
+            'start_date' => now()->toDateString(),
+            'dp_amount' => Reservation::DP_AMOUNT,
+            'gateway_reference' => 'RSV-'.\Illuminate\Support\Str::upper(\Illuminate\Support\Str::uuid()),
+            'status' => $status,
+            'expires_at' => now()->addDay(),
+            'paid_at' => now()->subHour(),
+        ]);
+
+        return [$reservation, number_format(Reservation::DP_AMOUNT, 2, '.', '')];
+    }
+
+    private function sendSettlement(Reservation $reservation, string $grossAmount): void
+    {
+        $this->postJson('/api/v1/webhooks/midtrans', [
+            'order_id' => $reservation->gateway_reference,
+            'status_code' => '200',
+            'gross_amount' => $grossAmount,
+            'signature_key' => hash('sha512', $reservation->gateway_reference.'200'.$grossAmount.self::SECRET),
+            'transaction_status' => 'settlement',
+            'fraud_status' => 'accept',
+        ])->assertOk();
+    }
+
+    public function test_settlement_diulang_tidak_menghidupkan_reservasi_yang_dibatalkan_setelah_dibayar(): void
+    {
+        [$reservation, $gross] = $this->reservasiDenganStatus(Reservation::STATUS_CANCELLED, '081234567801');
+
+        $this->sendSettlement($reservation, $gross);
+
+        $this->assertDatabaseHas('reservations', ['id' => $reservation->id, 'status' => Reservation::STATUS_CANCELLED]);
+    }
+
+    public function test_settlement_diulang_tidak_mengubah_reservasi_yang_sudah_ditempatkan(): void
+    {
+        [$reservation, $gross] = $this->reservasiDenganStatus(Reservation::STATUS_PLACED, '081234567802');
+
+        $this->sendSettlement($reservation, $gross);
+
+        $this->assertDatabaseHas('reservations', ['id' => $reservation->id, 'status' => Reservation::STATUS_PLACED]);
+    }
+
+    public function test_pemilik_menutup_konflik_pembayaran_tanpa_menyentuh_kamar(): void
+    {
+        $owner = $this->makeOwner();
+        [$reservation, $gross] = $this->reservasiDenganStatus(Reservation::STATUS_PAYMENT_CONFLICT, '081234567803');
+        $reservation->room->update(['status' => Room::STATUS_OCCUPIED]);
+
+        Sanctum::actingAs($owner, ['owner']);
+        $this->postJson("/api/v1/owner/reservations/{$reservation->id}/resolve-conflict")->assertOk();
+
+        $this->assertDatabaseHas('reservations', [
+            'id' => $reservation->id,
+            'status' => Reservation::STATUS_CANCELLED,
+            'cancelled_by' => $owner->id,
+        ]);
+        $this->assertDatabaseHas('rooms', ['id' => $reservation->room_id, 'status' => Room::STATUS_OCCUPIED]);
+
+        $this->sendSettlement($reservation, $gross);
+        $this->assertDatabaseHas('reservations', ['id' => $reservation->id, 'status' => Reservation::STATUS_CANCELLED]);
+    }
+
+    public function test_hanya_reservasi_payment_conflict_yang_bisa_ditutup(): void
+    {
+        Sanctum::actingAs($this->makeOwner(), ['owner']);
+        [$reservation] = $this->reservasiDenganStatus(Reservation::STATUS_PAID, '081234567804');
+
+        $this->postJson("/api/v1/owner/reservations/{$reservation->id}/resolve-conflict")
+            ->assertStatus(409)
+            ->assertJsonPath('code', 'RESERVATION_NOT_IN_CONFLICT');
+
+        $this->assertDatabaseHas('reservations', ['id' => $reservation->id, 'status' => Reservation::STATUS_PAID]);
+    }
+
+    public function test_penyewa_tidak_bisa_menutup_konflik_pembayaran(): void
+    {
+        Sanctum::actingAs($this->makeTenant('081311110009'), ['tenant']);
+        [$reservation] = $this->reservasiDenganStatus(Reservation::STATUS_PAYMENT_CONFLICT, '081234567805');
+
+        $this->postJson("/api/v1/owner/reservations/{$reservation->id}/resolve-conflict")->assertForbidden();
+
+        $this->assertDatabaseHas('reservations', ['id' => $reservation->id, 'status' => Reservation::STATUS_PAYMENT_CONFLICT]);
+    }
+
     public function test_dp_left_after_first_invoice_is_applied_to_the_next_invoice(): void
     {
         $owner = $this->makeOwner();

@@ -43,6 +43,9 @@ Route::middleware([
     // Penempatan tenant ke kamar.
     Route::get('/reservations', [ReservationController::class, 'ownerIndex'])
         ->name('reservations.index');
+    Route::post('/reservations/{reservation}/resolve-conflict', [ReservationController::class, 'resolveConflict'])
+        ->name('reservations.resolve-conflict');
+
 
     Route::post('/reservations/{reservation}/cancel', [ReservationController::class, 'cancel'])
         ->name('reservations.cancel');

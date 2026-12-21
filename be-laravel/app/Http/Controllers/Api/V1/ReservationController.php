@@ -268,4 +268,36 @@ class ReservationController extends Controller
                 : 'Reservasi dibatalkan dan kamar kembali tersedia.',
         );
     }
+
+    /**
+     * Menutup reservasi payment_conflict setelah pemilik mengembalikan DP secara manual.
+     * Kamar tidak disentuh: pada status ini kamar bisa sudah dipakai orang lain.
+     */
+    public function resolveConflict(Request $request, Reservation $reservation): JsonResponse
+    {
+        $resolved = DB::transaction(function () use ($request, $reservation): bool {
+            $locked = Reservation::query()->whereKey($reservation->id)->lockForUpdate()->firstOrFail();
+
+            if ($locked->status !== Reservation::STATUS_PAYMENT_CONFLICT) {
+                return false;
+            }
+
+            $locked->update([
+                'status' => Reservation::STATUS_CANCELLED,
+                'cancelled_by' => $request->user()->id,
+            ]);
+
+            return true;
+        });
+
+        if (! $resolved) {
+            return ApiResponse::error(
+                'Hanya reservasi dengan status payment_conflict yang dapat diselesaikan.',
+                409,
+                'RESERVATION_NOT_IN_CONFLICT',
+            );
+        }
+
+        return ApiResponse::success($reservation->fresh(), 'Konflik pembayaran ditutup. Pastikan DP sudah dikembalikan ke calon penyewa.');
+    }
 }
