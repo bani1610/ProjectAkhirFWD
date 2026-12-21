@@ -77,7 +77,7 @@ Hasil dijalankan ulang pada 21 Desember 2026 di branch `fix/audit-lanjutan-reser
 | Suite | Hasil | Perintah |
 |---|---|---|
 | Backend (PHPUnit, SQLite in-memory) | **185 lulus**, 797 assertion | `php artisan test` |
-| Frontend (Vitest) | **31 lulus**, 12 file | `pnpm test` |
+| Frontend (Vitest) | **36 lulus**, 13 file | `pnpm test` |
 | Lint frontend | 0 error, 4 peringatan | `pnpm lint` |
 
 Sebaran tes backend ([be-laravel/tests/Feature](../../be-laravel/tests/Feature)):
