@@ -239,4 +239,79 @@ class RoomOccupancyStatusTest extends TestCase
         $this->assertSame(0, $this->tenant->tokens()->count());
         $this->assertSame(Room::STATUS_VACANT, $this->room->fresh()->status);
     }
+
+    public function test_checkout_dengan_sisa_saldo_sewa_wajib_memilih_tindakan(): void
+    {
+        $this->occupancy->update(['rent_credit_balance' => 400000]);
+
+        $this->postJson('/api/v1/owner/occupancies/'.$this->occupancy->id.'/checkout', [
+            'end_date' => '2026-12-01',
+        ])
+            ->assertStatus(409)
+            ->assertJsonPath('code', 'CREDIT_BALANCE_REMAINING')
+            ->assertJsonPath('meta.rent_credit_balance', 400000);
+
+        $this->assertDatabaseHas('occupancies', [
+            'id' => $this->occupancy->id,
+            'status' => Occupancy::STATUS_ACTIVE,
+            'rent_credit_balance' => 400000,
+        ]);
+        $this->assertDatabaseCount('deposit_transactions', 0);
+        $this->assertTrue($this->tenant->fresh()->is_active);
+    }
+
+    public function test_checkout_mencatat_sisa_saldo_yang_dikembalikan(): void
+    {
+        $this->occupancy->update(['rent_credit_balance' => 400000]);
+
+        $this->postJson('/api/v1/owner/occupancies/'.$this->occupancy->id.'/checkout', [
+            'end_date' => '2026-12-01',
+            'credit_action' => 'refund',
+        ])->assertOk();
+
+        $this->assertDatabaseHas('occupancies', [
+            'id' => $this->occupancy->id,
+            'status' => Occupancy::STATUS_ENDED,
+            'rent_credit_balance' => 0,
+        ]);
+        $this->assertDatabaseHas('deposit_transactions', [
+            'occupancy_id' => $this->occupancy->id,
+            'type' => 'refunded',
+            'amount' => 400000,
+            'recorded_by' => $this->owner->id,
+        ]);
+    }
+
+    public function test_checkout_mencatat_sisa_saldo_yang_hangus(): void
+    {
+        $this->occupancy->update(['rent_credit_balance' => 250000]);
+
+        $this->postJson('/api/v1/owner/occupancies/'.$this->occupancy->id.'/checkout', [
+            'end_date' => '2026-12-01',
+            'credit_action' => 'forfeit',
+        ])->assertOk();
+
+        $this->assertDatabaseHas('deposit_transactions', [
+            'occupancy_id' => $this->occupancy->id,
+            'type' => 'forfeited',
+            'amount' => 250000,
+        ]);
+    }
+
+    public function test_checkout_tanpa_sisa_saldo_tidak_butuh_tindakan_dan_tidak_mencatat_transaksi(): void
+    {
+        $this->postJson('/api/v1/owner/occupancies/'.$this->occupancy->id.'/checkout', [
+            'end_date' => '2026-12-01',
+        ])->assertOk();
+
+        $this->assertDatabaseCount('deposit_transactions', 0);
+    }
+
+    public function test_checkout_menolak_tindakan_saldo_yang_tidak_dikenal(): void
+    {
+        $this->postJson('/api/v1/owner/occupancies/'.$this->occupancy->id.'/checkout', [
+            'end_date' => '2026-12-01',
+            'credit_action' => 'sumbang',
+        ])->assertStatus(422)->assertJsonValidationErrors('credit_action');
+    }
 }

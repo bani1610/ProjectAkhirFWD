@@ -92,7 +92,7 @@ export default function OwnerTenantsPage() {
     setDrawerOpen(mode);
 
     if (mode === 'checkout') {
-      setCheckoutForm({ end_date: todayLocal() });
+      setCheckoutForm({ end_date: todayLocal(), credit_action: '' });
     }
   };
 
@@ -108,6 +108,7 @@ export default function OwnerTenantsPage() {
 
   const [checkoutForm, setCheckoutForm] = useState({
     end_date: todayLocal(),
+    credit_action: '',
   });
 
   const fetchData = useCallback(async () => {
@@ -225,6 +226,7 @@ export default function OwnerTenantsPage() {
     try {
       await api.post(`/owner/occupancies/${selectedOcc.id}/checkout`, {
         end_date: checkoutForm.end_date,
+        ...(checkoutForm.credit_action && { credit_action: checkoutForm.credit_action }),
       });
       await fetchData();
       closeDrawer();
@@ -833,15 +835,20 @@ export default function OwnerTenantsPage() {
                 Saldo sewa tersisa: {formatRp(selectedOcc.rent_credit_balance)}
               </p>
               <p className="mt-1 text-xs text-[#5F6B63]">
-                DP reservasi sudah masuk ke saldo sewa, jadi tidak dicatat lagi sebagai deposit terpisah.
-                Sisa saldo diselesaikan dengan penyewa saat masa sewa berakhir.
+                DP reservasi masuk ke saldo sewa. Sisa saldo dicatat di riwayat deposit saat sewa diakhiri.
               </p>
             </div>
 
             {Number(selectedOcc.rent_credit_balance) > 0 && (
-              <p className="rounded-lg bg-[#FEF6E7] px-4 py-3 text-[13px] text-[#8A5300]">
-                Penyewa masih punya saldo sewa {formatRp(selectedOcc.rent_credit_balance)}. Saldo ini tidak hilang otomatis saat sewa diakhiri, jadi kembalikan atau selesaikan langsung dengan penyewa.
-              </p>
+              <div>
+                <label htmlFor="co-credit" className={field.label}>Sisa saldo sewa</label>
+                <select id="co-credit" required value={checkoutForm.credit_action}
+                  onChange={(e) => setCheckoutForm({ ...checkoutForm, credit_action: e.target.value })} className={field.input}>
+                  <option value="">Pilih tindakan</option>
+                  <option value="refund">Sudah dikembalikan ke penyewa</option>
+                  <option value="forfeit">Hangus (tidak dikembalikan)</option>
+                </select>
+              </div>
             )}
           </form>
         </Modal>

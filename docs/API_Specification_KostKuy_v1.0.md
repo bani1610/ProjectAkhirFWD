@@ -270,7 +270,7 @@ Seluruh endpoint di bawah menggunakan prefix `/api/v1`.
 | POST | `/owner/occupancies` | Owner | Menempatkan penyewa ke kamar |
 | GET | `/owner/occupancies/{id}` | Owner | Detail hunian |
 | POST | `/owner/occupancies/{id}/transfer` | Owner | Memindahkan penyewa ke kamar lain |
-| POST | `/owner/occupancies/{id}/end` | Owner | Mengakhiri hunian |
+| POST | `/owner/occupancies/{id}/end` | Owner | Mengakhiri hunian. Bila saldo sewa masih tersisa, wajib kirim `credit_action` (`refund` atau `forfeit`); tanpa itu 409 `CREDIT_BALANCE_REMAINING`. Sisa saldo dicatat sebagai transaksi `refunded` atau `forfeited` di riwayat deposit dan saldo menjadi 0 |
 | GET | `/tenant/my-room` | Tenant | Melihat kamar dan hunian sendiri |
 | GET | `/tenant/my-occupancy` | Tenant | Melihat detail periode hunian aktif |
 
