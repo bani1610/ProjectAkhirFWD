@@ -75,13 +75,13 @@ flowchart TD
     B --> FS["Fasilitas: master, per kamar,<br/>kondisi + foto, riwayat"]
     B --> P["Penghuni"]
     P --> P1["Tambah penyewa + tempatkan<br/>(password sementara tampil sekali)"]
-    P --> P2["Tempatkan dari reservasi berbayar"]
+    P --> P2["Tempatkan dari reservasi berbayar<br/>(nomor HP bisa dikoreksi;<br/>mantan penyewa pakai akun lama)"]
     P --> P3["Pindah kamar / akhiri sewa"]
     P --> P4["Detail: profil, saldo sewa,<br/>riwayat, reset password, aktif/nonaktif"]
     B --> T["Tagihan: verifikasi bukti,<br/>catat tunai, kuitansi"]
     B --> KL["Keluhan: terima → proses → selesai,<br/>akar masalah, biaya"]
     B --> LP["Laporan: pembayaran, tunggakan,<br/>perbaikan, ekspor CSV"]
-    B --> S["Pengaturan: info kost,<br/>rekening, aturan kost"]
+    B --> S["Pengaturan: info kost,<br/>aturan kost"]
 ```
 
 ## 4.3 Sequence diagram
@@ -200,7 +200,10 @@ sequenceDiagram
     participant REC as MidtransReconciler
     participant SCH as Scheduler (tiap menit)
 
+    G->>RC: GET /reservations/check-phone (saat nomor diisi, 20/menit per IP)
+    RC-->>G: available true/false
     G->>RC: POST /reservations (limiter 3/menit + 10/jam per IP)
+    RC->>DB: tolak 409 PHONE_ALREADY_REGISTERED bila nomor sudah jadi akun<br/>(kecuali mantan penyewa bernama sama)
     RC->>DB: tolak 409 bila nomor HP masih punya reservasi pending
     RC->>DB: BEGIN, lock room (harus vacant)
     RC->>DB: insert reservation pending_payment (DP 500.000, expires_at), room → reserved
@@ -216,6 +219,16 @@ sequenceDiagram
     G->>RC: POST /reservations/{booking_code}/sync
     REC->>DB: reservasi masih pending & kamar reserved → paid<br/>selain itu → payment_conflict
     SCH->>DB: expirePending: lewat expires_at → expired, room → vacant
+    opt Tamu mengubah data sebelum DP dibayar
+        G->>RC: POST /reservations/{booking_code}/release
+        RC->>REC: syncReservation (tanya Midtrans)
+        alt Midtrans sudah punya transaksi atau status bukan pending_payment
+            RC-->>G: 409 RESERVATION_NOT_RELEASABLE
+        else
+            RC->>DB: reservation → cancelled, room → vacant
+            G->>RC: POST /reservations (data baru)
+        end
+    end
 ```
 
 ### Siklus keluhan

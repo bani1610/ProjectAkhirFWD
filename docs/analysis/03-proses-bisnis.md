@@ -46,7 +46,7 @@ Aplikasi dirancang untuk **satu kost** (single-tenant). Tidak ada kolom `kost_id
 
 ```mermaid
 flowchart TD
-    A["Pemilik menyiapkan kost<br/>tipe kamar + harga 1/6/12 bln,<br/>kamar, fasilitas, aturan, rekening"] --> B{"Penyewa datang dari?"}
+    A["Pemilik menyiapkan kost<br/>tipe kamar + harga 1/6/12 bln,<br/>kamar, fasilitas, aturan"] --> B{"Penyewa datang dari?"}
     B -- "Langsung" --> C["Pemilik buat akun + tempatkan<br/>POST /owner/occupancies"]
     B -- "Landing page" --> D["Tamu reservasi + bayar DP Rp500.000<br/>via Midtrans"]
     D --> E["Pemilik tempatkan dari reservasi<br/>(DP menjadi kredit sewa)"]
@@ -109,17 +109,20 @@ flowchart TD
 | Ditolak wajib ada alasan. Tagihan kembali ke `unpaid` atau `overdue` sesuai tanggal | `verify`, `unpaidStatusFor` |
 | Tunai dicatat pemilik langsung sebagai `approved` | `recordCash` |
 | Kredit sewa otomatis memotong tagihan `unpaid/overdue` (sebagai payment `rent_credit` yang `approved`) | [RentCreditService::applyToInvoice](../../be-laravel/app/Services/RentCreditService.php) |
-| Kuitansi PDF hanya untuk pembayaran `approved` (penyewa dan pemilik) | `ReceiptController` |
+| Kuitansi PDF hanya untuk pembayaran `approved` (penyewa dan pemilik). Frontend memilih pembayaran yang melunasi tagihan (bukan kredit DP, kecuali itu satu-satunya). Bila tagihan dikurangi kredit DP, PDF memuat baris Tagihan dan "Dikurangi DP reservasi", dan metode ditulis Tunai / Online (Midtrans) / Kredit DP reservasi | `ReceiptController`, [receipt.js](../../fe-react/src/lib/receipt.js), [payment.blade.php](../../be-laravel/resources/views/receipts/payment.blade.php) |
 
 ### Reservasi (di luar MVP PRD)
 | Aturan | Sumber |
 |---|---|
 | Tamu: nama, HP `08` + 8–13 digit, periode 1/6/12, mulai ≥ hari ini. Limiter `reservations`: 3/menit + 10/jam per IP. Satu nomor HP hanya boleh punya satu reservasi `pending_payment` | `ReservationController::store` |
+| Nomor HP yang sudah jadi akun ditolak sebelum kamar dikunci dan sebelum Midtrans dipanggil (409 `PHONE_ALREADY_REGISTERED`), karena pembuatan akun akan gagal setelah DP dibayar. Pengecualian: mantan penyewa (akun aktif, tanpa hunian aktif) dengan nama yang sama, huruf besar/kecil diabaikan. Cek yang sama tersedia sebagai `GET /reservations/check-phone` saat kolom diisi, dibatasi 20/menit per IP | `ReservationController::phoneTaken`, `User::returningTenant` |
+| Tamu boleh mengubah nama, nomor HP, dan tanggal masuk sampai DP dibayar. Frontend melepas reservasi lama (`POST /reservations/{code}/release`, ditolak bila Midtrans sudah punya transaksinya) lalu membuat yang baru | `ReservationController::release` |
 | Kamar harus `vacant` dan dikunci menjadi `reserved`. DP tetap Rp500.000 | [Reservation::DP_AMOUNT](../../be-laravel/app/Models/Reservation.php) |
 | Masa tahan dan batas bayar DP `RESERVATION_HOLD_MINUTES` (default 30). Lewat batas → `expired`, kamar dilepas (scheduler tiap menit) | [ReservationService.php](../../be-laravel/app/Services/ReservationService.php) |
 | DP yang masuk setelah reservasi tidak aktif atau kamar sudah tidak `reserved` → `payment_conflict` (perlu ditangani manual) | [MidtransReconciler.php](../../be-laravel/app/Services/Gateway/MidtransReconciler.php) |
 | Pemilik membatalkan reservasi: kalau DP sudah dibayar, **DP hangus** | `ReservationController::cancel` |
 | Saat ditempatkan, DP menjadi `rent_credit_balance` dan memotong tagihan pertama | `OccupancyManagementController::store` |
+| Penempatan dari reservasi untuk penyewa baru: nama dikunci dari pemesan, nomor HP boleh dikoreksi pemilik dan disimpan ke reservasi. Untuk mantan penyewa yang cocok, akun lama dipakai ulang dan tidak ada akun baru | `OccupancyManagementController::store` |
 
 ### Keluhan
 | Aturan | Sumber |

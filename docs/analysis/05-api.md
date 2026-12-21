@@ -19,7 +19,7 @@ Sumber: [be-laravel/routes/api/v1](../../be-laravel/routes/api/v1). Dokumen kont
 | 401 | `UNAUTHENTICATED`, `INVALID_CREDENTIALS` | Token tidak valid / login salah |
 | 403 | `FORBIDDEN`, `ACCOUNT_INACTIVE`, `PASSWORD_CHANGE_REQUIRED` | Role salah / akun nonaktif / wajib ganti password |
 | 404 | `NOT_FOUND` | Resource tidak ada |
-| 409 | `OCCUPANCY_CHECKOUT_CONFLICT`, `PAYMENT_ALREADY_PROCESSED`, `INVOICE_PERIOD_ALREADY_BILLED`, `INVOICE_REISSUE_CONFLICT`, `INVOICE_NOT_PAYABLE`, `ROOM_NOT_AVAILABLE`, `RESERVATION_ALREADY_PENDING`, `RESERVATION_NOT_CANCELLABLE`, `HTTP_ERROR` | Konflik status |
+| 409 | `OCCUPANCY_CHECKOUT_CONFLICT`, `PAYMENT_ALREADY_PROCESSED`, `INVOICE_PERIOD_ALREADY_BILLED`, `INVOICE_REISSUE_CONFLICT`, `INVOICE_NOT_PAYABLE`, `ROOM_NOT_AVAILABLE`, `OCCUPANCY_CONFLICT`, `PHONE_ALREADY_REGISTERED`, `RESERVATION_ALREADY_PENDING`, `RESERVATION_NOT_RELEASABLE`, `RESERVATION_NOT_CANCELLABLE`, `HTTP_ERROR` | Konflik status |
 | 422 | `VALIDATION_ERROR`, `INVALID_CURRENT_PASSWORD`, `ROOM_TYPE_PRICE_MISSING`, `RESERVATION_AMOUNT_MISMATCH` | Input tidak valid |
 | 423 | `ACCOUNT_LOCKED` (+ `meta.locked_until`) | Terkunci setelah 5× gagal |
 | 429 | `TOO_MANY_REQUESTS` (+ `meta.retry_after`) | Kena rate limit |
@@ -48,7 +48,9 @@ Kolom **FE** menunjukkan apakah endpoint dipanggil oleh `fe-react/src` (✅) ata
 | GET | `/rooms` | `RoomController@index` | | ✅ |
 | GET | `/rooms/{room}` | `RoomController@show` | | – |
 | GET | `/facilities` | `FacilityController@index` | | ✅ |
-| POST | `/reservations` | `ReservationController@store` | Limiter `reservations` (3/menit + 10/jam per IP), 1 reservasi tertunda per nomor HP, membuat Snap DP | ✅ |
+| GET | `/reservations/check-phone` | `ReservationController@checkPhone` | `?phone=&name=` → `{available}`. Throttle `phone-check` 20/menit per IP. Nomor yang sudah jadi akun dianggap terpakai, kecuali mantan penyewa dengan nama sama | ✅ |
+| POST | `/reservations` | `ReservationController@store` | Limiter `reservations` (3/menit + 10/jam per IP). Tolak 409 `PHONE_ALREADY_REGISTERED` bila nomor sudah jadi akun (kecuali mantan penyewa bernama sama), 1 reservasi tertunda per nomor HP, lalu membuat Snap DP | ✅ |
+| POST | `/reservations/{bookingCode}/release` | `ReservationController@release` | throttle 20/menit. Tamu membatalkan reservasinya yang belum dibayar agar data bisa diubah. Menanyakan Midtrans lebih dulu; ditolak 409 `RESERVATION_NOT_RELEASABLE` bila bukan `pending_payment` atau Midtrans sudah punya transaksinya. Hasil: `cancelled`, kamar `vacant` | ✅ |
 | POST | `/reservations/{bookingCode}/sync` | `ReservationController@sync` | throttle 20/menit | ✅ |
 | POST | `/webhooks/midtrans` | `MidtransWebhookController@handle` | Signature SHA512, throttle 120/menit | Midtrans |
 
@@ -115,7 +117,7 @@ Kolom **FE** menunjukkan apakah endpoint dipanggil oleh `fe-react/src` (✅) ata
 | GET | `/owner/reservations` | `ReservationController@ownerIndex` | ✅ |
 | POST | `/owner/reservations/{reservation}/cancel` | `@cancel` | ✅ |
 | GET | `/owner/occupancies` | `OccupancyManagementController@index` | ✅ |
-| POST | `/owner/occupancies` | `@store` (penempatan + tagihan pertama) | ✅ |
+| POST | `/owner/occupancies` | `@store` (penempatan + tagihan pertama). Dari reservasi: nama dikunci dari pemesan, nomor HP boleh dikoreksi pemilik; mantan penyewa yang cocok memakai akun lamanya | ✅ |
 | GET | `/owner/occupancies/{occupancy}` | `@show` | – |
 | POST | `/owner/occupancies/{occupancy}/move` | `@move` | ✅ |
 | POST | `/owner/occupancies/{occupancy}/checkout` | `@checkout` | ✅ |
@@ -128,7 +130,7 @@ Kolom **FE** menunjukkan apakah endpoint dipanggil oleh `fe-react/src` (✅) ata
 | GET | `/owner/payments/pending` | `@pending` | – |
 | GET | `/owner/payments/{payment}` | `@show` | – |
 | POST | `/owner/payments/{payment}/verify` | `@verify` `{decision: accept\|reject, reason?}` | ✅ |
-| GET | `/owner/payments/{payment}/receipt` | `ReceiptController@owner` (PDF, hanya `approved`) | ✅ |
+| GET | `/owner/payments/{payment}/receipt` | `ReceiptController@owner` (PDF, hanya `approved`; memuat rincian DP bila tagihan dikurangi kredit DP) | ✅ |
 | GET | `/owner/complaints` | `ComplaintController@ownerIndex` | ✅ |
 | GET | `/owner/reports/payments\|arrears\|repairs` | `ReportController` | ✅ |
 | GET | `/owner/reports/{type}/export` | `@export` (CSV) | ✅ |
@@ -148,9 +150,9 @@ Kolom **FE** menunjukkan apakah endpoint dipanggil oleh `fe-react/src` (✅) ata
 | POST | `/tenant/invoices/{invoice}/snap-token` | `GatewayPaymentController@snapToken` | ✅ |
 | POST | `/tenant/payments/{payment}/sync` | `PaymentController@sync` | ✅ |
 | GET | `/tenant/payments/{payment}` | `@show` | – |
-| GET | `/tenant/payments/{payment}/receipt` | `ReceiptController@show` (PDF, hanya `approved`) | ✅ |
+| GET | `/tenant/payments/{payment}/receipt` | `ReceiptController@show` (PDF, hanya `approved`; memuat rincian DP bila tagihan dikurangi kredit DP) | ✅ |
 
-**Total:** 96 route (`php artisan route:list --path=api/v1`). GET/POST `condition-histories` dihitung dua, laporan dihitung tiga.
+**Total:** 98 route (`php artisan route:list --path=api/v1`). GET/POST `condition-histories` dihitung dua, laporan dihitung tiga.
 
 ## 5.3 Contoh respons
 
@@ -190,7 +192,7 @@ Konflik terbit ulang (`POST /owner/invoices/{id}/reissue`):
 
 ## 5.5 Cross-check frontend ↔ backend
 
-**Cara:** semua pemanggilan `api.get/post/put/patch/delete(...)` di `fe-react/src` (selain file tes) diekstrak, termasuk pemanggilan yang ditulis lintas baris. Hasilnya 65 pola unik. Pemanggilan lewat variabel (`ConditionHistoryModal`, `openFile`) dicek manual. Daftar ini lalu dicocokkan dengan route backend.
+**Cara:** semua pemanggilan `api.get/post/put/patch/delete(...)` di `fe-react/src` (selain file tes) diekstrak, termasuk pemanggilan yang ditulis lintas baris. Hasilnya 65 pola unik pada analisis 16 Des; pembaruan 18 Des menambah 2 pola (`GET /reservations/check-phone`, `POST /reservations/{code}/release`), jadi 67. Pemanggilan lewat variabel (`ConditionHistoryModal`, `openFile`) dicek manual. Daftar ini lalu dicocokkan dengan route backend.
 
 **Hasil:**
 1. **Tidak ada pemanggilan frontend ke endpoint yang tidak ada.** POST `/owner/occupancies/{id}/deposits` yang dulu ada sudah dihapus bersama form deposit.

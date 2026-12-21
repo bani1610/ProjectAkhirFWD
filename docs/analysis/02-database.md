@@ -238,7 +238,7 @@ Index pencarian: `occupancies(room_id,status)`, `occupancies(user_id,status)`, `
 - **Uang** disimpan sebagai `unsignedInteger` dalam Rupiah utuh, tanpa desimal.
 - **Status** memakai `enum` di DB dan konstanta `STATUS_*` di model.
 - **Berkas** disimpan sebagai path relatif (`*_path`) di disk privat. Path tidak pernah dikirim ke klien. Klien menerima URL bertanda tangan ([ImageStorageService.php](../../be-laravel/app/Services/ImageStorageService.php)).
-- **Pengaturan kost** (nama, alamat, rekening, WhatsApp, aturan kost) ada di tabel `settings` sebagai key-value ([Setting.php](../../be-laravel/app/Models/Setting.php)).
+- **Pengaturan kost** (nama, alamat, WhatsApp, aturan kost) ada di tabel `settings` sebagai key-value ([Setting.php](../../be-laravel/app/Models/Setting.php)). Kunci rekening bank (`bank_*`) sudah tidak dibaca atau ditulis; baris lama di database yang sudah berjalan tidak dihapus.
 - **Rantai hunian:** pindah kamar menutup hunian lama (`status=moved`) dan membuat hunian baru. Siklus tagihan dihitung dari tanggal masuk hunian pertama dalam rantai ([InvoiceService::chain](../../be-laravel/app/Services/InvoiceService.php)).
 
 ## 2.5 Riwayat evolusi skema
