@@ -700,8 +700,8 @@ export default function OwnerTenantsPage() {
               <legend className="text-[14px] font-semibold text-[#112A1C] mb-3">Kamar dan masa sewa</legend>
               {selectedReservation ? (
                 <div className="rounded-xl border border-[#CFE0D4] bg-[#F0F7F2] p-4 text-[13px] text-[#14532D]">
-                  <p className="font-semibold">Kamar {selectedReservation.room?.number} Â· {selectedReservation.period_months} bulan</p>
-                  <p className="mt-1">Tanggal masuk: {formatDate(selectedReservation.start_date)} Â· DP reservasi: Rp500.000</p>
+                  <p className="font-semibold">Kamar {selectedReservation.room?.number} · {selectedReservation.period_months} bulan</p>
+                  <p className="mt-1">Tanggal masuk: {formatDate(selectedReservation.start_date)} · DP reservasi: Rp500.000</p>
                   <p className="mt-1 text-[12px]">DP langsung memotong tagihan pertama. Kalau DP lebih besar, sisanya jadi saldo untuk tagihan berikutnya.</p>
                 </div>
               ) : vacantRooms.length === 0 ? (
@@ -716,7 +716,7 @@ export default function OwnerTenantsPage() {
                       onChange={(e) => setOnboardForm({ ...onboardForm, room_id: e.target.value })} className={field.input}>
                       {vacantRooms.map((r) => (
                         <option key={r.id} value={r.id}>
-                          {r.number}{r.room_type?.name ? ` Â· ${r.room_type.name}` : ''}
+                          {r.number}{r.room_type?.name ? ` · ${r.room_type.name}` : ''}
                         </option>
                       ))}
                     </select>
@@ -745,7 +745,7 @@ export default function OwnerTenantsPage() {
       {drawerOpen === 'move' && selectedOcc && (
         <Modal
           title="Pindah kamar"
-          subtitle={`${selectedOcc.user?.name || selectedOcc.tenant_name} Â· sekarang di kamar ${selectedOcc.room?.number || '-'}`}
+          subtitle={`${selectedOcc.user?.name || selectedOcc.tenant_name} · sekarang di kamar ${selectedOcc.room?.number || '-'}`}
           dismissible={!moveForm.note.trim()}
           error={formError}
           onClose={() => closeDrawer()}
@@ -773,7 +773,7 @@ export default function OwnerTenantsPage() {
                     onChange={(e) => setMoveForm({ ...moveForm, target_room_id: e.target.value })} className={field.input}>
                     {vacantRooms.map((r) => (
                       <option key={r.id} value={r.id}>
-                        {r.number}{r.room_type?.name ? ` Â· ${r.room_type.name}` : ''}
+                        {r.number}{r.room_type?.name ? ` · ${r.room_type.name}` : ''}
                       </option>
                     ))}
                   </select>
@@ -801,7 +801,7 @@ export default function OwnerTenantsPage() {
       {drawerOpen === 'checkout' && selectedOcc && (
         <Modal
           title="Akhiri sewa"
-          subtitle={`${selectedOcc.user?.name || selectedOcc.tenant_name} Â· kamar ${selectedOcc.room?.number || '-'}`}
+          subtitle={`${selectedOcc.user?.name || selectedOcc.tenant_name} · kamar ${selectedOcc.room?.number || '-'}`}
           error={formError}
           onClose={() => closeDrawer()}
           footer={
