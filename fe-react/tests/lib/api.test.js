@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { api, openFile } from './api'
+import { api, openFile } from '../../src/lib/api'
 
 const blobOf = (body) => new Blob([typeof body === 'string' ? body : JSON.stringify(body)])
 

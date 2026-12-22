@@ -2,8 +2,8 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { api } from '../../lib/api'
-import MoveRequestsSection from './MoveRequestsSection'
+import { api } from '../../../src/lib/api'
+import MoveRequestsSection from '../../../src/components/owner/MoveRequestsSection'
 
 const request = {
   id: 5,

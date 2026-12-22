@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatDateOnly, formatPriceDifference, formatRupiah, getSafeApiError } from './format'
+import { formatDateOnly, formatPriceDifference, formatRupiah, getSafeApiError } from '../../src/lib/format'
 
 describe('format helpers', () => {
   it('formats date-only values without shifting dates serialized at UTC midnight offsets', () => {

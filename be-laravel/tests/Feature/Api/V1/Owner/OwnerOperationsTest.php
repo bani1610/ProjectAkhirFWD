@@ -1,6 +1,6 @@
 <?php
 
-namespace Tests\Feature\Api\V1;
+namespace Tests\Feature\Api\V1\Owner;
 
 use App\Models\Complaint;
 use App\Models\Facility;

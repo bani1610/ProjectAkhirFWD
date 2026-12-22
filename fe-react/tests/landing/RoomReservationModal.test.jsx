@@ -1,8 +1,8 @@
 import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { api } from '../lib/api'
-import RoomReservationModal from './RoomReservationModal'
+import { api } from '../../src/lib/api'
+import RoomReservationModal from '../../src/landing/RoomReservationModal'
 
 const ROOM = { id: 7, number: '101' }
 const BOOKING = {

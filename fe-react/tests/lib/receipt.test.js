@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { receiptPayment } from './receipt'
+import { receiptPayment } from '../../src/lib/receipt'
 
 describe('receiptPayment', () => {
   it('memilih pelunasan, bukan kredit DP yang masuk lebih dulu', () => {

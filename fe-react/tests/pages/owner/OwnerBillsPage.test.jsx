@@ -2,8 +2,8 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { api } from '../../lib/api'
-import OwnerBillsPage from './OwnerBillsPage'
+import { api } from '../../../src/lib/api'
+import OwnerBillsPage from '../../../src/pages/owner/OwnerBillsPage'
 
 const pendingInvoice = {
   id: 42,

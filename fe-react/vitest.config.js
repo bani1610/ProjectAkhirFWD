@@ -6,7 +6,7 @@ export default mergeConfig(
   defineConfig({
     test: {
       environment: 'jsdom',
-      setupFiles: './src/test/setup.js',
+      setupFiles: './tests/setup.js',
       restoreMocks: true,
       clearMocks: true,
     },
