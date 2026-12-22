@@ -3,14 +3,14 @@
 
 | Informasi | Detail |
 |---|---|
-| Versi | 1.2 |
-| Tanggal revisi | 23 November 2026 |
+| Versi | 1.3 |
+| Tanggal revisi | 22 Desember 2026 |
 | Status | Draft revisi – perlu validasi stakeholder sebelum development penuh |
 | Proyek | Final Project Kelompok 12 – FWD |
 | Produk | KostKuy |
 | Platform | Web responsif |
 | Target MVP | 4 minggu (dengan pengurangan scope sesuai prioritas) |
-| Pengguna utama | Pemilik kost dan penyewa |
+| Pengguna utama | Pemilik kost, penyewa, dan calon penyewa (tamu) |
 | Arsitektur awal | Laravel REST API, React SPA, MySQL |
 
 > **Catatan status dokumen:** PRD ini merupakan penyempurnaan dari PRD KostKuy versi 1.1. Aturan yang berasal dari kebutuhan awal dipertahankan sejauh tidak menimbulkan konflik. Rekomendasi baru yang belum dikonfirmasi pemilik kost ditandai sebagai **Usulan** atau **Perlu keputusan stakeholder**. Tim tidak boleh menganggap keputusan yang masih terbuka sebagai aturan final tanpa persetujuan.
@@ -24,6 +24,7 @@
 | 1.0 | – | Draft awal kebutuhan KostKuy |
 | 1.1 | 5 November 2026 | Penambahan kebutuhan fungsional, aturan tagihan, model data, NFR, dan milestone |
 | 1.2 | 23 November 2026 | Penajaman business rules, penanganan kondisi khusus, histori transaksi, fasilitas bersama, keamanan, acceptance criteria, pengujian, dan rencana delivery |
+| 1.3 | 22 Desember 2026 | Fitur yang sudah dibangun dan diuji diresmikan masuk MVP: pembayaran online Midtrans (menggantikan unggah bukti transfer), landing page dan reservasi kamar dengan DP, kredit sewa (menggantikan deposit), dan pengajuan pindah kamar oleh penyewa (F-TEN-07, F-RSV-01 s.d. 05). Keputusan terbuka no. 2, 3, 4, dan 8 ditetapkan |
 
 ## Daftar Isi
 
@@ -56,9 +57,11 @@ KostKuy adalah aplikasi web responsif untuk membantu satu pemilik mengelola satu
 
 Pemilik dapat mengelola kamar dan fasilitas, membuat akun penyewa, menempatkan atau memindahkan penyewa, menerbitkan serta memverifikasi tagihan, mencatat pembayaran tunai, menangani keluhan, dan melihat ringkasan operasional maupun keuangan.
 
-Penyewa dapat melihat informasi kamar dan fasilitas yang ditempati, melihat masa sewa dan tagihan, memilih periode pembayaran berikutnya, mengunggah bukti transfer, serta membuat dan memantau keluhan.
+Penyewa dapat melihat informasi kamar dan fasilitas yang ditempati, melihat masa sewa dan tagihan, memilih periode pembayaran berikutnya, membayar tagihan secara online, mengajukan pindah kamar, serta membuat dan memantau keluhan.
 
-MVP menggunakan pembayaran manual melalui transfer bank dan tunai. Notifikasi MVP dikirim di dalam aplikasi. Integrasi payment gateway, WhatsApp, booking calon penyewa, dan pengelolaan banyak properti tidak termasuk MVP.
+Calon penyewa dapat melihat kamar kosong di landing page, memesan kamar, dan membayar DP secara online.
+
+MVP menggunakan pembayaran online melalui payment gateway Midtrans dan pembayaran tunai. Notifikasi MVP dikirim di dalam aplikasi. Integrasi WhatsApp dan pengelolaan banyak properti tidak termasuk MVP.
 
 ## 1.1 Nilai Produk
 
@@ -72,7 +75,7 @@ MVP menggunakan pembayaran manual melalui transfer bank dan tunai. Notifikasi MV
 2. Penyewa hanya dapat mengakses data miliknya sendiri.
 3. Tagihan yang telah diterbitkan tidak berubah ketika harga kamar diperbarui.
 4. Riwayat hunian harus tetap tersedia ketika penyewa pindah kamar atau keluar.
-5. Proses utama harus dapat berjalan tanpa payment gateway dan WhatsApp.
+5. Proses utama harus tetap dapat berjalan tanpa WhatsApp. Saat payment gateway tidak tersedia, pemilik tetap dapat mencatat pembayaran tunai.
 6. Fitur MVP diprioritaskan berdasarkan kelengkapan alur bisnis, bukan jumlah halaman.
 
 ---
@@ -140,8 +143,9 @@ Metrik dievaluasi setelah dua bulan penggunaan. Baseline perlu dicatat sebelum a
 
 | Stakeholder | Tanggung jawab |
 |---|---|
-| Pemilik kost | Pemilik keputusan operasional, aturan harga, pembayaran, deposit, dan penanganan keluhan |
-| Penyewa | Pengguna yang melihat informasi hunian, membayar tagihan, dan membuat keluhan |
+| Pemilik kost | Pemilik keputusan operasional, aturan harga, pembayaran, reservasi dan DP, kredit sewa, pindah kamar, dan penanganan keluhan |
+| Penyewa | Pengguna yang melihat informasi hunian, membayar tagihan, mengajukan pindah kamar, dan membuat keluhan |
+| Calon penyewa | Pengunjung landing page yang memesan kamar dan membayar DP |
 | Product Manager / Project Manager | Mengelola scope, prioritas, keputusan kebutuhan, risiko, dan koordinasi tim |
 | Backend Developer | Mengembangkan API, business logic, database, scheduler, queue, dan keamanan backend |
 | Frontend Developer | Mengembangkan antarmuka pemilik dan penyewa serta integrasi API |
@@ -149,10 +153,11 @@ Metrik dievaluasi setelah dua bulan penggunaan. Baseline perlu dicatat sebelum a
 
 ## 4.2 Role Pengguna
 
-MVP hanya memiliki dua role:
+MVP memiliki dua role pengguna terautentikasi dan satu pengunjung tanpa akun:
 
 - **Pemilik:** berperan sebagai administrator dan pengelola satu properti kost.
 - **Penyewa:** mengakses data hunian dan transaksi miliknya sendiri.
+- **Calon penyewa (tamu):** tanpa akun; hanya dapat melihat informasi publik kost dan kamar kosong, membuat reservasi, dan membayar DP.
 
 ## 4.3 Matriks Hak Akses
 
@@ -164,11 +169,14 @@ MVP hanya memiliki dua role:
 | Melihat kamar sendiri | Ya | Ya |
 | Membuat dan menonaktifkan akun penyewa | Ya | Tidak |
 | Menempatkan, memindahkan, dan mengakhiri hunian | Ya | Tidak |
+| Mengajukan atau membatalkan pengajuan pindah kamar | Tidak | Ya, untuk hunian sendiri |
+| Menyetujui atau menolak pengajuan pindah kamar | Ya | Tidak |
+| Mengelola reservasi | Ya | Tidak |
 | Melihat data penyewa lain | Ya | Tidak |
 | Melihat tagihan sendiri | Ya | Ya |
 | Memilih periode bayar berikutnya | Dapat membantu atas nama penyewa | Ya |
-| Mengunggah bukti transfer | Tidak | Ya |
-| Memverifikasi atau menolak pembayaran | Ya | Tidak |
+| Membayar tagihan secara online | Tidak | Ya |
+| Memverifikasi atau menolak bukti transfer lama | Ya | Tidak |
 | Mencatat pembayaran tunai | Ya | Tidak |
 | Membuat keluhan | Tidak | Ya |
 | Menangani keluhan | Ya | Tidak |
@@ -190,21 +198,21 @@ MVP hanya memiliki dua role:
 3. Manajemen fasilitas kamar dan fasilitas bersama dalam cakupan yang disepakati.
 4. Pengaturan informasi dasar dan peraturan kost.
 5. Manajemen akun dan profil penyewa.
-6. Penempatan penyewa, pindah kamar, dan keluar.
+6. Penempatan penyewa, pindah kamar (langsung oleh pemilik atau melalui pengajuan penyewa), dan keluar.
 7. Penerbitan tagihan dan pengelolaan periode bayar.
-8. Pembayaran manual melalui transfer dengan bukti dan pembayaran tunai.
-9. Verifikasi pembayaran dan histori status pembayaran.
+8. Pembayaran online melalui Midtrans dan pembayaran tunai.
+9. Kredit sewa dan histori status pembayaran.
 10. Notifikasi dalam aplikasi.
 11. Pengelolaan keluhan dan dokumentasi foto.
 12. Dashboard operasional dan keuangan dasar.
 13. Pengujian hak akses, integrasi, dan UAT.
 14. Deployment aplikasi.
+15. Landing page publik dan reservasi kamar dengan DP.
 
 ## 5.2 Di Luar MVP
 
 - Notifikasi WhatsApp.
-- Payment gateway otomatis.
-- Portal calon penyewa dan booking kamar.
+- Unggah bukti transfer manual oleh penyewa (digantikan pembayaran online).
 - Kontrak sewa digital.
 - Tagihan listrik atau air berdasarkan pemakaian.
 - Denda keterlambatan otomatis.
@@ -212,7 +220,8 @@ MVP hanya memiliki dua role:
 - Pengumuman massal.
 - Aplikasi native Android/iOS.
 - Dukungan banyak lokasi atau banyak pemilik.
-- Pembayaran sebagian.
+- Pembayaran sebagian oleh penyewa. Potongan otomatis dari kredit sewa tidak termasuk.
+- Pengembalian dana otomatis; sistem hanya mencatat keputusan pengembalian.
 - Integrasi akuntansi eksternal.
 
 ## 5.3 Prioritas Jika Waktu Terbatas
@@ -237,9 +246,9 @@ Fitur yang tidak boleh dikorbankan demi mengejar tampilan: autentikasi, otorisas
 |---|---|
 | Kepemilikan | Satu akun pemilik mengelola satu properti kost |
 | Harga | Harga ditetapkan per tipe kamar dan periode 1, 6, atau 12 bulan |
-| Pembayaran | Transfer manual atau tunai |
-| Pembayaran sebagian | Tidak didukung pada MVP |
-| Deposit | Dicatat dan diselesaikan ketika penyewa keluar |
+| Pembayaran | Online melalui Midtrans atau tunai |
+| Pembayaran sebagian | Tidak didukung untuk pembayaran oleh penyewa; kredit sewa memotong tagihan secara otomatis |
+| Deposit | Digantikan kredit sewa yang berasal dari DP reservasi |
 | Denda | Tidak ada denda keterlambatan otomatis |
 | Utilitas | Tidak ada tagihan listrik/air terpisah |
 | Notifikasi | Notifikasi dalam aplikasi untuk MVP |
@@ -249,25 +258,25 @@ Fitur yang tidak boleh dikorbankan demi mengejar tampilan: autentikasi, otorisas
 
 ## 6.2 Keputusan yang Wajib Dikonfirmasi
 
-Keputusan berikut belum boleh dianggap final sebelum divalidasi dengan pemilik kost.
+Keputusan berikut belum boleh dianggap final sebelum divalidasi dengan pemilik kost. Butir yang ditandai **Ditetapkan v1.3** sudah diputuskan dan diterapkan di aplikasi.
 
 | No. | Pertanyaan | Usulan awal untuk dibahas |
 |---:|---|---|
 | 1 | Apakah penyewa dengan tunggakan boleh memperpanjang sewa? | Tagihan periode baru tetap dicatat, tetapi tunggakan lama ditampilkan terpisah. Kebijakan perpanjangan harus disetujui pemilik |
-| 2 | Apakah pindah kamar dapat dilakukan saat ada tunggakan? | Pemilik dapat memproses dengan peringatan dan catatan, atau menolak sesuai kebijakan |
-| 3 | Bagaimana jika penyewa keluar sebelum periode berakhir? | Sisa kredit sewa yang belum terpakai perlu diselesaikan pemilik secara manual |
-| 4 | Apakah DP reservasi mengurangi tagihan sewa? | Ya. DP tetap Rp500.000, mengurangi invoice pertama, dan saldo berlebih menjadi kredit invoice berikutnya |
+| 2 | Apakah pindah kamar dapat dilakukan saat ada tunggakan? | **Ditetapkan v1.3:** boleh diajukan; pemilik melihat sisa tagihan dan memutuskan setuju atau tolak. Tarif kamar baru berlaku mulai periode berikutnya tanpa prorata |
+| 3 | Bagaimana jika penyewa keluar sebelum periode berakhir? | **Ditetapkan v1.3:** sisa kredit sewa wajib diselesaikan saat keluar dengan pilihan dikembalikan atau hangus, dan dicatat. Perhitungan sisa sewa periode berjalan masih terbuka |
+| 4 | Apakah DP reservasi mengurangi tagihan sewa? | **Ditetapkan v1.3:** ya. DP tetap Rp500.000, mengurangi invoice pertama, dan saldo berlebih menjadi kredit invoice berikutnya |
 | 5 | Apakah satu kamar dapat ditempati lebih dari satu orang? | Asumsi MVP: satu penyewa utama per kamar. Perlu konfirmasi apakah penghuni tambahan diperbolehkan |
 | 6 | Apakah pemilik dapat mengubah tagihan terbit? | Tidak mengubah nominal secara langsung; gunakan pembatalan dengan alasan dan penerbitan ulang |
 | 7 | Apakah tanggal masuk selalu menjadi tanggal siklus tagihan? | Asumsi awal: ya |
-| 8 | Berapa rekening tujuan transfer? | Satu rekening untuk MVP |
+| 8 | Berapa rekening tujuan transfer? | **Ditetapkan v1.3:** tidak diperlukan, karena penyewa membayar online atau tunai |
 | 9 | Berapa lama data pribadi disimpan setelah penyewa keluar? | Usulan 12 bulan, perlu ditinjau berdasarkan tujuan pemrosesan dan kewajiban hukum |
 | 10 | Bagaimana penyewa memverifikasi perubahan nomor HP? | Perlu ditetapkan prosedur verifikasi oleh pemilik |
 
 ## 6.3 Batasan
 
 - Aplikasi memerlukan koneksi internet.
-- MVP tidak memproses pembayaran secara otomatis melalui bank.
+- Pembayaran online bergantung pada ketersediaan Midtrans. Pengembalian DP atau kredit sewa dilakukan pemilik di luar sistem.
 - Notifikasi aplikasi memerlukan pengguna membuka aplikasi atau memeriksa daftar notifikasi.
 - Sistem tidak menyediakan pengelolaan teknisi eksternal.
 - Sistem tidak ditujukan sebagai sistem akuntansi penuh.
@@ -280,13 +289,14 @@ Keputusan berikut belum boleh dianggap final sebelum divalidasi dengan pemilik k
 
 1. Pemilik membuka aplikasi dan login.
 2. Pemilik melihat dashboard berisi status kamar, tunggakan, pembayaran yang menunggu verifikasi, dan keluhan.
-3. Pemilik mengatur kamar, tipe kamar, harga, fasilitas, rekening, dan peraturan kost.
-4. Pemilik membuat akun penyewa dan mengisi profil.
-5. Pemilik menempatkan penyewa ke kamar kosong.
+3. Pemilik mengatur kamar, tipe kamar, harga, fasilitas, informasi dan kontak WhatsApp kost, serta peraturan kost.
+4. Pemilik membuat akun penyewa, atau meninjau reservasi yang DP-nya sudah dibayar.
+5. Pemilik menempatkan penyewa ke kamar kosong atau dari reservasi.
 6. Sistem membuat data hunian dan tagihan pertama.
-7. Pemilik memeriksa bukti transfer atau mencatat pembayaran tunai.
-8. Pemilik menangani keluhan dan mencatat tindakan serta biaya.
-9. Pemilik memeriksa laporan dan histori.
+7. Pemilik memantau pembayaran online dan mencatat pembayaran tunai.
+8. Pemilik menyetujui atau menolak pengajuan pindah kamar.
+9. Pemilik menangani keluhan dan mencatat tindakan serta biaya.
+10. Pemilik memeriksa laporan dan histori.
 
 ## 7.2 User Journey Penyewa
 
@@ -296,10 +306,11 @@ Keputusan berikut belum boleh dianggap final sebelum divalidasi dengan pemilik k
 4. Penyewa melihat halaman Kamar Saya.
 5. Penyewa memeriksa masa sewa dan tagihan.
 6. Penyewa memilih periode pembayaran berikutnya dalam batas waktu.
-7. Penyewa membayar melalui transfer dan mengunggah bukti, atau mengikuti proses pembayaran tunai dengan pemilik.
-8. Penyewa menerima informasi hasil verifikasi.
-9. Penyewa membuat keluhan jika terdapat masalah.
-10. Penyewa memantau status keluhan dan mengonfirmasi hasil penyelesaian.
+7. Penyewa membayar secara online, atau membayar tunai kepada pemilik.
+8. Penyewa melihat status Lunas dan mengunduh kuitansi.
+9. Penyewa dapat mengajukan pindah kamar dan menerima keputusan pemilik.
+10. Penyewa membuat keluhan jika terdapat masalah.
+11. Penyewa memantau status keluhan dan mengonfirmasi hasil penyelesaian.
 
 ## 7.3 Alur Penempatan Penyewa
 
@@ -307,7 +318,7 @@ Keputusan berikut belum boleh dianggap final sebelum divalidasi dengan pemilik k
 2. Pemilik mengisi data penyewa.
 3. Sistem memvalidasi nomor HP agar unik.
 4. Pemilik memilih kamar yang tersedia.
-5. Pemilik memasukkan tanggal masuk, periode awal, dan deposit.
+5. Pemilik memasukkan tanggal masuk dan periode awal. Bila berasal dari reservasi, DP menjadi kredit sewa.
 6. Sistem memeriksa kembali ketersediaan kamar.
 7. Sistem membuat akun, profil, dan occupancy.
 8. Sistem membuat tagihan pertama sesuai aturan tanggal masuk.
@@ -324,10 +335,10 @@ Jika langkah penyimpanan gagal, seluruh perubahan inti harus dibatalkan melalui 
 4. Jika tidak memilih, sistem memakai periode sebelumnya.
 5. Sistem menerbitkan tagihan pada H-14.
 6. Sistem mengirim pengingat jatuh tempo pada H-7, H-3, dan H-0 selama memenuhi syarat.
-7. Penyewa mengunggah bukti transfer atau membayar tunai kepada pemilik.
-8. Pemilik memverifikasi pembayaran.
-9. Jika diterima, tagihan menjadi Lunas.
-10. Jika ditolak, alasan penolakan disimpan dan penyewa diberi tahu.
+7. Kredit sewa, bila ada, otomatis memotong tagihan.
+8. Penyewa membayar sisa tagihan secara online, atau membayar tunai kepada pemilik.
+9. Pembayaran online dikonfirmasi oleh Midtrans; pembayaran tunai dicatat pemilik. Tagihan menjadi Lunas.
+10. Bila pembayaran online gagal atau kedaluwarsa, tagihan kembali Belum Bayar atau Terlambat.
 11. Sistem melanjutkan pengingat sesuai status dan tanggal jatuh tempo.
 
 ## 7.5 Alur Keluhan
@@ -345,22 +356,27 @@ Jika langkah penyimpanan gagal, seluruh perubahan inti harus dibatalkan melalui 
 
 ## 7.6 Alur Pindah Kamar
 
+Pindah kamar dapat dimulai dengan dua cara:
+- **Pengajuan penyewa:** penyewa memilih kamar kosong, tanggal, dan alasan. Pemilik melihat perbandingan tarif dan sisa tagihan, lalu menyetujui atau menolak dengan alasan.
+- **Langsung oleh pemilik:** misalnya untuk keadaan mendesak seperti kamar rusak.
+
+Setelah disetujui atau dijalankan langsung:
 1. Pemilik memilih penyewa yang memiliki occupancy aktif.
 2. Pemilik memilih kamar tujuan yang tersedia.
 3. Pemilik menentukan tanggal pindah.
-4. Sistem menutup occupancy lama dan membuat occupancy baru.
+4. Sistem menutup occupancy lama, membuat occupancy baru, dan memindahkan kredit sewa.
 5. Tagihan yang telah terbit tetap terikat pada occupancy lama dan tidak berubah.
 6. Harga kamar baru berlaku mulai periode berikutnya, sesuai kebijakan yang disetujui.
 7. Sistem memperbarui status ketersediaan kedua kamar.
 8. Sistem menyimpan histori perpindahan.
 
-Jika tanggal pindah berada di tengah periode, perlakuan prorata atau selisih harga harus mengikuti keputusan stakeholder. MVP tidak menghitung prorata otomatis sebelum aturan disepakati.
+Jika tanggal pindah berada di tengah periode, periode berjalan tetap memakai tarif lama dan tarif baru berlaku mulai tagihan berikutnya. Prorata tidak dihitung (ditetapkan v1.3).
 
 ## 7.7 Alur Keluar dari Kost
 
 1. Pemilik memilih penyewa dan tanggal keluar.
-2. Sistem menampilkan occupancy, tagihan, pembayaran, dan deposit terkait.
-3. Pemilik mencatat penyelesaian deposit.
+2. Sistem menampilkan occupancy, tagihan, pembayaran, dan saldo kredit sewa terkait.
+3. Bila masih ada saldo kredit sewa, pemilik memilih dikembalikan atau hangus.
 4. Pemilik mencatat penyelesaian sewa dan tunggakan sesuai kebijakan.
 5. Occupancy ditutup.
 6. Kamar menjadi tersedia jika tidak ada occupancy aktif dan tidak sedang diperbaiki.
@@ -526,31 +542,32 @@ Jika kebutuhan penghuni tambahan muncul, hal tersebut harus menjadi perubahan sc
 ### F-TEN-03 – Penempatan Penyewa
 **Prioritas:** Must
 
-Pemilik mengisi kamar, tanggal masuk, periode bayar awal, dan deposit.
+Pemilik mengisi kamar, tanggal masuk, dan periode bayar awal, atau menempatkan dari reservasi yang DP-nya sudah dibayar.
 
 Kriteria:
 - Sistem memvalidasi kamar tersedia pada saat penyimpanan.
 - Sistem membuat occupancy aktif.
-- Sistem mencatat deposit.
+- Bila dari reservasi, DP menjadi kredit sewa yang memotong tagihan pertama.
 - Sistem membuat tagihan pertama sesuai aturan tanggal masuk.
 - Proses penyimpanan dilakukan secara atomik.
 
 ### F-TEN-04 – Pindah Kamar
 **Prioritas:** Must
 
-Pemilik memindahkan penyewa ke kamar kosong dan menentukan tanggal pindah.
+Pemilik memindahkan penyewa ke kamar kosong dan menentukan tanggal pindah, secara langsung atau dengan menyetujui pengajuan penyewa (F-TEN-07).
 
 Kriteria:
 - Occupancy lama ditutup dan occupancy baru dibuat.
 - Riwayat keduanya tetap tersimpan.
-- Invoice yang sudah terbit tidak berubah.
-- Harga kamar baru berlaku mulai periode yang ditentukan oleh aturan bisnis.
+- Invoice yang sudah terbit tidak berubah dan siklus tagihan berlanjut.
+- Harga kamar baru berlaku mulai periode tagihan berikutnya, tanpa prorata.
+- Kredit sewa ikut pindah.
 - Selisih harga atau penyesuaian manual harus memiliki catatan.
 
 ### F-TEN-05 – Keluar dari Kost
 **Prioritas:** Must
 
-Pemilik mencatat tanggal keluar dan penyelesaian deposit.
+Pemilik mencatat tanggal keluar dan penyelesaian sisa kredit sewa (dikembalikan atau hangus).
 
 Kriteria:
 - Occupancy ditutup.
@@ -562,7 +579,19 @@ Kriteria:
 ### F-TEN-06 – Riwayat Penyewa
 **Prioritas:** Must
 
-Pemilik melihat riwayat hunian, tagihan, pembayaran, deposit, dan keluhan penyewa.
+Pemilik melihat riwayat hunian, tagihan, pembayaran, kredit sewa, pengajuan pindah kamar, dan keluhan penyewa.
+
+### F-TEN-07 – Pengajuan Pindah Kamar oleh Penyewa
+**Prioritas:** Should
+
+Penyewa mengajukan pindah ke kamar kosong; pemilik menyetujui atau menolak.
+
+Kriteria:
+- Penyewa memilih kamar tujuan, tanggal pindah, dan alasan. Harga ditampilkan pada paket periode penyewa beserta selisihnya.
+- Hanya satu pengajuan menunggu per hunian; penyewa dapat membatalkannya.
+- Pemilik melihat perbandingan kamar dan tarif, sisa tagihan, dan saldo kredit sewa.
+- Persetujuan menjalankan F-TEN-04. Penolakan wajib beralasan.
+- Kedua pihak menerima notifikasi atas setiap perubahan.
 
 ## 8.4 Tagihan dan Pembayaran
 
@@ -584,30 +613,32 @@ Penyewa memilih periode 1, 6, atau 12 bulan paling lambat H-15.
 
 Kriteria:
 - Jika tidak memilih, periode sebelumnya digunakan.
+- Perubahan setelah batas H-15 ditolak, dan batas tanggal ditampilkan kepada penyewa.
 - Pilihan dikunci setelah tagihan terbit.
 - Perubahan setelah penerbitan dilakukan pemilik melalui pembatalan dan penerbitan ulang dengan alasan.
 
 ### F-BILL-03 – Daftar Tagihan
 **Prioritas:** Must
 
-Penyewa melihat nomor invoice, periode, nominal, jatuh tempo, status, dan rekening tujuan.
+Penyewa melihat nomor invoice, periode, nominal, potongan kredit sewa, sisa yang harus dibayar, jatuh tempo, dan status, serta tombol bayar online.
 
-### F-BILL-04 – Upload Bukti Transfer
+### F-BILL-04 – Pembayaran Online
 **Prioritas:** Must
 
-Penyewa mengunggah bukti JPG, PNG, atau PDF maksimal 5 MB, disertai nominal dan tanggal transfer.
+Penyewa membayar tagihan secara online melalui Midtrans Snap. Fitur ini menggantikan unggah bukti transfer pada PRD v1.2.
 
 Kriteria:
-- File divalidasi berdasarkan ekstensi, MIME type, dan ukuran.
-- File disimpan privat.
-- Setelah diunggah, pembayaran berstatus Menunggu Verifikasi.
-- Pemilik menerima notifikasi aplikasi.
-- Pengingat tagihan dihentikan sementara selama pembayaran menunggu verifikasi.
+- Nominal sama dengan sisa tagihan setelah potongan kredit sewa.
+- Status ditentukan oleh notifikasi Midtrans yang terverifikasi, bukan oleh browser penyewa.
+- Notifikasi yang sama tidak melunasi tagihan dua kali.
+- Pembayaran berhasil membuat tagihan Lunas tanpa verifikasi manual, dan pemilik menerima notifikasi.
+- Pembayaran gagal atau kedaluwarsa mengembalikan tagihan ke Belum Bayar atau Terlambat.
+- Bukti transfer lama yang masih menunggu tetap dapat diverifikasi pemilik.
 
 ### F-BILL-05 – Verifikasi Pembayaran
 **Prioritas:** Must
 
-Pemilik menerima atau menolak bukti transfer.
+Pemilik menerima atau menolak bukti transfer lama yang masih menunggu verifikasi. Pembayaran online tidak memerlukan verifikasi manual.
 
 Kriteria:
 - Pembayaran diterima jika nominal dan bukti sesuai hasil pemeriksaan pemilik.
@@ -630,14 +661,12 @@ Kriteria:
 ### F-BILL-07 – Pembayaran Penuh
 **Prioritas:** Must
 
-MVP hanya mendukung pelunasan penuh. Pembayaran sebagian tidak didukung.
+Pembayaran oleh penyewa harus melunasi seluruh sisa tagihan. Kredit sewa memotong tagihan secara otomatis sebelum pembayaran tersebut.
 
 ### F-BILL-08 – Kuitansi
 **Prioritas:** Could
 
-Invoice yang lunas menghasilkan kuitansi PDF yang dapat diunduh pemilik dan penyewa.
-
-Jika fitur PDF ditunda, detail transaksi tetap dapat dilihat dan bukti pembayaran tetap dapat diakses sesuai hak akses.
+Setiap pembayaran yang disetujui menghasilkan kuitansi PDF yang dapat diunduh pemilik dan penyewa terkait. Kuitansi memuat rincian potongan DP bila ada, penerima pembayaran, dan kontak kost.
 
 ### F-BILL-09 – Status Invoice
 **Prioritas:** Must
@@ -657,7 +686,7 @@ Transisi status harus divalidasi backend. Invoice Batal tidak dapat dibayar atau
 Setiap percobaan pembayaran dan perubahan status harus dapat ditelusuri.
 
 Kriteria:
-- Upload bukti baru tidak menghapus bukti atau percobaan sebelumnya.
+- Percobaan pembayaran baru, termasuk transaksi online yang gagal, tidak menghapus percobaan sebelumnya.
 - Alasan penolakan disimpan.
 - Pihak yang melakukan verifikasi dan waktunya dicatat.
 - Histori hanya dapat dilihat oleh pemilik dan penyewa terkait sesuai hak akses.
@@ -784,6 +813,44 @@ Notifikasi WhatsApp untuk pengingat tagihan dan perubahan status penting. Penyed
 
 Setiap pengiriman dicatat. Jika gagal, sistem mencoba ulang maksimal tiga kali dengan jeda yang ditentukan. Notifikasi aplikasi tetap menjadi kanal utama.
 
+## 8.8 Reservasi dan DP
+
+### F-RSV-01 – Landing Page Publik
+**Prioritas:** Should
+
+Halaman publik tanpa login yang menampilkan informasi kost, tipe kamar dan harga, fasilitas, kamar kosong, dan kontak WhatsApp kost.
+
+### F-RSV-02 – Membuat Reservasi
+**Prioritas:** Should
+
+Calon penyewa memesan satu kamar Kosong dengan nama, nomor HP, email, periode bayar, dan tanggal masuk.
+
+Kriteria:
+- Kamar langsung menjadi Dipesan sehingga tidak dapat dipesan orang lain.
+- Nomor HP yang sudah menjadi akun ditolak, kecuali mantan penyewa dengan nama yang sama.
+- Satu nomor HP hanya memiliki satu reservasi yang menunggu pembayaran.
+
+### F-RSV-03 – Pembayaran DP
+**Prioritas:** Should
+
+Calon penyewa membayar DP tetap Rp500.000 secara online melalui Midtrans sebelum batas bayar.
+
+Kriteria:
+- Lewat batas bayar, reservasi kedaluwarsa dan kamar kembali Kosong.
+- Menutup pembayaran tanpa membayar melepas kamar, kecuali transaksi sudah tercatat di Midtrans.
+- DP yang masuk setelah reservasi tidak aktif dicatat sebagai konflik untuk dikembalikan pemilik.
+- Pemilik menerima notifikasi saat DP dibayar.
+
+### F-RSV-04 – Pembatalan Reservasi
+**Prioritas:** Should
+
+Pemilik dapat membatalkan reservasi. Untuk reservasi berbayar, pemilik wajib memilih DP dikembalikan atau hangus (alasan wajib bila hangus). Sistem hanya mencatat keputusan.
+
+### F-RSV-05 – Penempatan dari Reservasi
+**Prioritas:** Should
+
+Pemilik menempatkan calon penyewa dari reservasi berbayar. Akun dibuat dengan nama pemesan, DP menjadi kredit sewa, dan reservasi berstatus Ditempatkan.
+
 ---
 
 # 9. Aturan Bisnis
@@ -810,7 +877,10 @@ Definisi H adalah tanggal mulai periode sewa berikutnya.
 | H-3 | Pengingat jatuh tempo jika belum lunas | Penyewa | Aplikasi |
 | H-0 | Pengingat jatuh tempo jika belum lunas | Penyewa | Aplikasi |
 | H+1 dan setiap 3 hari | Pemberitahuan terlambat | Penyewa dan pemilik | Aplikasi |
-| Bukti diunggah | Perlu verifikasi | Pemilik | Aplikasi |
+| Pembayaran online berhasil | Tagihan lunas | Pemilik | Aplikasi |
+| Bukti transfer lama diverifikasi | Diterima/ditolak | Penyewa | Aplikasi |
+| DP reservasi dibayar | Perlu penempatan | Pemilik | Aplikasi |
+| Pengajuan pindah kamar dibuat, dibatalkan, atau diputuskan | Pembaruan pengajuan | Pihak terkait | Aplikasi |
 | Pembayaran diverifikasi | Diterima/ditolak | Penyewa | Aplikasi |
 | Keluhan dibuat/status berubah | Pembaruan keluhan | Pihak terkait | Aplikasi |
 
@@ -854,28 +924,32 @@ Usulan perilaku teknis:
 
 ## 9.7 Pembayaran
 
-- Pembayaran harus penuh.
-- Satu invoice dapat memiliki beberapa percobaan pembayaran karena bukti dapat ditolak.
-- Hanya satu pembayaran yang dapat menjadi pembayaran berhasil untuk pelunasan invoice.
+- Penyewa membayar online melalui Midtrans atau tunai kepada pemilik.
+- Pembayaran oleh penyewa harus melunasi seluruh sisa invoice.
+- Kredit sewa otomatis memotong invoice sebelum pembayaran lain, sehingga satu invoice dapat memiliki dua pembayaran berhasil: potongan kredit dan pelunasan sisanya.
+- Satu invoice dapat memiliki beberapa percobaan pembayaran karena transaksi online dapat gagal atau kedaluwarsa.
 - Pembayaran tunai dicatat oleh pemilik.
+- Saat invoice dibatalkan, kredit sewa yang sudah memotongnya dikembalikan ke saldo.
 - Pembayaran yang telah diverifikasi tidak dihapus langsung. Koreksi dilakukan melalui proses pembatalan/penyesuaian yang tercatat.
 
 ## 9.8 Pindah Kamar
 
-- Kamar tujuan harus tersedia pada tanggal perpindahan.
-- Occupancy lama ditutup dan occupancy baru dibuat.
-- Invoice yang telah diterbitkan tidak diubah.
-- Harga kamar baru berlaku pada periode berikutnya sesuai keputusan stakeholder.
-- Perhitungan prorata tidak dilakukan otomatis pada MVP kecuali aturan telah disetujui dan diimplementasikan.
+- Pindah kamar dijalankan pemilik secara langsung atau dengan menyetujui pengajuan penyewa.
+- Kamar tujuan harus Kosong saat proses dijalankan.
+- Occupancy lama ditutup dan occupancy baru dibuat; kredit sewa ikut pindah.
+- Invoice yang telah diterbitkan tidak diubah dan siklus tagihan berlanjut.
+- Harga kamar baru berlaku mulai periode berikutnya. Prorata tidak dihitung.
+- Penyewa dengan tunggakan boleh mengajukan; pemilik memutuskan.
+- Hanya satu pengajuan menunggu per hunian; pengajuan menunggu gugur bila hunian berubah.
 
 ## 9.9 Keluar dan Kredit Sewa
 
 - Calon penyewa melakukan reservasi publik dan membayar DP tetap Rp500.000 melalui Midtrans.
-- Kamar ditahan selama 24 jam untuk pembayaran; reservasi berbayar menunggu tinjauan pemilik sebelum akun dan occupancy dibuat.
+- Kamar ditahan menjadi Dipesan selama batas bayar DP (bawaan 30 menit, dapat dikonfigurasi). Lewat batas, reservasi kedaluwarsa dan kamar kembali Kosong. Reservasi berbayar menunggu tinjauan pemilik sebelum akun dan occupancy dibuat.
 - Bila penyewaan dilanjutkan, DP menjadi kredit sewa: diterapkan ke invoice pertama dan sisanya dibawa ke invoice berikutnya.
 - Bila reservasi berbayar dibatalkan dan penyewaan tidak dilanjutkan, pemilik wajib memilih DP dikembalikan atau dihanguskan (alasan wajib bila hangus); pilihan dicatat.
 - Deposit penghuni aktif lama dikonversi menjadi kredit sewa berdasarkan saldo transaksi yang belum diselesaikan.
-- Bila penyewa keluar sebelum kredit habis, pemilik menyelesaikan sisa kredit secara manual; kredit tidak dihapus otomatis.
+- Bila penyewa keluar sebelum kredit habis, pemilik wajib memilih sisa kredit dikembalikan atau hangus. Pilihan dicatat dan saldo menjadi nol; pengembalian dana dilakukan di luar sistem.
 
 ## 9.10 Status Kamar
 
@@ -883,7 +957,8 @@ Occupancy aktif menjadi sumber utama untuk mengetahui apakah kamar dihuni.
 
 Status tampilan kamar:
 - Terisi jika terdapat occupancy aktif.
-- Kosong jika tidak ada occupancy aktif dan kamar tidak dalam perbaikan.
+- Dipesan jika kamar ditahan reservasi yang belum ditempatkan.
+- Kosong jika tidak ada occupancy aktif, tidak ditahan reservasi, dan kamar tidak dalam perbaikan.
 - Perbaikan jika pemilik menetapkan kamar dalam kondisi perbaikan.
 
 Jika status operasional disimpan di database, perubahan status kamar dan occupancy harus dilakukan secara konsisten dalam database transaction. Sistem harus mencegah satu kamar memiliki lebih dari satu occupancy aktif.
@@ -917,17 +992,19 @@ Model berikut merupakan rancangan konseptual untuk membantu diskusi teknis. Tipe
 | `tenant_profiles` | id, user_id, occupation, emergency_name, emergency_relation, emergency_phone | Profil tambahan penyewa |
 | `room_types` | id, name, description | Tipe kamar |
 | `room_type_prices` | id, room_type_id, period_months, price, effective_from, effective_until | Harga per periode |
-| `rooms` | id, number, floor, room_type_id, maintenance_status | Data kamar |
+| `rooms` | id, number, floor, room_type_id, status (`vacant`, `reserved`, `occupied`, `maintenance`) | Data kamar |
 | `facilities` | id, name, scope | Master fasilitas |
 | `room_facilities` | id, room_id, facility_id, condition_status, note | Relasi fasilitas kamar |
 | `room_facility_condition_histories` | id, room_facility_id, condition_status, photo_path, note, recorded_at, recorded_by | Histori kondisi fasilitas kamar |
 | `shared_facilities` | id, facility_id, name, is_active | Fasilitas bersama properti |
 | `shared_facility_condition_histories` | id, shared_facility_id, condition_status, photo_path, note, recorded_at, recorded_by | Histori kondisi fasilitas bersama |
-| `occupancies` | id, user_id, room_id, start_date, end_date, anchor_day, next_period_months, deposit_amount, status | Riwayat hunian |
+| `occupancies` | id, user_id, room_id, start_date, end_date, anchor_day, next_period_months, rent_credit_balance, status | Riwayat hunian |
 | `invoices` | id, number, occupancy_id, period_start, period_end, period_months, amount, due_date, status, cancel_reason, replaces_invoice_id | Tagihan |
-| `payments` | id, invoice_id, method, amount, paid_at, proof_path, status, reject_reason, verified_by, verified_at | Percobaan pembayaran |
+| `payments` | id, invoice_id, method (`gateway`, `cash`, `rent_credit`), amount, paid_at, proof_path, gateway_reference, status, reject_reason, verified_by, verified_at | Percobaan pembayaran |
 | `payment_status_histories` | id, payment_id, old_status, new_status, changed_by, reason, created_at | Histori status pembayaran |
-| `deposit_transactions` | id, occupancy_id, transaction_type, amount, reason, transaction_date, recorded_by | Penerimaan dan penyelesaian deposit |
+| `deposit_transactions` | id, occupancy_id, type, amount, note, transaction_date, recorded_by | Penyelesaian sisa kredit sewa saat keluar (`refunded`, `forfeited`) |
+| `reservations` | id, booking_code, room_id, guest_name, guest_phone, guest_email, period_months, start_date, dp_amount, gateway_reference, expires_at, paid_at, occupancy_id, status, dp_outcome, cancel_reason, cancelled_by | Reservasi dan DP calon penyewa |
+| `room_move_requests` | id, user_id, occupancy_id, target_room_id, move_date, reason, status, reject_reason, decided_by, decided_at | Pengajuan pindah kamar |
 | `complaints` | id, user_id, room_id, facility_id, category, urgency, title, description, status, root_cause_category, root_cause_note, action_taken, repair_cost, resolved_at, confirmed_at | Keluhan |
 | `complaint_photos` | id, complaint_id, path | Foto keluhan |
 | `complaint_comments` | id, complaint_id, user_id, body, photo_path | Komentar keluhan |
@@ -935,7 +1012,7 @@ Model berikut merupakan rancangan konseptual untuk membantu diskusi teknis. Tipe
 | `notifications` | id, user_id, type, title, body, read_at, related_type, related_id | Notifikasi aplikasi |
 | `notification_logs` | id, notification_id, channel, status, attempts, last_attempt_at, error_message | Histori pemrosesan notifikasi |
 | `audit_logs` | id, actor_id, entity_type, entity_id, action, old_values, new_values, created_at | Audit perubahan data penting |
-| `settings` | id, setting_key, setting_value | Pengaturan kost dan rekening |
+| `settings` | id, setting_key, setting_value | Pengaturan kost (nama, alamat, WhatsApp, peraturan) |
 
 Semua tabel operasional memiliki `created_at` dan `updated_at` jika relevan. Tabel histori yang bersifat append-only dapat menggunakan `created_at` tanpa menyediakan perubahan terhadap catatan lama.
 
@@ -947,6 +1024,8 @@ Semua tabel operasional memiliki `created_at` dan `updated_at` jika relevan. Tab
 - `invoices` 1–N `payments` untuk mendukung percobaan pembayaran dan upload ulang.
 - `payments` 1–N `payment_status_histories`.
 - `occupancies` 1–N `deposit_transactions`.
+- `occupancies` 1–N `room_move_requests`.
+- `rooms` 1–N `reservations`.
 - `users` 1–N `complaints`.
 - `complaints` 1–N `complaint_photos`.
 - `complaints` 1–N `complaint_comments`.
@@ -1072,7 +1151,8 @@ Target tiga detik harus dilengkapi definisi perangkat, ukuran data, dan metode p
 - MySQL menyimpan data utama dan histori.
 - Scheduler memicu penerbitan invoice dan jadwal notifikasi.
 - Queue memproses pekerjaan yang tidak harus diselesaikan dalam request pengguna.
-- Storage privat menyimpan foto penyewa, bukti pembayaran, dan foto keluhan.
+- Storage privat menyimpan foto penyewa, bukti transfer lama, foto kondisi fasilitas, dan foto keluhan.
+- Midtrans memproses pembayaran online dan mengirim notifikasi status ke endpoint webhook.
 
 ## 12.3 Prinsip Integrasi
 
@@ -1083,9 +1163,11 @@ Target tiga detik harus dilengkapi definisi perangkat, ukuran data, dan metode p
 5. Dokumentasi API diperbarui ketika kontrak berubah.
 6. Environment development, testing, dan production dipisahkan.
 
-## 12.4 Integrasi Fase 2
+## 12.4 Integrasi Eksternal
 
-WhatsApp API dan payment gateway tidak termasuk MVP. Pemilihan vendor, biaya, keamanan credential, webhook, retry, dan rekonsiliasi harus dianalisis pada fase terpisah.
+**Midtrans (MVP sejak v1.3).** Dipakai untuk pembayaran tagihan dan DP. Server key hanya di backend, webhook memverifikasi tanda tangan, nominal dicocokkan, pemrosesan idempotent, dan status dapat disinkronkan ulang.
+
+**WhatsApp (Fase 2).** Tidak termasuk MVP. Pemilihan vendor, biaya, keamanan credential, dan retry dianalisis pada fase terpisah.
 
 ---
 
@@ -1099,17 +1181,19 @@ WhatsApp API dan payment gateway tidak termasuk MVP. Pemilihan vendor, biaya, ke
 | Must | Room management | Pemilik dapat mengelola kamar dan tipe kamar |
 | Must | Tenant & occupancy | Pemilik dapat menempatkan dan mengakhiri hunian |
 | Must | Billing | Invoice pertama dan invoice periodik tercatat tanpa duplikasi |
-| Must | Payment | Transfer manual dan tunai dapat dicatat serta diverifikasi |
+| Must | Payment | Pembayaran online Midtrans dan tunai tercatat; tagihan lunas otomatis |
 | Must | Notification | Notifikasi aplikasi untuk event utama |
 | Must | Complaint | Penyewa membuat keluhan dan pemilik memprosesnya |
 | Must | Dashboard dasar | Ringkasan kamar, tunggakan, pembayaran, dan keluhan |
 | Should | Histori fasilitas | Dokumentasi kondisi fasilitas |
 | Should | Histori pembayaran lengkap | Histori percobaan dan keputusan pembayaran |
-| Should | Histori deposit | Penerimaan dan penyelesaian deposit |
+| Should | Kredit sewa | DP menjadi kredit yang memotong tagihan; penyelesaian sisa saat keluar |
+| Should | Reservasi dan DP | Landing page, reservasi, pembayaran DP, pembatalan, penempatan dari reservasi |
+| Should | Pengajuan pindah kamar | Penyewa mengajukan, pemilik menyetujui atau menolak |
 | Should | Ekspor Excel | Laporan dasar |
 | Could | Kuitansi PDF | Dokumen kuitansi |
 | Could | Label sering bermasalah | Identifikasi fasilitas dengan keluhan berulang |
-| Phase 2 | WhatsApp dan payment gateway | Integrasi eksternal |
+| Phase 2 | WhatsApp | Integrasi eksternal |
 
 ## 13.2 Dependency Antarfitur
 
@@ -1118,7 +1202,9 @@ WhatsApp API dan payment gateway tidak termasuk MVP. Pemilihan vendor, biaya, ke
 | Penempatan penyewa | User, room, room type, price |
 | Invoice pertama | Occupancy dan price |
 | Invoice periodik | Occupancy, billing rules, scheduler |
-| Upload pembayaran | Invoice dan private storage |
+| Pembayaran online | Invoice, kredit sewa, dan Midtrans |
+| Reservasi dan DP | Room status, Midtrans, scheduler |
+| Pengajuan pindah kamar | Occupancy, room type price, notifikasi |
 | Verifikasi pembayaran | Payment dan role pemilik |
 | Dashboard tunggakan | Invoice dan payment status |
 | Keluhan fasilitas | User, room, facility |
@@ -1241,8 +1327,8 @@ When:
 
 Then:
 - Sistem membuat occupancy aktif.
-- Sistem mencatat deposit.
 - Sistem menerbitkan invoice pertama.
+- Bila penempatan berasal dari reservasi, DP memotong invoice pertama sebagai kredit sewa.
 - Kamar ditampilkan sebagai Terisi.
 - Penyewa dapat melihat kamar tersebut pada halaman Kamar Saya.
 
@@ -1261,11 +1347,26 @@ Then:
 
 ## 15.2 Contoh Acceptance Criteria – Pembayaran
 
-**Skenario: Bukti transfer diterima**
+**Skenario: Pembayaran online berhasil**
 
 Given:
 - Invoice berstatus Belum Bayar.
-- Penyewa mengunggah bukti transfer yang valid.
+- Penyewa membuka pembayaran online dan menyelesaikannya.
+
+When:
+- Midtrans mengirim notifikasi berhasil dengan tanda tangan valid.
+
+Then:
+- Payment berstatus diterima.
+- Invoice menjadi Lunas.
+- Notifikasi yang sama dikirim ulang tidak melunasi dua kali.
+- Pemilik menerima notifikasi.
+- Kuitansi dapat diunduh.
+
+**Skenario: Bukti transfer lama diterima**
+
+Given:
+- Invoice berstatus Menunggu Verifikasi karena bukti transfer lama.
 
 When:
 - Pemilik memverifikasi pembayaran dan memilih Terima.
@@ -1406,11 +1507,12 @@ Skenario UAT minimum:
 2. Pemilik mendaftarkan penyewa.
 3. Penyewa login dan melihat kamar.
 4. Sistem menerbitkan tagihan.
-5. Penyewa mengunggah bukti.
-6. Pemilik menerima atau menolak pembayaran.
-7. Penyewa membuat keluhan.
-8. Pemilik menyelesaikan keluhan.
-9. Pemilik melihat dashboard dan laporan.
+5. Penyewa membayar secara online, atau pemilik mencatat pembayaran tunai.
+6. Calon penyewa memesan kamar dan membayar DP; pemilik menempatkannya.
+7. Penyewa mengajukan pindah kamar; pemilik menyetujui atau menolak.
+8. Penyewa membuat keluhan.
+9. Pemilik menyelesaikan keluhan.
+10. Pemilik melihat dashboard dan laporan.
 
 Hasil UAT dicatat sebagai:
 - Diterima.
@@ -1497,8 +1599,10 @@ MVP dapat dinyatakan siap dirilis jika seluruh kondisi berikut terpenuhi:
 - [ ] Penempatan, pindah, dan keluar penyewa berjalan sesuai aturan yang disetujui.
 - [ ] Invoice pertama dan periodik dapat dibuat.
 - [ ] Sistem mencegah invoice duplikat.
-- [ ] Penyewa dapat mengunggah bukti pembayaran.
-- [ ] Pemilik dapat menerima dan menolak pembayaran.
+- [ ] Penyewa dapat membayar tagihan secara online.
+- [ ] Pemilik dapat menerima dan menolak bukti transfer lama.
+- [ ] Calon penyewa dapat memesan kamar dan membayar DP.
+- [ ] Penyewa dapat mengajukan pindah kamar dan pemilik memutuskannya.
 - [ ] Pembayaran tunai dapat dicatat.
 - [ ] Histori pembayaran tersedia.
 - [ ] Notifikasi aplikasi untuk event utama berjalan.

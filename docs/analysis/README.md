@@ -22,7 +22,7 @@ KostKuy adalah aplikasi pengelolaan **satu kost**: pemilik mengelola kamar, fasi
 | 05 | [API](05-api.md) | 99 endpoint, format respons, kode error, cross-check FE↔BE |
 | 06 | [Keamanan & kualitas](06-keamanan-kualitas.md) | Auth, otorisasi, temuan keamanan, kualitas kode, tes, CI, rekomendasi |
 
-Dokumen terkait yang sudah ada sebelumnya: [PRD v1.2](../PRD_KostKuy_v1.2_Revisi_Lengkap.md), [SRS v2.0](../SRS_KostKuy_v2.0_Revisi_Selaras_PRD_v1.2.md), [SDD v1.0](../System_Design_Document_KostKuy_v1.0.md), [API Spec v1.0](../API_Specification_KostKuy_v1.0.md), [Audit 15 Des](../Audit_Kesesuaian_PRD_SRS_KostKuy_2026-12-15.md).
+Dokumen terkait yang sudah ada sebelumnya: [PRD v1.3](../PRD_KostKuy_v1.3_Revisi_Lengkap.md), [SRS v2.1](../SRS_KostKuy_v2.1_Selaras_PRD_v1.3.md), [SDD v1.0](../System_Design_Document_KostKuy_v1.0.md), [API Spec v1.0](../API_Specification_KostKuy_v1.0.md), [Audit 15 Des](../Audit_Kesesuaian_PRD_SRS_KostKuy_2026-12-15.md).
 
 ## Ringkasan
 
