@@ -5,6 +5,12 @@ import { btn, field } from './modalStyles';
 
 const DEPOSIT_LABEL = { received: 'Diterima', deducted: 'Dipotong', refunded: 'Dikembalikan', forfeited: 'Hangus' };
 const OCC_STATUS = { active: 'Aktif', moved: 'Pindah kamar', ended: 'Sudah keluar' };
+const MOVE_STATUS = {
+  pending: { label: 'Menunggu keputusan', dot: 'bg-[#2F5D9E]' },
+  approved: { label: 'Disetujui', dot: 'bg-[#14532D]' },
+  rejected: { label: 'Ditolak', dot: 'bg-[#B42318]' },
+  cancelled: { label: 'Dibatalkan', dot: 'bg-[#7A867E]' },
+};
 
 const formatRp = (n) => 'Rp' + new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 }).format(Number(n) || 0);
 const formatDate = (val) => {
@@ -32,6 +38,7 @@ const PROFILE_KEYS = [...PERSONAL, ...EMERGENCY].map(([k]) => k);
 export default function TenantDetailModal({ tenantId, notify, onClose, onChanged, onMove, onCheckout, onResetPassword }) {
   const [tenant, setTenant] = useState(null);
   const [history, setHistory] = useState([]);
+  const [moveRequests, setMoveRequests] = useState([]);
   const [deposits, setDeposits] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -51,13 +58,15 @@ export default function TenantDetailModal({ tenantId, notify, onClose, onChanged
 
   const load = useCallback(async () => {
     try {
-      const [detailRes, historyRes] = await Promise.all([
+      const [detailRes, historyRes, movesRes] = await Promise.all([
         api.get(`/owner/tenants/${tenantId}`),
         api.get(`/owner/tenants/${tenantId}/history`),
+        api.get('/owner/room-move-requests', { params: { user_id: tenantId } }),
       ]);
       const detail = detailRes.data?.data;
       setTenant(detail);
       setHistory(historyRes.data?.data || []);
+      setMoveRequests(movesRes.data?.data || []);
       setProfileForm(Object.fromEntries(PROFILE_KEYS.map((k) => [k, detail?.[k] || ''])));
       const occId = detail?.active_occupancy?.id;
       setDeposits(occId ? (await api.get(`/owner/occupancies/${occId}/deposits`)).data?.data || [] : []);
@@ -114,6 +123,7 @@ export default function TenantDetailModal({ tenantId, notify, onClose, onChanged
     { id: 'profile', label: 'Profil' },
     ...(occ ? [{ id: 'deposit', label: 'Saldo sewa' }] : []),
     { id: 'history', label: 'Riwayat hunian', count: history.length },
+    ...(moveRequests.length > 0 ? [{ id: 'moves', label: 'Pengajuan pindah', count: moveRequests.length }] : []),
   ];
 
   const subtitle = tenant && (
@@ -331,6 +341,37 @@ export default function TenantDetailModal({ tenantId, notify, onClose, onChanged
             )}
           </section>
         </div>
+      ) : tab === 'moves' ? (
+        <ul className="divide-y divide-[#EEEAE2]">
+          {moveRequests.map((m) => {
+            const status = MOVE_STATUS[m.status] ?? MOVE_STATUS.cancelled;
+            return (
+              <li key={m.id} className="py-3 first:pt-0">
+                <p className="flex flex-wrap items-baseline justify-between gap-x-3 text-[14px] text-[#112A1C]">
+                  <span>
+                    Kamar {m.occupancy?.room?.number || '-'} → kamar {m.target_room?.number || '-'}
+                    <span className="text-[#5F6B63]"> · mulai {formatDate(m.move_date)}</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 text-[12.5px]">
+                    <span className={`size-2 rounded-full ${status.dot}`} aria-hidden="true" />
+                    {status.label}
+                  </span>
+                </p>
+                <p className="mt-0.5 text-[12.5px] text-[#5F6B63]">
+                  Diajukan {formatDate(m.created_at)}
+                  {m.decided_at && m.status !== 'pending' ? ` · diputuskan ${formatDate(m.decided_at)}` : ''}
+                  {m.decider?.name ? ` oleh ${m.decider.name}` : ''}
+                </p>
+                <p className="mt-1 text-[13px] text-[#4B5850]">Alasan penyewa: “{m.reason}”</p>
+                {m.reject_reason && (
+                  <p className="mt-0.5 text-[13px] text-[#4B5850]">
+                    {m.status === 'rejected' ? 'Alasan penolakan' : 'Keterangan'}: {m.reject_reason}
+                  </p>
+                )}
+              </li>
+            );
+          })}
+        </ul>
       ) : history.length === 0 ? (
         <p className="text-[13.5px] text-[#5F6B63] py-3">Penyewa ini belum pernah menempati kamar.</p>
       ) : (

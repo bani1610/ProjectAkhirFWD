@@ -186,10 +186,12 @@ class RoomMoveRequestController extends Controller
     {
         $validated = $request->validate([
             'status' => ['sometimes', 'in:pending,approved,rejected,cancelled'],
+            'user_id' => ['sometimes', 'integer'],
         ]);
 
         $requests = RoomMoveRequest::query()
             ->when($validated['status'] ?? null, fn ($q, $status) => $q->where('status', $status))
+            ->when($validated['user_id'] ?? null, fn ($q, $userId) => $q->where('user_id', $userId))
             ->with([
                 'user:id,name,phone',
                 // user_id wajib dimuat: InvoiceService::chain menelusuri hunian sebelumnya lewat kolom ini.

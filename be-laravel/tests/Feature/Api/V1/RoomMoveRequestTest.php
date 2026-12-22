@@ -271,6 +271,15 @@ class RoomMoveRequestTest extends TestCase
         $this->getJson('/api/v1/owner/dashboard')->assertOk()->assertJsonPath('data.summary.pending_move_requests', 1);
     }
 
+    public function test_daftar_pemilik_bisa_difilter_per_penyewa(): void
+    {
+        $this->ajukan()->assertCreated();
+
+        Sanctum::actingAs($this->owner, ['owner']);
+        $this->getJson('/api/v1/owner/room-move-requests?user_id='.$this->tenant->id)->assertOk()->assertJsonCount(1, 'data');
+        $this->getJson('/api/v1/owner/room-move-requests?user_id='.$this->owner->id)->assertOk()->assertJsonCount(0, 'data');
+    }
+
     public function test_penyewa_tidak_bisa_memakai_endpoint_pemilik(): void
     {
         $id = $this->ajukan()->json('data.id');
