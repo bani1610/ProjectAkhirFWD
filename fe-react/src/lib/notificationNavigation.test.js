@@ -14,6 +14,8 @@ describe('getNotificationPath', () => {
     expect(getNotificationPath('complaint_status', 'tenant')).toBe('/penghuni/keluhan');
     expect(getNotificationPath('invoice_issued', 'tenant')).toBe('/penghuni/tagihan');
     expect(getNotificationPath('account_update', 'tenant')).toBe('/penghuni/dashboard');
+    expect(getNotificationPath('occupancy_move_rejected', 'tenant')).toBe('/penghuni/kamar');
+    expect(getNotificationPath('occupancy_move_request', 'owner')).toBe('/owner/penghuni');
   });
 
   it('adds a deep link anchor from notification context', () => {

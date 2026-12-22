@@ -7,10 +7,12 @@ use App\Http\Controllers\Controller;
 use App\Http\Responses\ApiResponse;
 use App\Models\Occupancy;
 use App\Models\Room;
+use App\Models\RoomMoveRequest;
 use App\Models\Reservation;
 use App\Models\User;
 use App\Services\ImageStorageService;
 use App\Services\InvoiceService;
+use App\Services\RoomMoveService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -50,7 +52,7 @@ class OccupancyManagementController extends Controller
     /**
     * Memindahkan tenant ke kamar lain.
     */
-    public function move(Request $request, Occupancy $occupancy): JsonResponse
+    public function move(Request $request, Occupancy $occupancy, RoomMoveService $mover): JsonResponse
     {
         $validated = $request->validate([
             'room_id' => ['required', 'integer', 'exists:rooms,id'],
@@ -63,67 +65,13 @@ class OccupancyManagementController extends Controller
             'note' => ['nullable', 'string'],
         ]);
 
-        $newOccupancy = DB::transaction(function () use ($occupancy, $validated) {
-            $current = Occupancy::whereKey($occupancy->id)
-                ->lockForUpdate()
-                ->firstOrFail();
-
-            if ($current->status !== Occupancy::STATUS_ACTIVE) {
-                return null;
-            }
-
-            if (Carbon::parse($validated['start_date'])->lt($current->start_date)) {
-                return null;
-            }
-
-            $currentRoom = Room::whereKey($current->room_id)
-                ->lockForUpdate()
-                ->firstOrFail();
-
-            $newRoom = Room::whereKey($validated['room_id'])
-                ->lockForUpdate()
-                ->firstOrFail();
-
-            if (
-                $newRoom->id === $currentRoom->id ||
-                $newRoom->status !== Room::STATUS_VACANT
-            ) {
-                return null;
-            }
-
-            $moveDate = $validated['start_date'];
-
-            $creditBalance = (int) $current->rent_credit_balance;
-
-            $current->update([
-                'end_date' => $moveDate,
-                'status' => Occupancy::STATUS_MOVED,
-                'rent_credit_balance' => 0,
-            ]);
-
-            $currentRoom->update([
-                'status' => Room::STATUS_VACANT,
-            ]);
-
-            $newOccupancy = Occupancy::create([
-                'user_id' => $current->user_id,
-                'room_id' => $newRoom->id,
-                'start_date' => $moveDate,
-                'next_period_months' => $validated['next_period_months']
-                    ?? $current->next_period_months,
-                'deposit_amount' => 0,
-                'rent_credit_balance' => $creditBalance,
-                'deposit_status' => 'pending',
-                'note' => $validated['note'] ?? null,
-                'status' => Occupancy::STATUS_ACTIVE,
-            ]);
-
-            $newRoom->update([
-                'status' => Room::STATUS_OCCUPIED,
-            ]);
-
-            return $newOccupancy;
-        });
+        $newOccupancy = $mover->move(
+            $occupancy,
+            (int) $validated['room_id'],
+            $validated['start_date'],
+            $validated['next_period_months'] ?? null,
+            $validated['note'] ?? null,
+        );
 
         if (!$newOccupancy) {
             return ApiResponse::error(
@@ -358,6 +306,8 @@ class OccupancyManagementController extends Controller
                     'status' => Room::STATUS_VACANT,
                 ]);
             }
+
+            RoomMoveRequest::cancelPendingFor($current->id);
 
             // Penyewa yang keluar tidak boleh masuk lagi sampai pemilik mengaktifkan akunnya.
             $tenant = User::findOrFail($current->user_id);

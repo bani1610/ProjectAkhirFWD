@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\V1\Tenant\PaymentController;
 use App\Http\Controllers\Api\V1\Tenant\ReceiptController;
 use App\Http\Controllers\Api\V1\Tenant\TenantPortalController;
 use App\Http\Controllers\Api\V1\ComplaintController;
+use App\Http\Controllers\Api\V1\RoomMoveRequestController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -24,6 +25,13 @@ Route::middleware(['auth:sanctum', 'active', 'password.changed', 'role:tenant'])
         Route::put('/profile', [TenantPortalController::class, 'updateProfile'])->name('profile.update');
         Route::patch('/occupancy/next-period', [TenantPortalController::class, 'updateNextPeriod'])
             ->name('occupancy.next-period');
+
+        Route::get('/room-move-requests', [RoomMoveRequestController::class, 'tenantIndex'])
+            ->name('room-move-requests.index');
+        Route::post('/room-move-requests', [RoomMoveRequestController::class, 'store'])
+            ->name('room-move-requests.store');
+        Route::post('/room-move-requests/{moveRequest}/cancel', [RoomMoveRequestController::class, 'cancel'])
+            ->name('room-move-requests.cancel');
 
         Route::get('/complaints', [ComplaintController::class, 'tenantIndex'])->name('complaints.index');
         Route::post('/complaints', [ComplaintController::class, 'store'])->name('complaints.store');
