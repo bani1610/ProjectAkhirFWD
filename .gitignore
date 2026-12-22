@@ -4,6 +4,17 @@ fe-react/dist/
 .agents
 .claude
 
+# File bantu AI (vibe coding): hanya di lokal
+DESIGN.md
+CLAUDE.md
+AGENTS.md
+GEMINI.md
+.cursor/
+.cursorrules
+.windsurf/
+.github/copilot-instructions.md
+graphify-out/
+
 fe-react/package-lock.json
 docs/DEPLOY_KostKuy.md
 docs/Panduan_Deploy_KostKuy.md
