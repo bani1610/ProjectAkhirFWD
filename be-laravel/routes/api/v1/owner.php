@@ -19,6 +19,7 @@ use App\Http\Controllers\Api\V1\Owner\DashboardController;
 use App\Http\Controllers\Api\V1\Owner\ReportController;
 use App\Http\Controllers\Api\V1\Owner\SettingController;
 use App\Http\Controllers\Api\V1\ReservationController;
+use App\Http\Controllers\Api\V1\RoomMoveRequestController;
 
 Route::middleware([
     'auth:sanctum',
@@ -60,6 +61,13 @@ Route::middleware([
         OccupancyManagementController::class,
         'move',
     ])->name('occupancies.move');
+
+    Route::get('/room-move-requests', [RoomMoveRequestController::class, 'ownerIndex'])
+        ->name('room-move-requests.index');
+    Route::post('/room-move-requests/{moveRequest}/approve', [RoomMoveRequestController::class, 'approve'])
+        ->name('room-move-requests.approve');
+    Route::post('/room-move-requests/{moveRequest}/reject', [RoomMoveRequestController::class, 'reject'])
+        ->name('room-move-requests.reject');
 
     Route::post('/occupancies/{occupancy}/checkout', [
         OccupancyManagementController::class,

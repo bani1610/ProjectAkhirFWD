@@ -3,6 +3,7 @@ import { useOutletContext } from 'react-router-dom';
 import { api } from '../../lib/api';
 import ActionMenu from '../../components/owner/ActionMenu';
 import TenantDetailModal from '../../components/owner/TenantDetailModal';
+import MoveRequestsSection from '../../components/owner/MoveRequestsSection';
 import { panel, panelList, panelRow } from '../../components/surface';
 import { LoadingState } from '../../components/states';
 import Modal from '../../components/owner/Modal';
@@ -358,6 +359,8 @@ export default function OwnerTenantsPage() {
           Tambah penyewa
         </button>
       </header>
+
+      <MoveRequestsSection notify={notify} onChanged={fetchData} />
 
       {reservations.length > 0 && (
         <section aria-labelledby="reservasi-kamar" className="mt-8">

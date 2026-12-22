@@ -5,6 +5,7 @@ import { isAuthenticated } from '../../services/auth';
 import { useNavigate } from 'react-router-dom';
 import { LoadingState, ErrorState } from '../../components/states';
 import { panel, panelBody, panelList, panelRow } from '../../components/surface';
+import MoveRequestPanel from '../../components/tenant/MoveRequestPanel';
 
 // Kondisi fasilitas: titik warna + label, sama gayanya dengan halaman Fasilitas milik pemilik.
 const CONDITIONS = {
@@ -119,6 +120,13 @@ export default function TenantRoomPage() {
             <strong className="tabular-nums text-[#112A1C]">{formatRp(roomData.occupancy?.rent_credit_balance)}</strong>.
             Saldo ini otomatis memotong tagihan berikutnya. Kalau masih ada sisa saat masa sewa berakhir, diselesaikan dengan pemilik kost.
           </p>
+        </section>
+
+        <section aria-labelledby="pindah-kamar" className="pt-9">
+          <h2 id="pindah-kamar" className={`${headingFont} text-xl font-bold text-[#112A1C]`}>
+            Pindah kamar
+          </h2>
+          <MoveRequestPanel />
         </section>
 
         <section aria-labelledby="inventaris-kamar" className="pt-9">
