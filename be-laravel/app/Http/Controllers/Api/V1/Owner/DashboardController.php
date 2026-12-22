@@ -8,6 +8,7 @@ use App\Models\Complaint;
 use App\Models\Invoice;
 use App\Models\Payment;
 use App\Models\Room;
+use App\Models\RoomMoveRequest;
 use App\Services\InvoiceStatusService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
@@ -67,6 +68,7 @@ class DashboardController extends Controller
                 'open_complaints' => Complaint::whereIn('status', self::OPEN_COMPLAINT)->count(),
                 'waiting_complaints' => Complaint::where('status', 'resolved')->count(),
                 'completed_complaints' => Complaint::where('status', 'confirmed')->count(),
+                'pending_move_requests' => RoomMoveRequest::where('status', RoomMoveRequest::STATUS_PENDING)->count(),
             ],
             'rooms' => $rooms,
             'invoices' => $attention->values(),

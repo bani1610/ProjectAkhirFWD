@@ -36,10 +36,15 @@ class RoomMoveRequestTest extends TestCase
         $this->owner = $this->user(User::ROLE_OWNER, '081200000101');
         $this->tenant = $this->user(User::ROLE_TENANT, '081200000102');
 
+        $standar = RoomType::create(['name' => 'Non-AC']);
+        $standar->prices()->createMany([
+            ['period_months' => 1, 'price' => 1000000],
+            ['period_months' => 6, 'price' => 5700000],
+        ]);
         $type = RoomType::create(['name' => 'AC']);
         $type->prices()->create(['period_months' => 1, 'price' => 1500000]);
 
-        $this->roomLama = Room::create(['number' => '101', 'floor' => 1, 'room_type_id' => $type->id, 'status' => Room::STATUS_OCCUPIED]);
+        $this->roomLama = Room::create(['number' => '101', 'floor' => 1, 'room_type_id' => $standar->id, 'status' => Room::STATUS_OCCUPIED]);
         $this->roomTujuan = Room::create(['number' => '202', 'floor' => 2, 'room_type_id' => $type->id, 'status' => Room::STATUS_VACANT]);
 
         $this->occupancy = Occupancy::create([
@@ -91,15 +96,33 @@ class RoomMoveRequestTest extends TestCase
         $this->assertSame(Room::STATUS_VACANT, $this->roomTujuan->fresh()->status);
     }
 
-    public function test_daftar_penyewa_memuat_kamar_kosong_beserta_tarif(): void
+    public function test_daftar_penyewa_membandingkan_tarif_pada_paket_penyewa(): void
     {
         Sanctum::actingAs($this->tenant, ['tenant']);
 
         $this->getJson('/api/v1/tenant/room-move-requests')
             ->assertOk()
+            ->assertJsonPath('data.current.room_number', '101')
+            ->assertJsonPath('data.current.price', 1000000)
             ->assertJsonCount(1, 'data.vacant_rooms')
             ->assertJsonPath('data.vacant_rooms.0.number', '202')
-            ->assertJsonPath('data.vacant_rooms.0.prices.0.price', 1500000);
+            ->assertJsonPath('data.vacant_rooms.0.type_name', 'AC')
+            ->assertJsonPath('data.vacant_rooms.0.price', 1500000)
+            ->assertJsonPath('data.vacant_rooms.0.price_difference', 500000);
+    }
+
+    public function test_kamar_tanpa_harga_paket_penyewa_tampil_tanpa_harga_dan_tidak_bisa_diajukan(): void
+    {
+        $this->occupancy->update(['next_period_months' => 6]);
+        Sanctum::actingAs($this->tenant, ['tenant']);
+
+        $this->getJson('/api/v1/tenant/room-move-requests')
+            ->assertJsonPath('data.current.price', 5700000)
+            ->assertJsonPath('data.vacant_rooms.0.price', null)
+            ->assertJsonPath('data.vacant_rooms.0.price_difference', null);
+
+        $this->ajukan()->assertStatus(422)->assertJsonPath('code', 'ROOM_TYPE_PRICE_MISSING');
+        $this->assertDatabaseCount('room_move_requests', 0);
     }
 
     public function test_hanya_satu_pengajuan_menunggu_per_hunian(): void
@@ -201,27 +224,51 @@ class RoomMoveRequestTest extends TestCase
         $this->ajukan()->assertCreated();
     }
 
-    public function test_daftar_pemilik_menandai_penyewa_dengan_tagihan_belum_lunas(): void
+    public function test_daftar_pemilik_memuat_tarif_dan_sisa_tagihan_termasuk_dari_kamar_sebelumnya(): void
     {
-        $this->ajukan()->assertCreated();
-        Invoice::create([
-            'number' => 'INV-202612-0001',
-            'occupancy_id' => $this->occupancy->id,
-            'period_start' => '2026-12-01',
-            'period_end' => '2026-12-31',
-            'period_months' => 1,
-            'amount' => 1500000,
-            'due_date' => '2026-12-01',
-            'status' => Invoice::STATUS_OVERDUE,
+        // Tagihan terlambat di kamar 101, sebagian sudah dibayar.
+        $lama = Invoice::create([
+            'number' => 'INV-202611-0001', 'occupancy_id' => $this->occupancy->id,
+            'period_start' => '2026-11-01', 'period_end' => '2026-11-30', 'period_months' => 1,
+            'amount' => 1000000, 'due_date' => '2026-11-01', 'status' => Invoice::STATUS_OVERDUE,
         ]);
+        $lama->payments()->create(['method' => 'cash', 'amount' => 400000, 'status' => 'approved', 'paid_at' => '2026-11-05']);
+
+        // Pemilik sempat memindahkan penyewa langsung ke kamar 100; tagihan kamar 101 tetap di hunian lama.
+        $kamarSekarang = Room::create(['number' => '100', 'floor' => 1, 'room_type_id' => $this->roomLama->room_type_id, 'status' => Room::STATUS_VACANT]);
+        Sanctum::actingAs($this->owner, ['owner']);
+        $baru = $this->postJson("/api/v1/owner/occupancies/{$this->occupancy->id}/move", [
+            'room_id' => $kamarSekarang->id,
+            'start_date' => '2026-12-01',
+        ])->assertCreated()->json('data.id');
+        Invoice::create([
+            'number' => 'INV-202612-0001', 'occupancy_id' => $baru,
+            'period_start' => '2026-12-01', 'period_end' => '2026-12-31', 'period_months' => 1,
+            'amount' => 1000000, 'due_date' => '2026-12-01', 'status' => Invoice::STATUS_UNPAID,
+        ]);
+        $this->ajukan()->assertCreated();
 
         Sanctum::actingAs($this->owner, ['owner']);
         $this->getJson('/api/v1/owner/room-move-requests?status=pending')
             ->assertOk()
             ->assertJsonCount(1, 'data')
-            ->assertJsonPath('data.0.has_unpaid_invoices', true)
             ->assertJsonPath('data.0.user.name', 'Rina')
-            ->assertJsonPath('data.0.target_room.number', '202');
+            ->assertJsonPath('data.0.target_room.number', '202')
+            ->assertJsonPath('data.0.target_room.room_type.name', 'AC')
+            ->assertJsonPath('data.0.period_months', 1)
+            ->assertJsonPath('data.0.current_price', 1000000)
+            ->assertJsonPath('data.0.target_price', 1500000)
+            ->assertJsonPath('data.0.unpaid_amount', 1600000)
+            ->assertJsonPath('data.0.has_unpaid_invoices', true)
+            ->assertJsonPath('data.0.occupancy.rent_credit_balance', 200000);
+    }
+
+    public function test_dashboard_pemilik_menghitung_pengajuan_yang_menunggu(): void
+    {
+        $this->ajukan()->assertCreated();
+
+        Sanctum::actingAs($this->owner, ['owner']);
+        $this->getJson('/api/v1/owner/dashboard')->assertOk()->assertJsonPath('data.summary.pending_move_requests', 1);
     }
 
     public function test_penyewa_tidak_bisa_memakai_endpoint_pemilik(): void

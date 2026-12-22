@@ -96,6 +96,8 @@ export default function OwnerDashboardPage() {
   const openCount = summary.open_complaints ?? openComplaints.length;
   const waitingCount = summary.waiting_complaints ?? waitingComplaints.length;
 
+  const pendingMoves = summary.pending_move_requests ?? 0;
+
   const priorityQueue = [
     ...emergencyComplaints.map((c) => ({
       key: `cmp-${c.id}`,
@@ -112,6 +114,23 @@ export default function OwnerDashboardPage() {
       cta_to: '/owner/keluhan',
       cta_primary: true,
     })),
+    // Satu baris ringkas untuk semua pengajuan pindah; detailnya ada di halaman Penyewa.
+    ...(pendingMoves > 0
+      ? [{
+          key: 'move-requests',
+          category_label: 'Pengajuan pindah kamar',
+          category_tone: 'blue',
+          unit_tenant: `${pendingMoves} pengajuan dari penyewa`,
+          sub: 'Bandingkan tarif dan sisa tagihan sebelum memutuskan',
+          desc: 'Menunggu persetujuan pemilik',
+          is_money: false,
+          status_label: 'Menunggu keputusan',
+          status_tone: 'blue',
+          cta_label: 'Tinjau pengajuan',
+          cta_to: '/owner/penghuni',
+          cta_primary: false,
+        }]
+      : []),
     ...pendingVerifications.map((inv) => ({
       key: `ver-${inv.id}`,
       category_label: 'Verifikasi transfer',

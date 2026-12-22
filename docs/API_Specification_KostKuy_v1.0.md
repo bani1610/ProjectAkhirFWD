@@ -592,8 +592,10 @@ Ketentuan:
 - Penyewa harus punya hunian aktif (404 `NO_ACTIVE_OCCUPANCY`).
 - `move_date` minimal hari ini; `reason` wajib, maksimal 500 karakter.
 - Kamar tujuan harus kosong dan bukan kamar sendiri (409 `ROOM_NOT_AVAILABLE`).
+- Tipe kamar tujuan harus punya harga untuk paket penyewa (`next_period_months`), agar tagihan berikutnya bisa terbit (422 `ROOM_TYPE_PRICE_MISSING`). `GET /tenant/room-move-requests` menampilkan harga dan selisihnya pada paket tersebut.
 - Satu pengajuan menunggu per hunian (409 `MOVE_REQUEST_PENDING`).
-- Penyewa boleh mengajukan walau masih punya tagihan belum lunas; daftar pemilik menandainya dengan `has_unpaid_invoices`.
+- Penyewa boleh mengajukan walau masih punya tagihan belum lunas; daftar pemilik menampilkan `unpaid_amount` (sisa tagihan seluruh rantai hunian) serta tarif kamar sekarang dan tujuan pada paket penyewa.
+- Jumlah pengajuan menunggu tersedia di `GET /owner/dashboard` sebagai `summary.pending_move_requests`.
 - Notifikasi `occupancy_move_request` ke pemilik.
 
 Keputusan pemilik:

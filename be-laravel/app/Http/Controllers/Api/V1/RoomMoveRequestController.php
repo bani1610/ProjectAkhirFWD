@@ -9,6 +9,7 @@ use App\Models\Invoice;
 use App\Models\Occupancy;
 use App\Models\Room;
 use App\Models\RoomMoveRequest;
+use App\Models\RoomType;
 use App\Services\InvoiceService;
 use App\Services\Notifier;
 use App\Services\RoomMoveService;
@@ -28,11 +29,11 @@ class RoomMoveRequestController extends Controller
         private readonly InvoiceService $invoices,
     ) {}
 
-    /** GET /tenant/room-move-requests: riwayat pengajuan dan kamar yang bisa dituju. */
+    /** GET /tenant/room-move-requests: riwayat pengajuan, kamar sekarang, dan kamar yang bisa dituju. */
     public function tenantIndex(Request $request): JsonResponse
     {
         $user = $request->user();
-        $occupancy = $user->activeOccupancy()->first();
+        $occupancy = $user->activeOccupancy()->with(self::ROOM_WITH_PRICES)->first();
 
         $requests = RoomMoveRequest::query()
             ->where('user_id', $user->id)
@@ -40,27 +41,46 @@ class RoomMoveRequestController extends Controller
             ->latest('id')
             ->get();
 
-        $vacantRooms = $occupancy
-            ? Room::query()
-                ->where('status', Room::STATUS_VACANT)
-                ->with(['roomType:id,name', 'roomType.prices:id,room_type_id,period_months,price'])
-                ->orderBy('floor')
-                ->orderBy('number')
-                ->get(['id', 'number', 'floor', 'room_type_id'])
-                ->map(fn (Room $room) => [
+        if (! $occupancy) {
+            return ApiResponse::success(['requests' => $requests, 'current' => null, 'vacant_rooms' => []], 'Pengajuan pindah kamar berhasil diambil.');
+        }
+
+        // Harga dibandingkan pada paket penyewa, karena paket itulah yang dipakai tagihan berikutnya.
+        $months = (int) $occupancy->next_period_months;
+        $currentPrice = self::priceFor($occupancy->room->roomType, $months);
+
+        $vacantRooms = Room::query()
+            ->where('status', Room::STATUS_VACANT)
+            ->with([
+                'roomType:id,name',
+                'roomType.prices:id,room_type_id,period_months,price',
+                'facilities' => fn ($q) => $q->select('facilities.id', 'facilities.name'),
+            ])
+            ->orderBy('floor')
+            ->orderBy('number')
+            ->get(['id', 'number', 'floor', 'room_type_id'])
+            ->map(function (Room $room) use ($months, $currentPrice) {
+                $price = self::priceFor($room->roomType, $months);
+
+                return [
                     'id' => $room->id,
                     'number' => $room->number,
                     'floor' => $room->floor,
                     'type_name' => $room->roomType?->name,
-                    'prices' => $room->roomType?->prices
-                        ->sortBy('period_months')
-                        ->map(fn ($price) => ['period_months' => (int) $price->period_months, 'price' => (int) $price->price])
-                        ->values() ?? [],
-                ])
-            : [];
+                    'facilities' => $room->facilities->pluck('name')->values(),
+                    'price' => $price,
+                    'price_difference' => $price !== null && $currentPrice !== null ? $price - $currentPrice : null,
+                ];
+            });
 
         return ApiResponse::success([
             'requests' => $requests,
+            'current' => [
+                'room_number' => $occupancy->room->number,
+                'type_name' => $occupancy->room->roomType?->name,
+                'period_months' => $months,
+                'price' => $currentPrice,
+            ],
             'vacant_rooms' => $vacantRooms,
         ], 'Pengajuan pindah kamar berhasil diambil.');
     }
@@ -96,9 +116,19 @@ class RoomMoveRequestController extends Controller
                 );
             }
 
-            $room = Room::find($validated['target_room_id']);
+            $room = Room::with('roomType.prices')->find($validated['target_room_id']);
             if ($room->id === $occupancy->room_id || $room->status !== Room::STATUS_VACANT) {
                 throw new ApiException('Kamar tujuan tidak tersedia. Pilih kamar kosong lain.', 409, 'ROOM_NOT_AVAILABLE');
+            }
+
+            // Tanpa harga untuk paket penyewa, tagihan berikutnya di kamar baru tidak bisa terbit.
+            $months = (int) $occupancy->next_period_months;
+            if (self::priceFor($room->roomType, $months) === null) {
+                throw new ApiException(
+                    "Kamar {$room->number} belum punya harga paket {$months} bulan. Pilih kamar lain atau hubungi pemilik.",
+                    422,
+                    'ROOM_TYPE_PRICE_MISSING',
+                );
             }
 
             return RoomMoveRequest::create([
@@ -162,9 +192,12 @@ class RoomMoveRequestController extends Controller
             ->when($validated['status'] ?? null, fn ($q, $status) => $q->where('status', $status))
             ->with([
                 'user:id,name,phone',
-                'occupancy:id,room_id,start_date',
-                'occupancy.room:id,number,floor',
-                'targetRoom:id,number,floor,status',
+                // user_id wajib dimuat: InvoiceService::chain menelusuri hunian sebelumnya lewat kolom ini.
+                'occupancy:id,user_id,room_id,start_date,next_period_months,rent_credit_balance',
+                'occupancy.room:id,number,floor,room_type_id',
+                ...self::prefixed('occupancy.room.', self::ROOM_TYPE_WITH_PRICES),
+                'targetRoom:id,number,floor,status,room_type_id',
+                ...self::prefixed('targetRoom.', self::ROOM_TYPE_WITH_PRICES),
                 'decider:id,name',
             ])
             // Yang menunggu selalu di atas.
@@ -173,10 +206,24 @@ class RoomMoveRequestController extends Controller
             ->limit(100)
             ->get()
             ->each(function (RoomMoveRequest $moveRequest) {
-                $moveRequest->setAttribute('has_unpaid_invoices', $moveRequest->status === RoomMoveRequest::STATUS_PENDING
-                    && $this->invoices->chainInvoices($moveRequest->occupancy)
-                        ->whereIn('status', [Invoice::STATUS_UNPAID, Invoice::STATUS_OVERDUE, Invoice::STATUS_PENDING])
-                        ->isNotEmpty());
+                if ($moveRequest->status !== RoomMoveRequest::STATUS_PENDING) {
+                    return;
+                }
+
+                // Bahan keputusan pemilik: perbandingan tarif pada paket penyewa dan sisa tagihan.
+                $occupancy = $moveRequest->occupancy;
+                $months = (int) $occupancy->next_period_months;
+                $unpaid = $this->invoices->chainInvoices($occupancy)
+                    ->whereIn('status', [Invoice::STATUS_UNPAID, Invoice::STATUS_OVERDUE, Invoice::STATUS_PENDING])
+                    ->load('payments')
+                    ->sum(fn (Invoice $invoice) => max(0, (int) $invoice->amount
+                        - (int) $invoice->payments->where('status', 'approved')->sum('amount')));
+
+                $moveRequest->setAttribute('period_months', $months);
+                $moveRequest->setAttribute('current_price', self::priceFor($occupancy->room->roomType, $months));
+                $moveRequest->setAttribute('target_price', self::priceFor($moveRequest->targetRoom->roomType, $months));
+                $moveRequest->setAttribute('unpaid_amount', $unpaid);
+                $moveRequest->setAttribute('has_unpaid_invoices', $unpaid > 0);
             });
 
         return ApiResponse::success($requests, 'Pengajuan pindah kamar berhasil diambil.');
@@ -266,5 +313,23 @@ class RoomMoveRequestController extends Controller
         );
 
         return ApiResponse::success($moveRequest->fresh(), 'Pengajuan pindah kamar ditolak.');
+    }
+
+    private const ROOM_TYPE_WITH_PRICES = ['roomType:id,name', 'roomType.prices:id,room_type_id,period_months,price'];
+
+    private const ROOM_WITH_PRICES = ['room:id,number,floor,room_type_id', 'room.roomType:id,name', 'room.roomType.prices:id,room_type_id,period_months,price'];
+
+    /** @return array<int, string> */
+    private static function prefixed(string $prefix, array $relations): array
+    {
+        return array_map(fn (string $relation) => $prefix.$relation, $relations);
+    }
+
+    /** Harga tipe kamar untuk paket tertentu, null bila pemilik belum mengaturnya. */
+    private static function priceFor(?RoomType $type, int $months): ?int
+    {
+        $price = $type?->prices->firstWhere('period_months', $months);
+
+        return $price ? (int) $price->price : null;
     }
 }

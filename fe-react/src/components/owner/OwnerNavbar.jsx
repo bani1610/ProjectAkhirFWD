@@ -9,7 +9,7 @@ const OWNER_NAV_ITEMS = [
   { to: '/owner/dashboard', label: 'Ringkasan' },
   { to: '/owner/kamar', label: 'Kamar dan tarif' },
   { to: '/owner/fasilitas', label: 'Fasilitas' },
-  { to: '/owner/penghuni', label: 'Penyewa' },
+  { to: '/owner/penghuni', label: 'Penyewa', badgeKey: 'pendingMoves', badgeColor: 'bg-[#2F5D9E] text-white', badgeHint: 'pengajuan pindah kamar menunggu' },
   { to: '/owner/tagihan', label: 'Tagihan', badgeKey: 'unpaidBills', badgeColor: 'bg-[#F5A623] text-[#112A1C]', badgeHint: 'tagihan menunggu verifikasi' },
   { to: '/owner/keluhan', label: 'Keluhan', badgeKey: 'openComplaints', badgeColor: 'bg-[#B42318] text-white', badgeHint: 'keluhan belum selesai' },
   { to: '/owner/laporan', label: 'Laporan' },
@@ -20,7 +20,7 @@ export default function OwnerNavbar({
   notifications = [],
   onMarkAllRead,
   onMarkRead,
-  badges = { unpaidBills: 0, openComplaints: 0 },
+  badges = { unpaidBills: 0, openComplaints: 0, pendingMoves: 0 },
 }) {
   const navigate = useNavigate();
   const [notifOpen, setNotifOpen] = useState(false);
