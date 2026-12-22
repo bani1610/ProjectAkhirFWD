@@ -36,6 +36,7 @@ class ReceiptController extends Controller
             'invoice.occupancy.user:id,name,phone',
             'invoice.occupancy.room:id,number,floor',
             'invoice.payments',
+            'verifier:id,name',
         ]);
 
         $invoice = $payment->invoice;
@@ -48,6 +49,7 @@ class ReceiptController extends Controller
             'room' => $invoice?->occupancy?->room,
             'kostName' => Setting::get('kost_name', 'KostKuy'),
             'kostAddress' => Setting::get('kost_address'),
+            'kostWhatsapp' => Setting::get('kost_whatsapp'),
             'issuedAt' => now(),
         ])->setPaper('a5');
 

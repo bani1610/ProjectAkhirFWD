@@ -115,6 +115,54 @@ class QaRegressionTest extends TestCase
         $this->assertDatabaseHas('rooms', ['id' => $room->id, 'status' => Room::STATUS_VACANT]);
     }
 
+    public function test_pembatalan_reservasi_berbayar_wajib_memilih_nasib_dp(): void
+    {
+        $owner = $this->makeOwner();
+        $room = $this->makeRoom('305', $this->makeRoomType());
+        $room->update(['status' => Room::STATUS_RESERVED]);
+        $reservation = $this->makePendingReservation($room, now()->addHour());
+        $reservation->update(['status' => Reservation::STATUS_PAID, 'paid_at' => now()]);
+
+        Sanctum::actingAs($owner, ['owner']);
+        $url = "/api/v1/owner/reservations/{$reservation->id}/cancel";
+
+        // Tanpa keputusan, atau hangus tanpa alasan: ditolak dan reservasi tidak berubah.
+        $this->postJson($url)->assertStatus(422)->assertJsonPath('code', 'DP_ACTION_REQUIRED');
+        $this->postJson($url, ['dp_action' => 'forfeit'])->assertStatus(422)->assertJsonPath('code', 'FORFEIT_REASON_REQUIRED');
+        $this->assertDatabaseHas('reservations', ['id' => $reservation->id, 'status' => Reservation::STATUS_PAID]);
+        $this->assertDatabaseHas('rooms', ['id' => $room->id, 'status' => Room::STATUS_RESERVED]);
+
+        $this->postJson($url, ['dp_action' => 'refund'])->assertOk();
+
+        $this->assertDatabaseHas('reservations', [
+            'id' => $reservation->id,
+            'status' => Reservation::STATUS_CANCELLED,
+            'dp_outcome' => 'refunded',
+        ]);
+        $this->assertDatabaseHas('rooms', ['id' => $room->id, 'status' => Room::STATUS_VACANT]);
+    }
+
+    public function test_dp_hangus_hanya_bila_pemilik_menulis_alasan(): void
+    {
+        $owner = $this->makeOwner();
+        $room = $this->makeRoom('306', $this->makeRoomType());
+        $reservation = $this->makePendingReservation($room, now()->addHour());
+        $reservation->update(['status' => Reservation::STATUS_PAID, 'paid_at' => now()]);
+
+        Sanctum::actingAs($owner, ['owner']);
+
+        $this->postJson("/api/v1/owner/reservations/{$reservation->id}/cancel", [
+            'dp_action' => 'forfeit',
+            'reason' => 'Tamu tidak datang sampai tanggal mulai.',
+        ])->assertOk();
+
+        $this->assertDatabaseHas('reservations', [
+            'id' => $reservation->id,
+            'dp_outcome' => 'forfeited',
+            'cancel_reason' => 'Tamu tidak datang sampai tanggal mulai.',
+        ]);
+    }
+
     public function test_owner_reservation_list_expires_stale_hold_on_read(): void
     {
         $owner = $this->makeOwner();

@@ -38,9 +38,11 @@ describe('RoomReservationModal: kamar dilepas bila DP tidak dibayar', () => {
     render(<RoomReservationModal room={ROOM} periodMonths={1} onClose={onClose} onReserved={onReserved} />)
     await user.type(screen.getByLabelText('Nama lengkap'), 'Tamu Uji')
     await user.type(screen.getByLabelText('Nomor HP (WhatsApp)'), '081233344455')
+    await user.type(screen.getByLabelText(/^Email/), 'tamu@example.test')
     await user.click(screen.getByRole('button', { name: /Bayar DP/ }))
     await waitFor(() => expect(snapCallbacks).toBeTruthy())
     expect(onReserved).toHaveBeenCalledWith(ROOM.id)
+    expect(api.post).toHaveBeenCalledWith('/reservations', expect.objectContaining({ guest_email: 'tamu@example.test' }))
     return user
   }
 
