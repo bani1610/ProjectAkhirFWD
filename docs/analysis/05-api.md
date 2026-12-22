@@ -19,7 +19,7 @@ Sumber: [be-laravel/routes/api/v1](../../be-laravel/routes/api/v1). Dokumen kont
 | 401 | `UNAUTHENTICATED`, `INVALID_CREDENTIALS` | Token tidak valid / login salah |
 | 403 | `FORBIDDEN`, `ACCOUNT_INACTIVE`, `PASSWORD_CHANGE_REQUIRED` | Role salah / akun nonaktif / wajib ganti password |
 | 404 | `NOT_FOUND` | Resource tidak ada |
-| 409 | `OCCUPANCY_CHECKOUT_CONFLICT`, `PAYMENT_ALREADY_PROCESSED`, `INVOICE_PERIOD_ALREADY_BILLED`, `INVOICE_REISSUE_CONFLICT`, `INVOICE_NOT_PAYABLE`, `ROOM_NOT_AVAILABLE`, `OCCUPANCY_CONFLICT`, `PHONE_ALREADY_REGISTERED`, `RESERVATION_ALREADY_PENDING`, `RESERVATION_NOT_RELEASABLE`, `RESERVATION_NOT_CANCELLABLE`, `RESERVATION_NOT_IN_CONFLICT`, `CREDIT_BALANCE_REMAINING`, `HTTP_ERROR` | Konflik status |
+| 409 | `OCCUPANCY_CHECKOUT_CONFLICT`, `PAYMENT_ALREADY_PROCESSED`, `INVOICE_PERIOD_ALREADY_BILLED`, `INVOICE_REISSUE_CONFLICT`, `INVOICE_NOT_PAYABLE`, `ROOM_NOT_AVAILABLE`, `OCCUPANCY_CONFLICT`, `PHONE_ALREADY_REGISTERED`, `RESERVATION_ALREADY_PENDING`, `RESERVATION_NOT_RELEASABLE`, `RESERVATION_NOT_CANCELLABLE`, `RESERVATION_NOT_IN_CONFLICT`, `CREDIT_BALANCE_REMAINING`, `MOVE_REQUEST_PENDING`, `MOVE_REQUEST_NOT_PENDING`, `HTTP_ERROR` | Konflik status |
 | 422 | `VALIDATION_ERROR`, `INVALID_CURRENT_PASSWORD`, `ROOM_TYPE_PRICE_MISSING`, `RESERVATION_AMOUNT_MISMATCH`, `INVALID_IMAGE` (berkas gambar rusak) | Input tidak valid |
 | 423 | `ACCOUNT_LOCKED` (+ `meta.locked_until`) | Terkunci setelah 5× gagal |
 | 429 | `TOO_MANY_REQUESTS` (+ `meta.retry_after`) | Kena rate limit |
@@ -120,7 +120,10 @@ Kolom **FE** menunjukkan apakah endpoint dipanggil oleh `fe-react/src` (✅) ata
 | GET | `/owner/occupancies` | `OccupancyManagementController@index` | ✅ |
 | POST | `/owner/occupancies` | `@store` (penempatan + tagihan pertama). Dari reservasi: nama dikunci dari pemesan, nomor HP boleh dikoreksi pemilik; mantan penyewa yang cocok memakai akun lamanya | ✅ |
 | GET | `/owner/occupancies/{occupancy}` | `@show` | – |
-| POST | `/owner/occupancies/{occupancy}/move` | `@move` | ✅ |
+| POST | `/owner/occupancies/{occupancy}/move` | `@move` (pindah langsung oleh pemilik; menggugurkan pengajuan pindah yang menunggu) | ✅ |
+| GET | `/owner/room-move-requests` | `RoomMoveRequestController@ownerIndex` `?status=pending\|approved\|rejected\|cancelled`; yang menunggu di atas, `has_unpaid_invoices` untuk yang menunggu | ✅ |
+| POST | `/owner/room-move-requests/{moveRequest}/approve` | `@approve` (menjalankan `RoomMoveService`, sama dengan pindah langsung) | ✅ |
+| POST | `/owner/room-move-requests/{moveRequest}/reject` | `@reject` `{reason}` wajib | ✅ |
 | POST | `/owner/occupancies/{occupancy}/checkout` | `@checkout` | ✅ |
 | GET | `/owner/occupancies/{occupancy}/deposits` | `@deposits` (riwayat deposit lama) | ✅ |
 | GET | `/owner/invoices` | `Owner\InvoiceController@index` | ✅ |
@@ -144,6 +147,9 @@ Kolom **FE** menunjukkan apakah endpoint dipanggil oleh `fe-react/src` (✅) ata
 | GET | `/tenant/profile` | `@showProfile` | ✅ |
 | PUT | `/tenant/profile` | `@updateProfile` | ✅ |
 | PATCH | `/tenant/occupancy/next-period` | `@updateNextPeriod` `{next_period_months: 1\|6\|12}` | ✅ |
+| GET | `/tenant/room-move-requests` | `RoomMoveRequestController@tenantIndex` (riwayat pengajuan + kamar kosong beserta tarif) | ✅ |
+| POST | `/tenant/room-move-requests` | `@store` `{target_room_id, move_date (≥ hari ini), reason}` | ✅ |
+| POST | `/tenant/room-move-requests/{moveRequest}/cancel` | `@cancel` (hanya milik sendiri yang masih menunggu) | ✅ |
 | GET | `/tenant/complaints` | `ComplaintController@tenantIndex` | ✅ |
 | POST | `/tenant/complaints` | `@store` (multipart, 1–3 foto) | ✅ |
 | GET | `/tenant/invoices` | `Tenant\InvoiceController@index` | ✅ |
@@ -153,7 +159,7 @@ Kolom **FE** menunjukkan apakah endpoint dipanggil oleh `fe-react/src` (✅) ata
 | GET | `/tenant/payments/{payment}` | `@show` | – |
 | GET | `/tenant/payments/{payment}/receipt` | `ReceiptController@show` (PDF, hanya `approved`; memuat rincian DP bila tagihan dikurangi kredit DP) | ✅ |
 
-**Total:** 99 route (`php artisan route:list --path=api/v1`). GET/POST `condition-histories` dihitung dua, laporan dihitung tiga.
+**Total:** 105 route (`php artisan route:list --path=api/v1`). GET/POST `condition-histories` dihitung dua, laporan dihitung tiga.
 
 ## 5.3 Contoh respons
 
