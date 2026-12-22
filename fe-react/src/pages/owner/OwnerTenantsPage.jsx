@@ -360,7 +360,7 @@ export default function OwnerTenantsPage() {
         </button>
       </header>
 
-      <MoveRequestsSection notify={notify} onChanged={fetchData} />
+      <MoveRequestsSection notify={notify} onChanged={() => { fetchData(); outlet.refreshCounts?.(); }} />
 
       {reservations.length > 0 && (
         <section aria-labelledby="reservasi-kamar" className="mt-8">

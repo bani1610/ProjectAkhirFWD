@@ -121,7 +121,7 @@ Kolom **FE** menunjukkan apakah endpoint dipanggil oleh `fe-react/src` (✅) ata
 | POST | `/owner/occupancies` | `@store` (penempatan + tagihan pertama). Dari reservasi: nama dikunci dari pemesan, nomor HP boleh dikoreksi pemilik; mantan penyewa yang cocok memakai akun lamanya | ✅ |
 | GET | `/owner/occupancies/{occupancy}` | `@show` | – |
 | POST | `/owner/occupancies/{occupancy}/move` | `@move` (pindah langsung oleh pemilik; menggugurkan pengajuan pindah yang menunggu) | ✅ |
-| GET | `/owner/room-move-requests` | `RoomMoveRequestController@ownerIndex` `?status=pending\|approved\|rejected\|cancelled`; yang menunggu di atas, `has_unpaid_invoices` untuk yang menunggu | ✅ |
+| GET | `/owner/room-move-requests` | `RoomMoveRequestController@ownerIndex` `?status=pending\|approved\|rejected\|cancelled`; yang menunggu di atas; untuk yang menunggu ada `period_months`, `current_price`, `target_price` (tarif pada paket penyewa), `unpaid_amount` (sisa tagihan seluruh rantai hunian), `has_unpaid_invoices` | ✅ |
 | POST | `/owner/room-move-requests/{moveRequest}/approve` | `@approve` (menjalankan `RoomMoveService`, sama dengan pindah langsung) | ✅ |
 | POST | `/owner/room-move-requests/{moveRequest}/reject` | `@reject` `{reason}` wajib | ✅ |
 | POST | `/owner/occupancies/{occupancy}/checkout` | `@checkout` | ✅ |
@@ -147,8 +147,8 @@ Kolom **FE** menunjukkan apakah endpoint dipanggil oleh `fe-react/src` (✅) ata
 | GET | `/tenant/profile` | `@showProfile` | ✅ |
 | PUT | `/tenant/profile` | `@updateProfile` | ✅ |
 | PATCH | `/tenant/occupancy/next-period` | `@updateNextPeriod` `{next_period_months: 1\|6\|12}` | ✅ |
-| GET | `/tenant/room-move-requests` | `RoomMoveRequestController@tenantIndex` (riwayat pengajuan + kamar kosong beserta tarif) | ✅ |
-| POST | `/tenant/room-move-requests` | `@store` `{target_room_id, move_date (≥ hari ini), reason}` | ✅ |
+| GET | `/tenant/room-move-requests` | `RoomMoveRequestController@tenantIndex` (riwayat pengajuan, `current` = kamar dan tarif sekarang, kamar kosong dengan `facilities`, `price` dan `price_difference` pada paket penyewa; `null` bila tipe kamar belum punya harga paket itu) | ✅ |
+| POST | `/tenant/room-move-requests` | `@store` `{target_room_id, move_date (≥ hari ini), reason}`; 422 `ROOM_TYPE_PRICE_MISSING` bila kamar tujuan tidak punya harga paket penyewa | ✅ |
 | POST | `/tenant/room-move-requests/{moveRequest}/cancel` | `@cancel` (hanya milik sendiri yang masih menunggu) | ✅ |
 | GET | `/tenant/complaints` | `ComplaintController@tenantIndex` | ✅ |
 | POST | `/tenant/complaints` | `@store` (multipart, 1–3 foto) | ✅ |

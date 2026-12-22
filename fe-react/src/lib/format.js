@@ -31,3 +31,12 @@ export const getSafeApiError = (error, fallback) => {
 
   return typeof response.data?.message === 'string' ? response.data.message : fallback;
 };
+
+export const formatRupiah = (value) => 'Rp' + new Intl.NumberFormat('id-ID').format(Number(value) || 0);
+
+/** Selisih tarif kamar tujuan terhadap kamar sekarang: "+Rp200.000", "−Rp150.000", atau "Tarif sama". */
+export const formatPriceDifference = (diff) => {
+  if (diff === null || diff === undefined) return null;
+  if (diff === 0) return 'Tarif sama';
+  return `${diff > 0 ? '+' : '−'}${formatRupiah(Math.abs(diff))}`;
+};

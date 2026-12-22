@@ -5,7 +5,7 @@ import { useNotifications } from '../../lib/useNotifications';
 import OwnerNavbar from './OwnerNavbar';
 
 export default function OwnerLayout({ children }) {
-  const [counts, setCounts] = useState({ pendingPayments: 0, activeComplaints: 0 });
+  const [counts, setCounts] = useState({ pendingPayments: 0, activeComplaints: 0, pendingMoves: 0 });
   const [toast, setToast] = useState('');
   const { notifications, markAllRead, markRead } = useNotifications();
   const { pathname } = useLocation();
@@ -20,6 +20,7 @@ export default function OwnerLayout({ children }) {
         setCounts({
           pendingPayments: summary.pending_verification_count ?? 0,
           activeComplaints: summary.open_complaints ?? 0,
+          pendingMoves: summary.pending_move_requests ?? 0,
         });
       })
       .catch(() => {});
@@ -43,7 +44,7 @@ export default function OwnerLayout({ children }) {
         notifications={notifications}
         onMarkAllRead={markAllRead}
         onMarkRead={markRead}
-        badges={{ unpaidBills: counts.pendingPayments, openComplaints: counts.activeComplaints }}
+        badges={{ unpaidBills: counts.pendingPayments, openComplaints: counts.activeComplaints, pendingMoves: counts.pendingMoves }}
       />
 
       <main tabIndex={-1} className="max-w-345 mx-auto px-4 sm:px-8 pt-8 pb-16 outline-none">
