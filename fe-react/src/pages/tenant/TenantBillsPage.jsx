@@ -6,6 +6,7 @@ import { isAuthenticated } from '../../services/auth';
 import { useNavigate } from 'react-router-dom';
 import { LoadingState, ErrorState, EmptyState } from '../../components/states';
 import { panel, panelBody } from '../../components/surface';
+import ReceiptButton from '../../components/ReceiptButton';
 
 const headingFont = "font-sans";
 const focusRing =
@@ -89,6 +90,8 @@ export default function TenantBillsPage() {
 
   // Kuitansi melekat pada pembayaran yang diterima, bukan pada tagihan.
   const downloadReceipt = async (inv) => {
+    // Pesan lama dibersihkan; selama mengunduh, penandanya spinner di tombol.
+    notify('info', '');
     let payment = receiptPayment(inv);
     if (!payment) {
       // Daftar di layar bisa basi (mis. pelunasan baru dikonfirmasi Midtrans): ambil ulang sekali sebelum menyerah.
@@ -106,8 +109,7 @@ export default function TenantBillsPage() {
       return;
     }
 
-    notify('info', `Mengunduh kuitansi ${inv.number}…`);
-    openFile(`/tenant/payments/${payment.id}/receipt`, `Kuitansi_${inv.number}.pdf`)
+    await openFile(`/tenant/payments/${payment.id}/receipt`, `Kuitansi_${inv.number}.pdf`)
       .then(() => notify('success', `Kuitansi ${inv.number} berhasil diunduh.`))
       .catch((err) => {
         const status = err?.response?.status;
@@ -341,14 +343,12 @@ export default function TenantBillsPage() {
                       </button>
                     )}
                     {inv.status === 'paid' && (
-                      <button
-                        type="button"
-                        onClick={() => downloadReceipt(inv)}
-                        aria-label={`Unduh kuitansi PDF tagihan ${inv.number}`}
+                      <ReceiptButton
+                        number={inv.number}
+                        label="Unduh kuitansi PDF"
+                        onDownload={() => downloadReceipt(inv)}
                         className={secondaryButton}
-                      >
-                        Unduh kuitansi PDF
-                      </button>
+                      />
                     )}
                   </div>
                   )}

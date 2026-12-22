@@ -117,6 +117,24 @@ describe('owner bills dialogs keep decisions and selections valid', () => {
     })
   })
 
+  it('shows a spinner while a receipt downloads', async () => {
+    let failDownload
+    vi.spyOn(api, 'get').mockImplementation((url) =>
+      url.endsWith('/receipt')
+        ? new Promise((_resolve, reject) => { failDownload = reject })
+        : Promise.resolve({ data: { data: { data: [paidInvoice] } } }),
+    )
+    const user = userEvent.setup()
+    renderPage()
+
+    await user.click(await screen.findByRole('button', { name: 'Unduh kuitansi INV-2027-0042' }))
+    const busy = screen.getByRole('button', { name: 'Mengunduh kuitansi INV-2027-0042' })
+    expect(busy.querySelector('.animate-spin')).toBeInTheDocument()
+
+    failDownload(new Error('Network Error'))
+    expect(await screen.findByRole('button', { name: 'Unduh kuitansi INV-2027-0042' })).toHaveAttribute('aria-busy', 'false')
+  })
+
   it('records a second cash payment against an invoice that is still unpaid', async () => {
     const first = unpaid(1, 'INV-A', 700000)
     const second = unpaid(2, 'INV-B', 900000)
