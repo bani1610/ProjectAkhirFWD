@@ -93,4 +93,33 @@ describe('tenant payment flow', () => {
 
     expect(await screen.findByText('Pembayaran online berhasil. Tagihan sudah lunas.')).toBeVisible()
   })
+
+  it('shows a spinner on the clicked receipt button only, until the download settles', async () => {
+    const user = userEvent.setup()
+    const paid = (id, number) => ({ ...invoice, id, number, status: 'paid', payments: [{ id: id * 10, status: 'approved' }] })
+    let failDownload
+    get.mockImplementation((url) =>
+      url.endsWith('/receipt')
+        ? new Promise((_resolve, reject) => { failDownload = reject })
+        : Promise.resolve({ data: { data: [paid(1, 'INV-A'), paid(2, 'INV-B')] } }),
+    )
+    render(
+      <MemoryRouter>
+        <TenantBillsPage />
+      </MemoryRouter>,
+    )
+
+    await user.click(await screen.findByRole('button', { name: 'Unduh kuitansi PDF INV-A' }))
+    const busy = screen.getByRole('button', { name: 'Mengunduh kuitansi INV-A' })
+    expect(busy).toHaveAttribute('aria-busy', 'true')
+    expect(busy.querySelector('.animate-spin')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Unduh kuitansi PDF INV-B' })).toHaveAttribute('aria-busy', 'false')
+
+    await user.click(busy)
+    expect(get.mock.calls.filter(([url]) => url.endsWith('/receipt'))).toHaveLength(1)
+
+    failDownload(new Error('Network Error'))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Kuitansi INV-A belum dapat diunduh.')
+    expect(screen.getByRole('button', { name: 'Unduh kuitansi PDF INV-A' })).toHaveAttribute('aria-busy', 'false')
+  })
 })

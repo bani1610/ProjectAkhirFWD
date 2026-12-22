@@ -8,6 +8,7 @@ import { formatDate } from '../../lib/format';
 import { receiptPayment } from '../../lib/receipt';
 import { btn, field } from '../../components/owner/modalStyles';
 import FilterChips from '../../components/FilterChips';
+import ReceiptButton from '../../components/ReceiptButton';
 
 const headingFont = "font-sans";
 const focusRing =
@@ -328,13 +329,11 @@ export default function OwnerBillsPage() {
                           </button>
                         )}
                         {inv.status === 'paid' && (
-                          <button
-                            type="button"
-                            onClick={() => handleDownloadReceipt(inv)}
+                          <ReceiptButton
+                            number={inv.number}
+                            onDownload={() => handleDownloadReceipt(inv)}
                             className={`${smallButton} border border-[#CFC9BC] text-[#112A1C] hover:bg-[#F1EDE3]`}
-                          >
-                            Unduh kuitansi
-                          </button>
+                          />
                         )}
                       </td>
                     </tr>
