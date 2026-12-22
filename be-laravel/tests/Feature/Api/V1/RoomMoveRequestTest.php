@@ -180,6 +180,7 @@ class RoomMoveRequestTest extends TestCase
 
         Sanctum::actingAs($this->tenant, ['tenant']);
         $this->postJson("/api/v1/tenant/room-move-requests/{$id}/cancel")->assertOk()->assertJsonPath('data.status', 'cancelled');
+        $this->assertTrue(AppNotification::where('user_id', $this->owner->id)->where('type', 'occupancy_move_cancelled')->exists());
         $this->postJson("/api/v1/tenant/room-move-requests/{$id}/cancel")->assertStatus(409);
     }
 

@@ -139,6 +139,15 @@ class RoomMoveRequestController extends Controller
             return ApiResponse::error('Pengajuan ini sudah diputuskan dan tidak bisa dibatalkan.', 409, 'MOVE_REQUEST_NOT_PENDING');
         }
 
+        $moveRequest->load('targetRoom:id,number');
+        $this->notifier->toOwners(
+            'occupancy_move_cancelled',
+            "{$request->user()->name} membatalkan pengajuan pindah kamar",
+            "Pengajuan pindah ke kamar {$moveRequest->targetRoom->number} dibatalkan oleh penyewa.",
+            null,
+            ['move_request_id' => $moveRequest->id],
+        );
+
         return ApiResponse::success($moveRequest->fresh(), 'Pengajuan pindah kamar dibatalkan.');
     }
 

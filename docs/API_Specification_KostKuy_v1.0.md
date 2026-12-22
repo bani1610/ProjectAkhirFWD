@@ -25,6 +25,7 @@
 |---|---|---|
 | 1.0 | 26 November 2026 | Penyusunan spesifikasi API berdasarkan PRD v1.2, SRS v2.0, SDD v1.0, dan ERD v1.0 |
 | 1.0 (selaras kode) | 18 Desember 2026 | Bagian 1, 4.2, 4.5, 4.6, 5.5, 11, dan 13 diselaraskan dengan kode: Midtrans, reservasi publik dan cek nomor HP, penempatan dari reservasi, serta penghapusan rekening bank dan transfer manual. Bagian lain (misalnya nama endpoint di 4.3 dan 4.4) masih mengikuti rancangan awal. Daftar endpoint yang sesuai kode ada di [analysis/05-api.md](analysis/05-api.md); bila berbeda, yang benar adalah kode. |
+| 1.0 (selaras kode) | 23 Desember 2026 | Bagian 4.4, 5.6, 5.6a, dan 6.1: pindah kamar kini diajukan penyewa dan disetujui atau ditolak pemilik. Pindah langsung oleh pemilik tetap ada. |
 
 ## 1. Tujuan dan Ruang Lingkup
 
@@ -272,7 +273,13 @@ Pengaturan kost tidak lagi menyimpan rekening bank (`bank_name`, `bank_account_n
 | GET | `/owner/occupancies` | Owner | Daftar hunian |
 | POST | `/owner/occupancies` | Owner | Menempatkan penyewa ke kamar |
 | GET | `/owner/occupancies/{id}` | Owner | Detail hunian |
-| POST | `/owner/occupancies/{id}/transfer` | Owner | Memindahkan penyewa ke kamar lain |
+| POST | `/owner/occupancies/{id}/move` | Owner | Memindahkan penyewa ke kamar lain secara langsung (keadaan mendesak) |
+| GET | `/owner/room-move-requests` | Owner | Daftar pengajuan pindah kamar, filter `status` |
+| POST | `/owner/room-move-requests/{id}/approve` | Owner | Menyetujui pengajuan dan memindahkan penyewa |
+| POST | `/owner/room-move-requests/{id}/reject` | Owner | Menolak pengajuan, wajib beralasan |
+| GET | `/tenant/room-move-requests` | Tenant | Riwayat pengajuan sendiri dan kamar kosong beserta tarif |
+| POST | `/tenant/room-move-requests` | Tenant | Mengajukan pindah kamar |
+| POST | `/tenant/room-move-requests/{id}/cancel` | Tenant | Membatalkan pengajuan yang masih menunggu |
 | POST | `/owner/occupancies/{id}/end` | Owner | Mengakhiri hunian. Bila saldo sewa masih tersisa, wajib kirim `credit_action` (`refund` atau `forfeit`); tanpa itu 409 `CREDIT_BALANCE_REMAINING`. Sisa saldo dicatat sebagai transaksi `refunded` atau `forfeited` di riwayat deposit dan saldo menjadi 0 |
 | GET | `/tenant/my-room` | Tenant | Melihat kamar dan hunian sendiri |
 | GET | `/tenant/my-occupancy` | Tenant | Melihat detail periode hunian aktif |
@@ -544,27 +551,59 @@ Ketentuan:
 - `user_id`, role, status occupancy, dan nilai hasil kalkulasi tidak boleh dipercaya dari frontend.
 - Ketentuan anchor tanggal dan invoice pertama mengikuti aturan PRD/SRS yang telah disepakati.
 
-### 5.6 Pindah kamar
+### 5.6 Pindah kamar langsung oleh pemilik
 
-`POST /api/v1/owner/occupancies/{id}/transfer`
+`POST /api/v1/owner/occupancies/{id}/move`
 
 Request:
 
 ```json
 {
-  "target_room_id": 8,
-  "transfer_date": "2026-12-15",
-  "note": "Perpindahan kamar"
+  "room_id": 8,
+  "start_date": "2026-12-15",
+  "next_period_months": 1,
+  "note": "Kamar lama bocor"
 }
 ```
 
 Ketentuan:
-- Hanya Pemilik yang dapat melakukan aksi ini.
+- Hanya Pemilik yang dapat melakukan aksi ini. Alur utama adalah pengajuan penyewa (5.6a); jalur ini untuk keadaan mendesak.
+- Pengajuan pindah yang masih menunggu untuk hunian ini otomatis gugur (`cancelled`).
+- Gagal: 409 `OCCUPANCY_MOVE_CONFLICT` bila hunian tidak aktif, tanggal sebelum tanggal masuk, atau kamar tujuan tidak kosong.
 - Occupancy lama dipertahankan sebagai histori dan ditutup sesuai tanggal efektif.
 - Occupancy baru dibuat untuk kamar tujuan.
 - Kamar tujuan harus memenuhi syarat ketersediaan.
 - Proses menggunakan transaksi database dan locking untuk mencegah dua penempatan bersamaan.
-- Prorata, refund, dan penanganan tunggakan saat pindah kamar tetap mengikuti keputusan stakeholder; API tidak menghitungnya otomatis sebelum diputuskan.
+- Tidak ada prorata: periode tagihan berjalan tetap memakai tarif kamar lama, tarif kamar baru berlaku mulai periode berikutnya. Siklus tagihan bersambung dari tanggal masuk pertama. Saldo sewa ikut pindah ke hunian baru.
+
+### 5.6a Pengajuan pindah kamar oleh penyewa
+
+`POST /api/v1/tenant/room-move-requests`
+
+```json
+{
+  "target_room_id": 8,
+  "move_date": "2026-12-15",
+  "reason": "Butuh kamar yang lebih tenang"
+}
+```
+
+Ketentuan:
+- Penyewa harus punya hunian aktif (404 `NO_ACTIVE_OCCUPANCY`).
+- `move_date` minimal hari ini; `reason` wajib, maksimal 500 karakter.
+- Kamar tujuan harus kosong dan bukan kamar sendiri (409 `ROOM_NOT_AVAILABLE`).
+- Satu pengajuan menunggu per hunian (409 `MOVE_REQUEST_PENDING`).
+- Penyewa boleh mengajukan walau masih punya tagihan belum lunas; daftar pemilik menandainya dengan `has_unpaid_invoices`.
+- Notifikasi `occupancy_move_request` ke pemilik.
+
+Keputusan pemilik:
+- `POST /owner/room-move-requests/{id}/approve`: menjalankan proses yang sama dengan 5.6 dalam satu transaksi. Bila kamar tujuan sudah tidak kosong, 409 `ROOM_NOT_AVAILABLE` dan pengajuan tetap menunggu. Notifikasi `occupancy_move_approved` ke penyewa.
+- `POST /owner/room-move-requests/{id}/reject` dengan `{"reason": "..."}` wajib. Notifikasi `occupancy_move_rejected` ke penyewa.
+- Pengajuan yang sudah diputuskan: 409 `MOVE_REQUEST_NOT_PENDING`.
+
+Pembatalan oleh penyewa: `POST /tenant/room-move-requests/{id}/cancel`, hanya pengajuan sendiri yang masih menunggu. Notifikasi `occupancy_move_cancelled` ke pemilik.
+
+Status pengajuan: `pending` → `approved` | `rejected` | `cancelled`. Pengajuan juga menjadi `cancelled` bila hunian berubah lewat pindah langsung atau checkout.
 
 ### 5.7 Mengakhiri hunian
 
@@ -827,7 +866,7 @@ Nilai status berikut harus diselaraskan dengan enum/konstanta backend dan Data D
 Status yang digunakan pada rancangan sistem:
 - `active`
 - `ended`
-- `transferred` (jika dipertahankan sebagai status histori pada implementasi)
+- `moved` (hunian lama setelah pindah kamar; bersama hunian baru membentuk satu rantai tagihan)
 
 Aturan:
 - Satu kamar hanya boleh memiliki satu occupancy aktif.

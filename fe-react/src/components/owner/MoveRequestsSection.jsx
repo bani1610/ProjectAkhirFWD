@@ -4,6 +4,12 @@ import { panel, panelList, panelRow } from '../surface';
 import Modal from './Modal';
 import { btn, field } from './modalStyles';
 
+const HISTORY_STATUS = {
+  approved: { label: 'Disetujui', dot: 'bg-[#14532D]' },
+  rejected: { label: 'Ditolak', dot: 'bg-[#B42318]' },
+  cancelled: { label: 'Dibatalkan', dot: 'bg-[#7A867E]' },
+};
+
 const formatDate = (val) => {
   if (!val) return '';
   const d = new Date(val);
@@ -11,8 +17,8 @@ const formatDate = (val) => {
 };
 
 /**
- * Pengajuan pindah kamar dari penyewa yang menunggu keputusan pemilik.
- * Tidak tampil sama sekali bila tidak ada yang menunggu.
+ * Pengajuan pindah kamar dari penyewa: yang menunggu keputusan di atas,
+ * riwayat keputusan terlipat di bawahnya. Tidak tampil bila belum pernah ada pengajuan.
  * `onChanged` dipanggil setelah persetujuan, karena daftar hunian ikut berubah.
  */
 export default function MoveRequestsSection({ notify, onChanged }) {
@@ -24,7 +30,7 @@ export default function MoveRequestsSection({ notify, onChanged }) {
 
   const load = useCallback(async () => {
     try {
-      const res = await api.get('/owner/room-move-requests', { params: { status: 'pending' } });
+      const res = await api.get('/owner/room-move-requests');
       setRequests(res.data?.data || []);
       setLoadError('');
     } catch {
@@ -70,6 +76,8 @@ export default function MoveRequestsSection({ notify, onChanged }) {
     return <p role="alert" className="mt-8 text-sm text-[#B42318]">{loadError}</p>;
   }
   if (requests.length === 0) return null;
+  const pending = requests.filter((r) => r.status === 'pending');
+  const history = requests.filter((r) => r.status !== 'pending');
 
   return (
     <section aria-labelledby="pengajuan-pindah" className="mt-8">
@@ -77,8 +85,12 @@ export default function MoveRequestsSection({ notify, onChanged }) {
       <p className="mt-1 text-sm text-[#5F6B63]">
         Tarif kamar baru berlaku mulai tagihan berikutnya. Saldo sewa penyewa ikut pindah.
       </p>
+      {pending.length === 0 && (
+        <p className="mt-3 text-sm text-[#5F6B63]">Tidak ada pengajuan yang menunggu keputusan.</p>
+      )}
+      {pending.length > 0 && (
       <ul className={`mt-3 ${panel} ${panelList}`}>
-        {requests.map((request) => (
+        {pending.map((request) => (
           <li
             key={request.id}
             className={`grid gap-x-6 gap-y-3 ${panelRow} md:grid-cols-[minmax(0,1fr)_auto] md:items-center`}
@@ -120,6 +132,41 @@ export default function MoveRequestsSection({ notify, onChanged }) {
           </li>
         ))}
       </ul>
+      )}
+
+      {history.length > 0 && (
+        <details className="mt-3 group">
+          <summary className="cursor-pointer text-sm font-semibold text-[#14532D] underline underline-offset-4">
+            Riwayat pengajuan ({history.length})
+          </summary>
+          <ul className={`mt-3 ${panel} ${panelList}`}>
+            {history.map((request) => {
+              const status = HISTORY_STATUS[request.status] ?? HISTORY_STATUS.cancelled;
+              return (
+                <li key={request.id} className={`${panelRow} text-sm text-[#4B5850]`}>
+                  <p className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+                    <span className="font-semibold text-[#112A1C]">{request.user?.name}</span>
+                    <span>
+                      Kamar {request.occupancy?.room?.number} → kamar {request.target_room?.number}, mulai {formatDate(request.move_date)}
+                    </span>
+                    <span className="inline-flex items-center gap-2 text-[#112A1C]">
+                      <span className={`size-2 rounded-full ${status.dot}`} aria-hidden="true" />
+                      {status.label} {formatDate(request.decided_at)}
+                      {request.decider?.name ? ` oleh ${request.decider.name}` : ''}
+                    </span>
+                  </p>
+                  <p className="mt-1">Alasan penyewa: “{request.reason}”</p>
+                  {request.reject_reason && (
+                    <p className="mt-1">
+                      {request.status === 'rejected' ? 'Alasan penolakan' : 'Keterangan'}: {request.reject_reason}
+                    </p>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </details>
+      )}
 
       {target && (
         <Modal

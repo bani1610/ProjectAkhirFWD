@@ -6,6 +6,7 @@ import MoveRequestsSection from './MoveRequestsSection'
 
 const request = {
   id: 5,
+  status: 'pending',
   move_date: '2026-12-30',
   reason: 'Butuh kamar lebih tenang',
   has_unpaid_invoices: true,
@@ -36,6 +37,28 @@ describe('MoveRequestsSection', () => {
 
     expect(post).toHaveBeenCalledWith('/owner/room-move-requests/5/approve')
     expect(onChanged).toHaveBeenCalled()
+  })
+
+  it('shows decided requests in a collapsed history', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue({
+      data: {
+        data: [{
+          ...request,
+          id: 6,
+          status: 'rejected',
+          reject_reason: 'Kamar direnovasi',
+          decided_at: '2026-12-20T03:00:00Z',
+          decider: { name: 'Pak Budi' },
+        }],
+      },
+    })
+    render(<MoveRequestsSection notify={vi.fn()} />)
+
+    expect(await screen.findByText('Tidak ada pengajuan yang menunggu keputusan.')).toBeInTheDocument()
+    expect(screen.getByText('Riwayat pengajuan (1)')).toBeInTheDocument()
+    expect(screen.getByText(/Ditolak .* oleh Pak Budi/)).toBeInTheDocument()
+    expect(screen.getByText('Alasan penolakan: Kamar direnovasi')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Setujui' })).not.toBeInTheDocument()
   })
 
   it('requires a reason before rejecting', async () => {
