@@ -274,7 +274,7 @@ Pengaturan kost tidak lagi menyimpan rekening bank (`bank_name`, `bank_account_n
 | POST | `/owner/occupancies` | Owner | Menempatkan penyewa ke kamar |
 | GET | `/owner/occupancies/{id}` | Owner | Detail hunian |
 | POST | `/owner/occupancies/{id}/move` | Owner | Memindahkan penyewa ke kamar lain secara langsung (keadaan mendesak) |
-| GET | `/owner/room-move-requests` | Owner | Daftar pengajuan pindah kamar, filter `status` |
+| GET | `/owner/room-move-requests` | Owner | Daftar pengajuan pindah kamar, filter `status` dan `user_id` |
 | POST | `/owner/room-move-requests/{id}/approve` | Owner | Menyetujui pengajuan dan memindahkan penyewa |
 | POST | `/owner/room-move-requests/{id}/reject` | Owner | Menolak pengajuan, wajib beralasan |
 | GET | `/tenant/room-move-requests` | Tenant | Riwayat pengajuan sendiri dan kamar kosong beserta tarif |

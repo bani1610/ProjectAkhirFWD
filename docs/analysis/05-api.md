@@ -121,7 +121,7 @@ Kolom **FE** menunjukkan apakah endpoint dipanggil oleh `fe-react/src` (✅) ata
 | POST | `/owner/occupancies` | `@store` (penempatan + tagihan pertama). Dari reservasi: nama dikunci dari pemesan, nomor HP boleh dikoreksi pemilik; mantan penyewa yang cocok memakai akun lamanya | ✅ |
 | GET | `/owner/occupancies/{occupancy}` | `@show` | – |
 | POST | `/owner/occupancies/{occupancy}/move` | `@move` (pindah langsung oleh pemilik; menggugurkan pengajuan pindah yang menunggu) | ✅ |
-| GET | `/owner/room-move-requests` | `RoomMoveRequestController@ownerIndex` `?status=pending\|approved\|rejected\|cancelled`; yang menunggu di atas; untuk yang menunggu ada `period_months`, `current_price`, `target_price` (tarif pada paket penyewa), `unpaid_amount` (sisa tagihan seluruh rantai hunian), `has_unpaid_invoices` | ✅ |
+| GET | `/owner/room-move-requests` | `RoomMoveRequestController@ownerIndex` `?status=pending\|approved\|rejected\|cancelled`, `?user_id=` (riwayat satu penyewa); yang menunggu di atas; untuk yang menunggu ada `period_months`, `current_price`, `target_price` (tarif pada paket penyewa), `unpaid_amount` (sisa tagihan seluruh rantai hunian), `has_unpaid_invoices` | ✅ |
 | POST | `/owner/room-move-requests/{moveRequest}/approve` | `@approve` (menjalankan `RoomMoveService`, sama dengan pindah langsung) | ✅ |
 | POST | `/owner/room-move-requests/{moveRequest}/reject` | `@reject` `{reason}` wajib | ✅ |
 | POST | `/owner/occupancies/{occupancy}/checkout` | `@checkout` | ✅ |

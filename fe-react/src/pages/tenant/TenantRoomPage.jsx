@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router-dom';
 import { LoadingState, ErrorState } from '../../components/states';
 import { panel, panelBody, panelList, panelRow } from '../../components/surface';
 import MoveRequestPanel from '../../components/tenant/MoveRequestPanel';
+import { useMoveRequests } from '../../lib/useMoveRequests';
 
 // Kondisi fasilitas: titik warna + label, sama gayanya dengan halaman Fasilitas milik pemilik.
 const CONDITIONS = {
@@ -29,6 +30,8 @@ export default function TenantRoomPage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [photoError, setPhotoError] = useState('');
+  const move = useMoveRequests();
+  const [moveOpen, setMoveOpen] = useState(false);
 
   useEffect(() => {
     if (!isAuthenticated()) {
@@ -109,7 +112,18 @@ export default function TenantRoomPage() {
               )}
             </div>
           </dl>
+          {move.canRequest && !moveOpen && (
+            <button
+              type="button"
+              onClick={() => setMoveOpen(true)}
+              className={`mt-5 inline-flex min-h-11 cursor-pointer items-center rounded-md border border-[#CFC9BC] bg-white px-4 py-2 text-sm font-semibold text-[#112A1C] transition hover:bg-[#F1EDE3] md:h-10 md:min-h-0 md:py-0 ${focusRing}`}
+            >
+              Ajukan pindah kamar
+            </button>
+          )}
         </header>
+
+        <MoveRequestPanel move={move} open={moveOpen} onOpenChange={setMoveOpen} />
 
         <section aria-labelledby="kredit-sewa" className="pt-7">
           <h2 id="kredit-sewa" className={`${headingFont} text-xl font-bold text-[#112A1C]`}>
@@ -120,13 +134,6 @@ export default function TenantRoomPage() {
             <strong className="tabular-nums text-[#112A1C]">{formatRp(roomData.occupancy?.rent_credit_balance)}</strong>.
             Saldo ini otomatis memotong tagihan berikutnya. Kalau masih ada sisa saat masa sewa berakhir, diselesaikan dengan pemilik kost.
           </p>
-        </section>
-
-        <section aria-labelledby="pindah-kamar" className="pt-9">
-          <h2 id="pindah-kamar" className={`${headingFont} text-xl font-bold text-[#112A1C]`}>
-            Pindah kamar
-          </h2>
-          <MoveRequestPanel />
         </section>
 
         <section aria-labelledby="inventaris-kamar" className="pt-9">
