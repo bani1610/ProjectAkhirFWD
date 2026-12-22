@@ -2,8 +2,8 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { api } from '../../lib/api'
-import MoveRequestsSection from './MoveRequestsSection'
+import { api } from '../../../src/lib/api'
+import MoveRequestsSection from '../../../src/components/owner/MoveRequestsSection'
 
 const request = {
   id: 5,
@@ -43,8 +43,15 @@ describe('MoveRequestsSection', () => {
     expect(screen.getByText('Rp1.000.000 / 1 bulan')).toBeInTheDocument()
     expect(screen.getByText('+Rp500.000')).toBeInTheDocument()
 
-    await userEvent.click(screen.getByRole('button', { name: 'Setujui' }))
-    expect(screen.getByRole('dialog')).toHaveTextContent('Tagihan berikutnya menjadi Rp1.500.000 per 1 bulan (sebelumnya Rp1.000.000).')
+    expect(screen.getByText('Menunggu keputusan Anda')).toBeInTheDocument()
+    expect(screen.getByText('Kamar 202 masih kosong.')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Setujui pindah' }))
+    const dialog = screen.getByRole('dialog')
+    expect(dialog).toHaveTextContent('Rina tercatat di kamar 202 mulai 30 Des 2026.')
+    expect(dialog).toHaveTextContent('Kamar 101 menjadi kosong')
+    expect(dialog).toHaveTextContent('Tagihan berikutnya Rp1.500.000 per 1 bulan (sebelumnya Rp1.000.000).')
+    expect(dialog).toHaveTextContent('Sisa tagihan Rp1.600.000 tetap tercatat')
     await userEvent.click(screen.getByRole('button', { name: 'Setujui dan pindahkan' }))
 
     expect(post).toHaveBeenCalledWith('/owner/room-move-requests/5/approve')
@@ -72,5 +79,30 @@ describe('MoveRequestsSection', () => {
 
     expect(post).toHaveBeenCalledWith('/owner/room-move-requests/5/reject', { reason: 'Kamar 202 direnovasi' })
     expect(onChanged).toHaveBeenCalled()
+  })
+
+  it('fills the reason from a quick option', async () => {
+    vi.spyOn(api, 'get').mockResolvedValueOnce({ data: { data: [request] } }).mockResolvedValue({ data: { data: [] } })
+    const post = vi.spyOn(api, 'post').mockResolvedValue({ data: {} })
+    render(<MoveRequestsSection notify={vi.fn()} onChanged={vi.fn()} />, { wrapper: MemoryRouter })
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Tolak' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Mohon lunasi tagihan yang tertunggak terlebih dahulu.' }))
+    expect(screen.getByLabelText('Alasan penolakan')).toHaveValue('Mohon lunasi tagihan yang tertunggak terlebih dahulu.')
+    await userEvent.click(screen.getByRole('button', { name: 'Tolak pengajuan' }))
+
+    expect(post).toHaveBeenCalledWith('/owner/room-move-requests/5/reject', {
+      reason: 'Mohon lunasi tagihan yang tertunggak terlebih dahulu.',
+    })
+  })
+
+  it('blocks approval when the target room is no longer vacant', async () => {
+    const taken = { ...request, unpaid_amount: 0, target_room: { ...request.target_room, status: 'occupied' } }
+    vi.spyOn(api, 'get').mockResolvedValue({ data: { data: [taken] } })
+    render(<MoveRequestsSection notify={vi.fn()} />, { wrapper: MemoryRouter })
+
+    expect(await screen.findByText('Kamar 202 sudah terisi.')).toBeInTheDocument()
+    expect(screen.getByText('Tidak ada tagihan yang belum lunas.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Setujui pindah' })).toBeDisabled()
   })
 })

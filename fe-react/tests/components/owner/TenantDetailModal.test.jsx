@@ -1,8 +1,8 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { api } from '../../lib/api'
-import TenantDetailModal from './TenantDetailModal'
+import { api } from '../../../src/lib/api'
+import TenantDetailModal from '../../../src/components/owner/TenantDetailModal'
 
 const tenant = { id: 9, name: 'Rina', phone: '081200000102', is_active: true, active_occupancy: null }
 const moves = [

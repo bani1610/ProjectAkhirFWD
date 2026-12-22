@@ -1,8 +1,8 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { api } from '../../lib/api'
-import TenantComplaintsPage from './TenantComplaintsPage'
+import { api } from '../../../src/lib/api'
+import TenantComplaintsPage from '../../../src/pages/tenant/TenantComplaintsPage'
 
 const complaint = {
   id: 7,

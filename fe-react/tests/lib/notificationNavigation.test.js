@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getNotificationPath } from './notificationNavigation';
+import { getNotificationPath } from '../../src/lib/notificationNavigation';
 
 describe('getNotificationPath', () => {
   it('routes owner complaint and payment notifications to the related pages', () => {

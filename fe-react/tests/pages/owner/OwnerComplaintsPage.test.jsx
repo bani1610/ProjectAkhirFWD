@@ -1,10 +1,10 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { api } from '../../lib/api';
-import OwnerComplaintsPage from './OwnerComplaintsPage';
+import { api } from '../../../src/lib/api';
+import OwnerComplaintsPage from '../../../src/pages/owner/OwnerComplaintsPage';
 
-vi.mock('../../lib/api', () => ({
+vi.mock('../../../src/lib/api', () => ({
   api: { get: vi.fn(), post: vi.fn() },
   openFile: vi.fn(),
 }));

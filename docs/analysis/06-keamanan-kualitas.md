@@ -76,8 +76,8 @@ Hasil dijalankan ulang pada 21 Desember 2026 di branch `fix/audit-lanjutan-reser
 
 | Suite | Hasil | Perintah |
 |---|---|---|
-| Backend (PHPUnit, SQLite in-memory) | **191 lulus**, 826 assertion | `php artisan test` |
-| Frontend (Vitest) | **36 lulus**, 13 file | `pnpm test` |
+| Backend (PHPUnit, SQLite in-memory) | **206 lulus**, 909 assertion | `php artisan test` |
+| Frontend (Vitest) | **55 lulus**, 16 file | `pnpm test` |
 | Lint frontend | 0 error, 4 peringatan | `pnpm lint` |
 
 Sebaran tes backend ([be-laravel/tests/Feature](../../be-laravel/tests/Feature)):
@@ -86,8 +86,8 @@ Semua tes berupa feature test. Tidak ada folder `tests/Unit`. Helper bersama ada
 
 | Folder | File tes |
 |---|---|
-| `Api/V1` | `ApiStructureTest`, `ChangePasswordConsentTest`, `ChangePasswordTokenRevocationTest`, `ComplaintTest`, `LoginLockoutTest`, `NotificationTest`, `OwnerOperationsTest`, `SanctumSetupTest`, `TenantBillingTest` |
-| `Api/V1/Owner` | `InvoiceManagementTest`, `RoomOccupancyStatusTest` |
+| `Api/V1` | `ApiStructureTest`, `ChangePasswordConsentTest`, `ChangePasswordTokenRevocationTest`, `ComplaintTest`, `LoginLockoutTest`, `NotificationTest`, `RoomMoveRequestTest`, `SanctumSetupTest`, `TenantBillingTest` |
+| `Api/V1/Owner` | `InvoiceManagementTest`, `OwnerOperationsTest`, `RoomOccupancyStatusTest` |
 | `Billing` | `BillingFlowTest`, `BillingSchedulerTest`, `FirstInvoiceOnPlacementTest`, `InvoiceServiceTest` |
 | `Security` | `OwnerSeederTest`, `TenantDataIsolationTest` |
 | `Gateway` | `MidtransIntegrationTest` |
@@ -95,7 +95,7 @@ Semua tes berupa feature test. Tidak ada folder `tests/Unit`. Helper bersama ada
 | `Console`, `Queue`, `Upload` | `SchedulerTest`, `QueueSetupTest`, `PhotoUploadTest` |
 | root | `CorsTest`, `QaRegressionTest` |
 
-Tes frontend mencakup `Login`, `OwnerBillsPage`, `OwnerComplaintsPage`, `OwnerNavbar`, `TenantBillsPage`, `TenantComplaintsPage`, `TenantDashboardPage`, `TenantRoomPage`, dan helper `format`, `receipt`, `notificationNavigation`, `landing/content`.
+Tes frontend ada di [fe-react/tests](../../fe-react/tests), dengan susunan folder yang sama seperti `src/` (file setup: `tests/setup.js`). Cakupannya `Login`, `MoveRequestsSection`, `TenantDetailModal`, `RoomReservationModal`, `OwnerBillsPage`, `OwnerComplaintsPage`, `OwnerNavbar`, `TenantBillsPage`, `TenantComplaintsPage`, `TenantDashboardPage`, `TenantRoomPage`, dan helper `api`, `format`, `receipt`, `notificationNavigation`, `landing/content`.
 
 ### CI ([.github/workflows](../../.github/workflows))
 

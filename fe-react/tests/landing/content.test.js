@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyKostInfo, CONTACT, toWaNumber, waLink } from './content'
+import { applyKostInfo, CONTACT, toWaNumber, waLink } from '../../src/landing/content'
 
 describe('kontak WhatsApp kost', () => {
   it('mengubah nomor 08 menjadi format wa.me 62', () => {
